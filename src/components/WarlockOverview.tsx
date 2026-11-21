@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, Compass, Layers, ScrollText, Sparkles, Wand2 } from 'lucide-react';
+import { ChevronRight, Layers, ScrollText, Sparkles, Wand2 } from 'lucide-react';
 import { ArchiveEntry } from '../types/archive';
 
 interface WarlockOverviewProps {
@@ -81,14 +81,6 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
           >
             <Sparkles className="w-3.5 h-3.5 text-violet-400" />
             <span>Familiars &amp; Companions</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('builder?class=Warlock')}
-            className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 hover:bg-amber-500/25 text-xs font-semibold text-amber-200 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Compass className="w-3.5 h-3.5 text-amber-400" />
-            <span>Open in Builder</span>
           </button>
         </div>
       </div>

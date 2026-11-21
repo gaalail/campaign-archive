@@ -67,9 +67,14 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
   const [styleSearch, setStyleSearch] = useState('');
   const [backgroundSearch, setBackgroundSearch] = useState('');
   const [classOptSearch, setClassOptSearch] = useState('');
+  const [classOptPoolFilter, setClassOptPoolFilter] = useState<string>('all');
   const [spellSearch, setSpellSearch] = useState('');
   const [spellLevelFilter, setSpellLevelFilter] = useState<'all' | number>('all');
   const [spellClassOnly, setSpellClassOnly] = useState(true);
+
+  useEffect(() => {
+    setClassOptPoolFilter('all');
+  }, [state.classId]);
 
   // Persist roster
   useEffect(() => {
@@ -389,16 +394,48 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
     return backgrounds.filter(b => b.title.toLowerCase().includes(q) || b.summary?.toLowerCase().includes(q));
   }, [backgrounds, backgroundSearch]);
 
+  const classOptionPools = useMemo(() => {
+    const POOL_META: Record<string, { label: string; order: number }> = {
+      'eldritch-invocations': { label: 'Eldritch Invocations', order: 1 },
+      'pact-foci': { label: 'Pact Foci', order: 2 },
+      'familiars': { label: 'Eldritch Familiars', order: 3 },
+      'elder-arcana': { label: 'Elder Arcana', order: 4 },
+      'sacred-callings': { label: 'Sacred Callings', order: 5 },
+    };
+    const counts = new Map<string, number>();
+    for (const opt of classOptionsForClass) {
+      const poolKey = opt.subcategory || 'other';
+      counts.set(poolKey, (counts.get(poolKey) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([key, count]) => ({
+        key,
+        count,
+        label:
+          POOL_META[key]?.label ||
+          key
+            .split('-')
+            .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(' '),
+        order: POOL_META[key]?.order ?? 99,
+      }))
+      .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
+  }, [classOptionsForClass]);
+
   const filteredClassOptions = useMemo(() => {
-    if (!classOptSearch.trim()) return classOptionsForClass;
+    let base = classOptionsForClass;
+    if (classOptPoolFilter !== 'all') {
+      base = base.filter(o => (o.subcategory || 'other') === classOptPoolFilter);
+    }
+    if (!classOptSearch.trim()) return base;
     const q = classOptSearch.toLowerCase();
-    return classOptionsForClass.filter(
+    return base.filter(
       o =>
         o.title.toLowerCase().includes(q) ||
         o.summary?.toLowerCase().includes(q) ||
         o.prerequisite?.toLowerCase().includes(q)
     );
-  }, [classOptionsForClass, classOptSearch]);
+  }, [classOptionsForClass, classOptPoolFilter, classOptSearch]);
 
   const classMatchedSpellCount = useMemo(() => {
     if (!selectedClass) return 0;
@@ -1690,6 +1727,36 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   />
                 </div>
               </div>
+
+              {classOptionPools.length > 1 && (
+                <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-800/80 pb-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setClassOptPoolFilter('all')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      classOptPoolFilter === 'all'
+                        ? 'bg-cyan-950/80 border-cyan-500/60 text-cyan-200'
+                        : 'bg-stone-900/70 border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
+                    }`}
+                  >
+                    All Pools <span className="font-mono tabular-nums text-[10px] opacity-80 ml-1">{classOptionsForClass.length}</span>
+                  </button>
+                  {classOptionPools.map(pool => (
+                    <button
+                      key={pool.key}
+                      type="button"
+                      onClick={() => setClassOptPoolFilter(pool.key)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        classOptPoolFilter === pool.key
+                          ? 'bg-cyan-950/80 border-cyan-500/60 text-cyan-200'
+                          : 'bg-stone-900/70 border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
+                      }`}
+                    >
+                      {pool.label} <span className="font-mono tabular-nums text-[10px] opacity-80 ml-1">{pool.count}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
                 {filteredClassOptions.map(opt => {

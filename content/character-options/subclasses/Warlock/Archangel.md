@@ -15,11 +15,11 @@ You made a pact with an archangel, one of the highest-ranking members of heaven.
 
 In return, the archangel provides you with special gifts. You may have acquired this pact as a member of a temple dedicated to the forces of good, or after you were saved from a dire situation by the archangel who saw a potential in you for greatness.
 
-## Expanded Spell List
+## Archangel Expanded Spells
+
+_1st-level Archangel Patron feature_
 
 The archangel lets you choose from an expanded list of spells when you learn a warlock spell. The following spells are added to the warlock spell list for you.
-
-## Archangel expanded spells
 
 | Spell level | Spells                                        |
 | ----------- | --------------------------------------------- |

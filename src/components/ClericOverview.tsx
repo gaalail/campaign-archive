@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, ChevronRight, Compass, Layers, ScrollText, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronRight, Layers, ScrollText, Sparkles } from 'lucide-react';
 import { ArchiveEntry } from '../types/archive';
 
 interface ClericOverviewProps {
@@ -80,14 +80,6 @@ export const ClericOverview: React.FC<ClericOverviewProps> = ({
           >
             <BookOpen className="w-3.5 h-3.5 text-amber-400" />
             <span>Sacred Callings</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('builder?class=Cleric')}
-            className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 hover:bg-amber-500/25 text-xs font-semibold text-amber-200 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Compass className="w-3.5 h-3.5 text-amber-400" />
-            <span>Open in Builder</span>
           </button>
         </div>
       </div>

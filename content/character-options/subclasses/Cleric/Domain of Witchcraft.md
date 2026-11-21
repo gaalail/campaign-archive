@@ -12,13 +12,13 @@ source_type: third-party
 content_status: complete
 ---
 
-# Domain of Witchcraft (Medium)
+# Domain of Witchcraft
 
 Preserving an oral tradition requires dedicated members devoting their lives to the safekeeping of that knowledge. Clerics of Witchcraft are traditionally the custodians of the oral tradition of witchcraft. The biggest threat to the survival of any oral tradition is the death of those that practice it, which is why these clerics' ability to invite spirits into their minds and learn their knowledge is vital to the survival of the practice.
 
 They are experts in the art of possession: both self-possession to learn secrets of those who passed, and possession of others to weaken foes from within. Many go by the term **Medium**, acting as a psychopomp and bridge across the veil.
 
-### Witchmark
+## Witchmark
 
 Mediums usually have witchmarks on their eyes, hands, or tongues, symbolizing their ability to contact the dead. These marks often take the shape of stylized eyes or star-shaped pupils. When inviting spirits into their bodies or those of others, the witchmark's glow reflects the emotional state of the possessing spirit.
 

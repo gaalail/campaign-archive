@@ -9,7 +9,7 @@ source_type: third-party
 title: Mask of Many Faces
 option_group: Eldritch Invocation
 parent_class: Warlock
-min_level: 2
+min_level: 1
 prerequisite: None
 summary: "As an action, change your appearance and voice to resemble a creature you have seen"
 content_status: complete
@@ -18,4 +18,4 @@ content_status: complete
 As an action, change your appearance and voice to resemble a creature you have seen. The new form has the same arrangement of limbs and your size and game statistics do not change. Clothing is unaffected.
 
 **Prerequisite:** None  
-**Minimum level:** 2
+**Minimum level:** 1

@@ -71,4 +71,3 @@ You call down the full fury of your Patron. As an action, choose a point within 
 
 You can use this feature once per long rest at no cost. After that, you must expend a Pact Magic spell slot to use it again.
 
----

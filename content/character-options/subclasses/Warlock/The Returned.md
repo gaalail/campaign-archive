@@ -64,4 +64,3 @@ _14th-level Returned Patron feature_
 
 The grace that returned you once returns you again. When you are reduced to 0 hit points but not killed outright, your savior pulls you back instead. You drop to a number of hit points equal to twice your Warlock level, and light flares from the wound that would have ended you. Once you use this feature, you must finish a long rest before you can use it again.
 
----

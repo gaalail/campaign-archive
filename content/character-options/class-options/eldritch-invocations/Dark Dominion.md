@@ -9,7 +9,7 @@ option_group: Eldritch Invocation
 parent_class: Warlock
 min_level: 11
 prerequisite: Demon Soul patron, 11th level
-summary: "Expend a Mystic Arcanum slot to regain an expended use of Demon's Domain."
+summary: "Expend an Elder Arcanum (or Mystic Arcanum) slot to regain an expended use of Demon's Domain."
 source: "Soliloquy of Annihilation / Daughter of the Shadows"
 source_type: third-party
 content_status: complete
@@ -17,6 +17,6 @@ content_status: complete
 
 # Dark Dominion
 
-You can expend one of your Mystic Arcanum spell slots to regain an expended use of your **Demon’s Domain** feature.
+You can expend one of your Elder Arcanum (or Mystic Arcanum) spell slots to regain an expended use of your **Demon’s Domain** feature.
 
 **Prerequisites:** Demon Soul patron, 11th level

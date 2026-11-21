@@ -121,6 +121,7 @@ export const RuleInspectorDrawer: React.FC<RuleInspectorDrawerProps> = ({
               content={entry.body || entry.summary || ''}
               currentEntryId={entry.id}
               onNavigate={onNavigateToEntry}
+              suppressLeadingH1
             />
           </div>
 

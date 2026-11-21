@@ -39,11 +39,11 @@ The Warlock class table and each invocation entry show level prerequisites.
 
 ## Popular Invocations
 
-- **[[Agonizing Blast]]** — Add your Pact modifier to your Eldritch Blast damage
+- **[[Agonizing Blast]]** — Add your Pact modifier to your Eldritch Blast damage (classic 1d10 blast variant; Alternate Warlock's built-in blast includes Pact modifier by default)
 - **[[Armor of Shadows]]** — Cast Mage Armor at will
-- **[[Mask of Many Faces]]** — Cast Alter Self at will
+- **[[Mask of Many Faces]]** — Assume the likeness and voice of any creature you have seen
 - **[[One with Shadows]]** — Become invisible in dim light
-- **[[Devil's Sight]]** — See in darkness
+- **[[Devil's Sight]]** & **[[Infernal Sight]]** — See normally in darkness (or dim light and darkness) to 120 feet
 
 ---
 
@@ -62,8 +62,8 @@ The Warlock class table and each invocation entry show level prerequisites.
 
 ## Related
 
-- [[character-options/class-options/metamagic/index|Metamagic]] (Sorcerer equivalent)
-- [[character-options/class-options/avatar-features/index|Avatar Features]] (Paragon equivalent)
+- [[character-options/class-options/pact-foci/index|Pact Foci]] (3rd-level Warlock pact styles)
+- [[character-options/class-options/familiars/index|Eldritch Familiars]] (Pact companion forms)
+- [[character-options/class-options/elder-arcana/index|Elder Arcana]] (11th-level+ Warlock secrets)
+- [[character-options/subclasses/Warlock/index|Otherworldly Patrons]] (Warlock subclasses)
 - [[character-options/class-options|Class Options]] (all options)
-
----

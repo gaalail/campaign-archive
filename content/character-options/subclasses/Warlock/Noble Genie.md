@@ -87,4 +87,3 @@ As an action, you can hold aloft your Vessel to cast one spell of 6th level or l
 
 Once you use this feature, you must finish three long rests before using it again.
 
----

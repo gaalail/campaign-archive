@@ -147,11 +147,25 @@ function deriveMinLevel(frontmatter, bodyText, category, subcategory) {
     return DEGREE_LEVEL_MAP[degreeStr];
   }
 
-  if (category === 'class-options' && (subcategory === 'monk-techniques' || subcategory === 'eldritch-invocations')) {
-    return 2;
+  if (category === 'class-options') {
+    if (subcategory === 'monk-techniques') return 2;
+    if (subcategory === 'eldritch-invocations') return 1;
   }
 
   return null;
+}
+
+function normalizeFeatureLevel(rawLevel) {
+  const match = String(rawLevel || '').match(/\b([0-9]+)(?:st|nd|rd|th)?\b/i);
+  if (!match) return { num: null, label: '' };
+  const num = parseInt(match[1], 10);
+  return { num, label: `Lv ${num}` };
+}
+
+function isNonFeatureSection(rawTitle) {
+  return /^(features|how to choose|all .* options|credits|bibliography|source|witchmark|resurrection and undeath|darklords?\s*&.*|optional rule:.*|choose your .*)$/i.test(
+    String(rawTitle || '').trim()
+  );
 }
 
 function extractFlavorAndFeatures(bodyText, category = '') {
@@ -171,6 +185,7 @@ function extractFlavorAndFeatures(bodyText, category = '') {
         continue;
       }
       if (line.startsWith('# ') && !line.startsWith('## ') && !line.startsWith('### ')) continue;
+      if (flavorLines.length === 0 && /^_(?:Divine Domain|Otherworldly Patron|Sacred Calling)[^_]*_$/i.test(line)) continue;
       if (line.startsWith('**') && line.endsWith('**') && (line.includes('subclasses available') || line.includes('Choose at'))) continue;
       if (line.startsWith('## ') || line.startsWith('### ') || line.startsWith('> [!info') || line.startsWith('![[')) {
         break;
@@ -201,7 +216,7 @@ function extractFlavorAndFeatures(bodyText, category = '') {
     }
   }
 
-  const features = [];
+  const collected = [];
   const seenFeatureNames = new Set();
 
   // 1. Obsidian callouts: > [!info]- Name (level X)
@@ -209,7 +224,14 @@ function extractFlavorAndFeatures(bodyText, category = '') {
   let match;
   while ((match = calloutRegex.exec(bodyText)) !== null) {
     const rawName = match[1].trim();
+    if (isNonFeatureSection(rawName)) continue;
+
     const rawLevel = match[2]?.trim() || '';
+    const levelInfo = normalizeFeatureLevel(rawLevel);
+    if (category === 'subclasses' && levelInfo.num === null && !/spell list|domain spells|expanded spells|magic/i.test(rawName)) {
+      continue;
+    }
+
     const rawContent = match[3]
       .split('\n')
       .map(l => l.replace(/^>\s?/, '').trim())
@@ -219,42 +241,44 @@ function extractFlavorAndFeatures(bodyText, category = '') {
 
     if (!seenFeatureNames.has(rawName.toLowerCase())) {
       seenFeatureNames.add(rawName.toLowerCase());
-      features.push({
+      collected.push({
+        pos: match.index,
+        lvlNum: levelInfo.num,
         name: rawName,
-        level: rawLevel,
+        level: levelInfo.label,
         description: rawContent
       });
     }
   }
 
-  // 2. Headings: ## or ###
-  const headingRegex = /^(?:##|###)\s+([^\n]+)\r?\n+([\s\S]*?)(?=(?:^##\s+|^###\s+|^---\s*$|$))/gm;
+  // 2. Headings: ## or ### (use $(?![\s\S]) so /m does not match end-of-first-line!)
+  const headingRegex = /^(?:##|###)\s+([^\n]+)\r?\n+([\s\S]*?)(?=(?:^##\s+|^###\s+|^---\s*$|$(?![\s\S])))/gm;
   let hMatch;
   while ((hMatch = headingRegex.exec(bodyText)) !== null) {
     const rawTitle = hMatch[1].trim();
-    if (/^(features|how to choose|all .* options|credits|bibliography|source)/i.test(rawTitle)) continue;
+    if (isNonFeatureSection(rawTitle)) continue;
     if (seenFeatureNames.has(rawTitle.toLowerCase())) continue;
 
-    const sectionBody = hMatch[2].trim();
+    const rawSection = hMatch[2].trim();
+    const sectionBody = rawSection.replace(/^>\s*\[![^\n]+(?:\r?\n>(?!\[!)[^\n]*)*/gm, '').trim();
     if (!sectionBody) continue;
 
-    let level = '';
-    let levelMatch = sectionBody.match(/(?:\*\*|_|\*)([0-9]+(?:st|nd|rd|th)[^._*\n]+)(?:\*\*|_|\*)/i);
+    let rawLevel = '';
+    let levelMatch = sectionBody.match(/(?:^|\n)(?:\*\*|_|\*)([0-9]+(?:st|nd|rd|th)[^._*\n]+)(?:\*\*|_|\*)/i);
     if (!levelMatch) levelMatch = sectionBody.match(/([0-9]+(?:st|nd|rd|th)-level[^\n.]*)/i);
-    if (levelMatch) level = levelMatch[1].trim();
+    if (levelMatch) rawLevel = levelMatch[1].trim();
 
-    let cleanDesc = sectionBody
-      .replace(/^(?:\*\*|_|\*)[0-9]+(?:st|nd|rd|th)[^._*\n]+(?:\*\*|_|\*)\.?\s*/i, '')
-      .replace(/^(?:\*\*|_|\*)[^._*\n]+(?:\*\*|_|\*)\.?\s*/i, '')
-      .replace(/^\|[^\n]+\|(?:\r?\n\|[^\n]+\|)*/gm, '')
-      .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
-      .replace(/\r?\n+/g, ' ')
-      .trim();
+    let levelInfo = normalizeFeatureLevel(rawLevel);
 
     let tableSummary = '';
     if (sectionBody.includes('|')) {
       const tableLines = sectionBody.split('\n').filter(l => l.trim().startsWith('|'));
       if (tableLines.length >= 3) {
+        if (levelInfo.num === null && /spell list|domain spells|expanded spells|magic/i.test(rawTitle)) {
+          const firstRowFirstCell = (tableLines[2].split('|').map(c => c.trim()).filter(Boolean)[0] || '');
+          const inferred = normalizeFeatureLevel(firstRowFirstCell);
+          if (inferred.num !== null) levelInfo = inferred;
+        }
         const rowItems = tableLines.slice(2).map(r => {
           const cells = r.split('|').map(c => c.trim()).filter(Boolean);
           return cells.join(': ');
@@ -265,17 +289,43 @@ function extractFlavorAndFeatures(bodyText, category = '') {
       }
     }
 
+    if (category === 'subclasses' && levelInfo.num === null && !/spell list|domain spells|expanded spells|magic/i.test(rawTitle)) {
+      continue;
+    }
+
+    let cleanDesc = sectionBody
+      .replace(/^(?:_|\*)([0-9]+(?:st|nd|rd|th)[^_*\n]+)(?:_|\*)\.?\s*/i, '')
+      .replace(/^\|[^\n]+\|(?:\r?\n\|[^\n]+\|)*/gm, '')
+      .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+      .replace(/\r?\n+/g, ' ')
+      .trim();
+
     const finalDesc = (cleanDesc + (tableSummary ? (cleanDesc ? ' ' : '') + tableSummary : '')).trim();
 
-    if (finalDesc || level) {
+    if (finalDesc || levelInfo.label) {
       seenFeatureNames.add(rawTitle.toLowerCase());
-      features.push({
+      collected.push({
+        pos: hMatch.index,
+        lvlNum: levelInfo.num,
         name: rawTitle,
-        level: level,
+        level: levelInfo.label,
         description: finalDesc
       });
     }
   }
+
+  collected.sort((a, b) => {
+    const la = a.lvlNum ?? 99;
+    const lb = b.lvlNum ?? 99;
+    if (la !== lb) return la - lb;
+    return a.pos - b.pos;
+  });
+
+  const features = collected.map(({ name, level, description }) => ({
+    name,
+    level,
+    description
+  }));
 
   return { flavor, features };
 }
@@ -722,6 +772,9 @@ const SUBCLASS_SPELL_ALIAS_TARGETS = {
   'fiend': 'character-options/subclasses/Warlock/Fiend',
   'archfey patron': 'character-options/subclasses/Warlock/Archfey',
   'archfey': 'character-options/subclasses/Warlock/Archfey',
+  'archangel': 'character-options/subclasses/Warlock/Archangel',
+  'darklord': 'character-options/subclasses/Warlock/Darklord',
+  'deep one': 'character-options/subclasses/Warlock/Deep One',
   'ancient oath': 'character-options/subclasses/Paladin/Ancients',
   'oath of the ancients': 'character-options/subclasses/Paladin/Ancients',
   'devotion oath': 'character-options/subclasses/Paladin/Devotion',
@@ -730,6 +783,9 @@ const SUBCLASS_SPELL_ALIAS_TARGETS = {
   'oath of vengeance': 'character-options/subclasses/Paladin/Vengeance',
   'coast land': 'character-options/subclasses/Druid/Land',
   'life domain': 'character-options/subclasses/Cleric/Life',
+  'light domain': 'character-options/subclasses/Cleric/Light Domain',
+  'tempest domain': 'character-options/subclasses/Cleric/Tempest Domain',
+  'domain of mythology': 'character-options/subclasses/Cleric/Domain of Mythology',
   'infuser': 'character-options/subclasses/Tamer/Infuser',
   'necromancer': 'character-options/subclasses/Tamer/Necromancer',
   'splicer': 'character-options/subclasses/Tamer/Splicer',

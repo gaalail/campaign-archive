@@ -9,7 +9,7 @@ source_type: third-party
 title: Eyes of the Rune Keeper
 option_group: Eldritch Invocation
 parent_class: Warlock
-min_level: 2
+min_level: 1
 prerequisite: None
 summary: "You can read and understand written words, symbols, and scripts"
 content_status: complete
@@ -18,4 +18,4 @@ content_status: complete
 You can read and understand written words, symbols, and scripts.
 
 **Prerequisite:** None  
-**Minimum level:** 2
+**Minimum level:** 1

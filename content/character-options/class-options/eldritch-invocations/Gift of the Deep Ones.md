@@ -9,7 +9,7 @@ source_type: third-party
 title: Gift of the Deep Ones
 option_group: Eldritch Invocation
 parent_class: Warlock
-min_level: 2
+min_level: 1
 prerequisite: None
 summary: "You can breathe underwater and gain a swimming speed equal to your walking speed"
 content_status: complete
@@ -18,4 +18,4 @@ content_status: complete
 You can breathe underwater and gain a swimming speed equal to your walking speed. At 5th level, you learn water breathing and can cast it once per long rest without a spell slot.
 
 **Prerequisite:** None  
-**Minimum level:** 2
+**Minimum level:** 1

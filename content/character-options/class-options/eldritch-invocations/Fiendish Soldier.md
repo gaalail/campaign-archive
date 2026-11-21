@@ -7,6 +7,8 @@ license_status: CC-BY-4.0
 title: Fiendish Soldier
 option_group: Eldritch Invocation
 parent_class: Warlock
+min_level: 1
+prerequisite: None
 summary: "The battle-hardened fiend within instructs you in war, granting one Fighter Fighting Style."
 source: "Soliloquy of Annihilation / Daughter of the Shadows"
 source_type: third-party

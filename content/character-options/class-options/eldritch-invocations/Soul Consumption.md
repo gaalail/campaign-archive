@@ -7,6 +7,7 @@ license_status: CC-BY-4.0
 title: Soul Consumption
 option_group: Eldritch Invocation
 parent_class: Warlock
+min_level: 2
 prerequisite: Demon Soul patron
 summary: "When you kill a creature in Demon's Domain, regain 2d8 hit points or regain 1 pact spell slot."
 source: "Soliloquy of Annihilation / Daughter of the Shadows"

@@ -78,4 +78,3 @@ On a failed save, the creature takes 2d8 Cold damage and is Restrained by the te
 
 You can use this feature once per long rest without a cost. After that, you must spend a Pact Magic spell slot to use it again.
 
----

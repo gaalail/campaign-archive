@@ -141,7 +141,7 @@ At 2nd level, you know three 1st-level Warlock spells. The Spells Known column s
 
 Spells learned from an invocation count as Warlock spells but do not count against your Spells Known. You can use an invocation-bearing Trinket or an arcane focus as a Spellcasting Focus.
 
-![[warlock-spells.base]]
+Browse the full Pact Magic list in the **Spells** tab above or in the [[spells|Spell Catalogue]].
 
 ---
 
@@ -205,12 +205,8 @@ Warlocks customize their pact across four structured catalogues:
 | [[character-options/class-options/familiars/index|Eldritch Familiars]] | 3rd Level | Unlocks via Eldritch Familiar | 12 stat blocks |
 | [[character-options/class-options/elder-arcana/index|Elder Arcana]] | 11th Level | 1 to 4 permanent secrets | 28 entries |
 
-![[class-options-of.base]]
-
 ---
 
-## Otherworldly Patrons (Subclasses)
+## Otherworldly Patrons
 
-A Warlock's subclass is their **Otherworldly Patron**, chosen at 2nd level (with a secondary Patron at 20th level via Seat at the Table). Browse the full [[character-options/subclasses/Warlock/index|Otherworldly Patrons index]] or filter every Patron below:
-
-![[subclasses-of.base]]
+A Warlock's subclass is their **Otherworldly Patron**, chosen at 2nd level (with a secondary Patron at 20th level via [[#Seat at the Table|Seat at the Table]]). Explore every Patron in the **Otherworldly Patrons** tab above or browse the [[character-options/subclasses/Warlock/index|Otherworldly Patrons Catalogue]].

@@ -197,6 +197,7 @@ const POOL_ORDER: Record<string, number> = {
   'pact-foci': 2,
   'familiars': 3,
   'elder-arcana': 4,
+  'sacred-callings': 5,
 };
 
 export function getClassOptionPoolsForClass(className: string): ArchiveEntry[] {
@@ -301,6 +302,8 @@ const SUBCLASS_SPELL_LIST_ALIASES: Record<string, string[]> = {
   'oath of vengeance': ['vengeance oath', 'oath of vengeance'],
   'archfey': ['archfey patron', 'archfey'],
   'fiend': ['fiend patron', 'fiend'],
+  'life domain': ['life', 'life domain'],
+  'life': ['life domain', 'life'],
 };
 
 export function matchesSpellClassFilter(spell: ArchiveEntry, className: string): boolean {

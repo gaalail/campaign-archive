@@ -6,7 +6,7 @@ aliases:
   - character-options/subclasses/Warlock
 ---
 
-# Warlock Otherworldly Patrons
+# Otherworldly Patrons
 
 **24 patrons (subclasses) available** | Choose at 2nd level (see [[character-options/classes/Warlock#Otherworldly Patron|Otherworldly Patron]] & [[character-options/classes/Warlock#Seat at the Table|Seat at the Table]])
 
@@ -49,7 +49,7 @@ A Warlock's subclasses are its **Otherworldly Patrons**. Each Patron grants **Pa
 
 1. **Read all patrons** — Click the names above
 2. **Pick one matching your pact** — Roleplay + mechanics
-3. **At character creation** — You choose your patron
+3. **At 2nd level** — Choose your Otherworldly Patron
 4. **Tell your DM** — Declare your patron
 
 ---
@@ -59,5 +59,3 @@ A Warlock's subclasses are its **Otherworldly Patrons**. Each Patron grants **Pa
 - [[Warlock|Back to Warlock class]]
 - [[character-options/classes|All classes]]
 - [[character-options/subclasses|All subclasses]]
-
----

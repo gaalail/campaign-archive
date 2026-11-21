@@ -70,6 +70,12 @@ interface EntryDetailProps {
   onBack?: () => void;
 }
 
+function formatFeatureLevel(level?: string): string {
+  if (!level) return '';
+  const m = level.match(/\b(\d+)\b/);
+  return m ? `Lv ${m[1]}` : level;
+}
+
 export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onBack }) => {
   const [activeTab, setActiveTab] = useState<'content' | 'spells' | 'subclasses' | 'options' | 'backlinks'>('content');
   const [expandedSubclasses, setExpandedSubclasses] = useState<Set<string>>(new Set());
@@ -270,7 +276,6 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             <div
               className={`px-2.5 py-0.5 rounded border text-[10px] font-serif uppercase tracking-widest font-bold flex items-center gap-1.5 ${sourceBadge.bg} ${sourceBadge.text} ${sourceBadge.border}`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
               <span>{sourceBadge.label}</span>
             </div>
           )}
@@ -412,9 +417,13 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                   ? 'Curse of Strahd • Gothic Campaign Chronicle'
                   : isCompanion
                     ? `Familiars & Companions • ${entry.creature_role || 'Familiar'}`
-                    : isHome
-                      ? '5e D&D Reference Vault'
-                      : (entry.category.replace('-', ' ') + (entry.subcategory ? ` • ${entry.subcategory.replace('-', ' ')}` : ''))}
+                    : isWarlockPatron
+                      ? 'Warlock · Otherworldly Patron'
+                      : isClericDomain
+                        ? 'Cleric · Divine Domain'
+                        : isHome
+                          ? '5e D&D Reference Vault'
+                          : (entry.category.replace('-', ' ') + (entry.subcategory ? ` • ${entry.subcategory.replace('-', ' ')}` : ''))}
               </span>
               <h1 className={`font-fantasy text-3xl md:text-5xl font-bold tracking-tight drop-shadow-sm ${
                 isStrahd ? 'text-rose-100' : 'text-amber-100'
@@ -644,25 +653,6 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             </div>
           )}
 
-          {/* Subclass Parent Class Banner */}
-          {isSubclass && entry.parentClass && (
-            <div className="mt-3.5 p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber-400" />
-                <span className="text-xs text-slate-300">
-                  Specialized Archetype for the <strong className="text-amber-300">{entry.parentClass}</strong> class
-                </span>
-              </div>
-              <button
-                onClick={() => onNavigate(`character-options/classes/${entry.parentClass}`)}
-                className="text-xs text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1 self-start sm:self-auto shrink-0 transition-colors"
-              >
-                <span>View {entry.parentClass} Class Rules</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
           {/* Class Option Planning Metadata Strip */}
           {isClassOption && (
             <div className="mt-3.5 px-3.5 py-2.5 rounded-xl bg-stone-950/70 border border-stone-800 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-stone-300">
@@ -714,27 +704,32 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
           {/* Subclass quick feature progression banner */}
           {isSubclass && entry.features && entry.features.length > 0 && (
-            <div className="mt-3.5 p-3.5 rounded-xl bg-slate-950/90 border border-amber-500/20 space-y-2">
+            <div className="mt-3.5 p-3.5 rounded-xl bg-slate-950/90 border border-amber-500/20 space-y-2.5">
               <div className="text-[11px] uppercase font-semibold tracking-wider text-amber-400 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Zap className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Archetype Features ({entry.features.length})</span>
+                  <span>
+                    {isWarlockPatron ? 'Patron Features' : isClericDomain ? 'Domain Features' : 'Archetype Features'} ({entry.features.length})
+                  </span>
                 </span>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {entry.features.map((feat, fIdx) => (
-                  <div
-                    key={fIdx}
-                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-xs flex items-center gap-1.5"
-                  >
-                    {feat.level && (
-                      <span className="text-[10px] font-mono text-amber-400 font-semibold px-1 py-0.5 rounded bg-amber-950/60 border border-amber-800/40">
-                        {feat.level}
-                      </span>
-                    )}
-                    <span className="font-semibold text-slate-200">{feat.name}</span>
-                  </div>
-                ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+                {entry.features.map((feat, fIdx) => {
+                  const lvlLabel = formatFeatureLevel(feat.level);
+                  return (
+                    <div
+                      key={fIdx}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800/90 text-xs flex items-baseline justify-between gap-2"
+                    >
+                      <span className="font-semibold text-slate-200 truncate">{feat.name}</span>
+                      {lvlLabel && (
+                        <span className="text-[11px] font-mono tabular-nums text-amber-300 shrink-0 whitespace-nowrap">
+                          {lvlLabel}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1224,7 +1219,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             {isMonster ? (
               <MonsterStatblock entry={entry} onNavigate={onNavigate} />
             ) : (
-              <MarkdownView content={entry.body} currentEntryId={entry.id} onNavigate={onNavigate} />
+              <MarkdownView content={entry.body} currentEntryId={entry.id} onNavigate={onNavigate} suppressLeadingH1={!isHome} />
             )}
 
             {/* If this is the spells index page or a level index page */}
@@ -1544,7 +1539,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                                     <span className="font-semibold text-slate-200">{feat.name}</span>
                                     {feat.level && (
                                       <span className="text-[11px] font-mono tabular-nums text-amber-300">
-                                        {feat.level}
+                                        {formatFeatureLevel(feat.level)}
                                       </span>
                                     )}
                                   </div>

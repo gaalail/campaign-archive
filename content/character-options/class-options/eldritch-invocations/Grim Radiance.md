@@ -7,6 +7,7 @@ license_status: CC-BY-4.0
 title: Grim Radiance
 option_group: Eldritch Invocation
 parent_class: Warlock
+min_level: 2
 prerequisite: Flaming Soul feature
 summary: "Select cleric cantrips and spells equal to your Flaming Soul spells, choosing which list to activate."
 source: "Soliloquy of Annihilation / Daughter of the Shadows"

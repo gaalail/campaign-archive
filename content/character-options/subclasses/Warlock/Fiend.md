@@ -64,4 +64,3 @@ When you deal damage to a creature with Eldritch Blast, you can banish it to you
 
 Once you use this feature, you must finish a short or long rest before using it again.
 
----

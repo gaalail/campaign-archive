@@ -7,6 +7,7 @@ license_status: CC-BY-4.0
 title: Crawling Claws
 option_group: Eldritch Invocation
 parent_class: Warlock
+min_level: 2
 prerequisite: The Nightcomer patron
 summary: "Animate severed crawling claws equal to your proficiency bonus that obey mental commands."
 source: "Soliloquy of Annihilation / Daughter of the Shadows"

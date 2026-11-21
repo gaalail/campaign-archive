@@ -34,6 +34,12 @@ function formatSubtypeLabel(slug: string): string {
     .join(' ');
 }
 
+function formatFeatureLevel(level?: string): string {
+  if (!level) return '';
+  const m = level.match(/\b(\d+)\b/);
+  return m ? `Lv ${m[1]}` : level;
+}
+
 export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, currentEntryId, onNavigate }) => {
   const [search, setSearch] = useState('');
   const [selectedSubtype, setSelectedSubtype] = useState<string>('all');
@@ -414,7 +420,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                                 <span className="font-medium text-slate-200 text-[11px]">{feat.name}</span>
                                 {feat.level && (
                                   <span className="text-[10px] font-mono tabular-nums text-amber-300">
-                                    {feat.level}
+                                    {formatFeatureLevel(feat.level)}
                                   </span>
                                 )}
                               </div>

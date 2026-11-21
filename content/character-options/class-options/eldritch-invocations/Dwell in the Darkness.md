@@ -7,6 +7,7 @@ license_status: CC-BY-4.0
 title: Dwell in the Darkness
 option_group: Eldritch Invocation
 parent_class: Warlock
+min_level: 2
 prerequisite: Demon Soul patron
 summary: "Gain an additional use of your Demon's Domain feature per long rest."
 source: "Soliloquy of Annihilation / Daughter of the Shadows"

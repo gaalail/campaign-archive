@@ -124,8 +124,6 @@ Mortals are called according to their abilities in the service of the divine. At
 | [[character-options/class-options/sacred-callings/Monastic|Monastic]] | Artisan's Tools + Insight/Medicine/Perception + `10 + DEX + WIS` unarmored AC | Advantage vs Charmed, Frightened, and Poisoned | 10-minute prayer grants self-*sanctuary* until next long rest |
 | [[character-options/class-options/sacred-callings/Scholastic|Scholastic]] | Celestial (or sacred language), History/Religion proficiency or expertise, +1 Cleric cantrip | Add WIS modifier (min +1) to Cleric cantrip damage rolls | Swap up to WIS mod prepared spells on a short rest |
 
-![[sacred-callings.base]]
-
 ---
 
 ### Spellcasting (1st Level)
@@ -244,12 +242,8 @@ Below are the spells available to the Alternate Cleric, organized by spell level
 - **8th-Level:** [[spells/8th-level/Antimagic Field|antimagic field]], [[spells/8th-level/Control Weather|control weather]], [[spells/8th-level/Earthquake|earthquake]], [[spells/8th-level/Holy Aura|holy aura]], [[spells/8th-level/Sunburst|sunburst]]
 - **9th-Level:** [[spells/9th-level/Gate|gate]], [[spells/9th-level/Mass Heal|mass heal]], *power word: heal*, [[spells/9th-level/Storm of Vengeance|storm of vengeance]] `ll`, [[spells/9th-level/True Resurrection|true resurrection]]
 
-![[cleric-spells.base]]
-
 ---
 
 ## Divine Domains (Subclasses)
 
-Browse the full [[character-options/subclasses/Cleric/index|Divine Domains catalogue]] or filter all 26 domains below:
-
-![[subclasses-of.base]]
+Explore all 26 domains in the **Divine Domains** tab above or browse the [[character-options/subclasses/Cleric/index|Divine Domains Catalogue]].

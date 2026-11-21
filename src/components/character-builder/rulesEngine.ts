@@ -1225,8 +1225,8 @@ export function parseClassAndSubclassProgression(
   }
 
   const hasSpellcastingAtLevel = Object.keys(spellSlots).length > 0 || cantripsKnown > 0;
-  // Clear spellcasting ability display for martial non-casters at Lv1 (unless subclass grants it at this level)
-  const effectiveSpellAbility = hasSpellcastingAtLevel ? spellcastingAbility : undefined;
+  // Clear spellcasting ability display for martial non-casters at Lv1 (unless subclass grants it at this level; Warlock chooses Pact Ability at Lv1)
+  const effectiveSpellAbility = (hasSpellcastingAtLevel || lower.includes('warlock')) ? spellcastingAbility : undefined;
 
   // Fighting Style unlock levels
   let fightingStyleLevel: number | null = null;
@@ -1261,7 +1261,7 @@ export function parseClassAndSubclassProgression(
     spellsKnown,
     preparedFormula,
     spellcastingAbility: effectiveSpellAbility,
-    allowsSpellcastingChoice: allowsSpellcastingChoice && hasSpellcastingAtLevel,
+    allowsSpellcastingChoice: allowsSpellcastingChoice && (hasSpellcastingAtLevel || lower.includes('warlock')),
     classOptionsKnown,
     classOptionsLabel,
     fightingStyleLevel,

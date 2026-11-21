@@ -16,7 +16,7 @@ content_status: complete
 
 Witches require mentors; warlocks require patrons. For a Witch Patron warlock, your mentor and patron are one and the same: an immensely powerful archwitch who inducted you into their coven. Under the watchful, unblinking gaze of a special familiar, your patron guides your arcane development and shares their immense wellspring of power.
 
-### Witchmark
+## Witchmark
 
 Witchmarks for Witch Patron warlocks vary by mentor: family crests, arcane rings inked around fingers, or spectral chains coiling across arms to represent the pact covenant.
 

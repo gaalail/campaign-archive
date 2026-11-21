@@ -11,14 +11,19 @@ interface MarkdownViewProps {
   content: string;
   currentEntryId?: string;
   onNavigate: (entryId: string) => void;
+  suppressLeadingH1?: boolean;
 }
 
-export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, currentEntryId, onNavigate }) => {
+export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, currentEntryId, onNavigate, suppressLeadingH1 = false }) => {
   const elements = parseMarkdownBlocks(content);
+  const renderedElements =
+    suppressLeadingH1 && elements.length > 0 && elements[0].type === 'header' && elements[0].level === 1
+      ? elements.slice(1)
+      : elements;
 
   return (
     <div className="prose prose-invert max-w-none space-y-4 text-slate-300 leading-relaxed text-sm md:text-base">
-      {elements.map((el, idx) => (
+      {renderedElements.map((el, idx) => (
         <BlockRenderer key={`${currentEntryId || 'doc'}-${idx}-${el.type}`} block={el} currentEntryId={currentEntryId} onNavigate={onNavigate} />
       ))}
     </div>

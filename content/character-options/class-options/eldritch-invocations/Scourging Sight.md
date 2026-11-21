@@ -7,6 +7,7 @@ license_status: CC-BY-4.0
 title: Scourging Sight
 option_group: Eldritch Invocation
 parent_class: Warlock
+min_level: 2
 prerequisite: Evil Eye feature
 summary: "See invisible creatures within 100 feet; hitting with eldritch blast can force them to become visible."
 source: "Soliloquy of Annihilation / Daughter of the Shadows"
