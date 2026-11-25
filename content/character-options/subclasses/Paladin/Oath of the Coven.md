@@ -18,7 +18,7 @@ Nobody is more acutely aware of the dangerous potential of magic than witches th
 
 Equipped with antimagic techniques and witch-honed swords, these paladins neutralize rogue spellcasters and dismantle harmful enchantments.
 
-### Witchmark
+## Witchmark
 
 Witchmarks for Oath of the Coven paladins frequently resemble ancestral family crests, arcane burn scars from ancient duels, or glowing verses of their sacred oath winding up their sword arms.
 

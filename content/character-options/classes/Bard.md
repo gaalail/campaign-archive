@@ -66,9 +66,7 @@ You start with the following equipment, in addition to the equipment granted by 
 
 ## Spellcasting
 
-**Browse available Bard spells by level:**
-
-![[bard-spells.base]]
+Browse all available spells for this class in the **Spells** tab above or in the [[spells|Spell Compendium]].
 
 ---
 
@@ -155,6 +153,7 @@ You start with the following equipment, in addition to the equipment granted by 
 > [!info]- Superior Inspiration (level 20)
 > At 20th level, when you roll initiative and have no uses of Bardic Inspiration left, you regain one use.
 
-## Subclasses
+## Bard Colleges
 
-![[subclasses-of.base]]
+Explore every Bard College in the **Bard Colleges** tab above or browse the [[character-options/subclasses/Bard/index|Bard Colleges Catalogue]].
+

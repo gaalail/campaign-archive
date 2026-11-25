@@ -65,9 +65,7 @@ You start with the following equipment, in addition to the equipment granted by 
 
 ## Spellcasting
 
-**Browse available Sorcerer spells by level:**
-
-![[sorcerer-spells.base]]
+Browse all available spells for this class in the **Spells** tab above or in the [[spells|Spell Compendium]].
 
 ---
 
@@ -147,8 +145,9 @@ You start with the following equipment, in addition to the equipment granted by 
 
 These are choices, not automatic features. You pick the number your class table allows. Browse the [[character-options/class-options/metamagic/index|Metamagic catalogue]] or select an option below.
 
-![[class-options-of.base]]
+Explore these options in the **Options** tab above.
 
-## Subclasses
+## Sorcerous Origins
 
-![[subclasses-of.base]]
+Explore every Sorcerous Origin in the **Sorcerous Origins** tab above or browse the [[character-options/subclasses/Sorcerer/index|Sorcerous Origins Catalogue]].
+

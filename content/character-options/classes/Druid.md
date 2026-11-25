@@ -66,9 +66,7 @@ You start with the following equipment, in addition to the equipment granted by 
 
 ## Spellcasting
 
-**Browse available Druid spells by level:**
-
-![[druid-spells.base]]
+Browse all available spells for this class in the **Spells** tab above or in the [[spells|Spell Compendium]].
 
 ---
 
@@ -149,6 +147,7 @@ You start with the following equipment, in addition to the equipment granted by 
 >
 > Additionally, you can ignore the verbal and somatic components of your druid spells, as well as any material components that lack a cost and aren't consumed by a spell. You gain this benefit in both your normal shape and your beast shape from Wild Shape.
 
-## Subclasses
+## Druid Circles
 
-![[subclasses-of.base]]
+Explore every Druid Circle in the **Druid Circles** tab above or browse the [[character-options/subclasses/Druid/index|Druid Circles Catalogue]].
+

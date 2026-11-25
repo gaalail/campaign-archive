@@ -256,10 +256,9 @@ Once you invoke a Primal Decree, you cannot do so again until you complete a lon
 
 Browse all 33 manifestations in the [[character-options/class-options/primal-manifestations/index|Primal Manifestations catalogue]]:
 
-![[class-options-of.base]]
+Explore these options in the **Options** tab above.
 
-## Subclasses
+## Primal Bonds
 
-Choose a Primal Bond at 1st level from the [[character-options/subclasses/Primal/index|Primal Bonds catalogue]]:
+Choose a Primal Bond at 1st level from the [[character-options/subclasses/Primal/index|Primal Bonds catalogue]]: Explore every option in the **Primal Bonds** tab above or browse the [[character-options/subclasses/Primal/index|Primal Bonds Catalogue]].
 
-![[subclasses-of.base]]

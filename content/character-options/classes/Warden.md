@@ -194,10 +194,9 @@ Wardens are unshakable guardians that cannot be bowed. At 18th level, choose one
 
 At 1st level, a Warden can swap out **Warden's Grasp**, **Warden's Mark**, and **Warden's Resolve** (along with their higher-level improvements) for one of five complete alternate tank packages in the [[character-options/class-options/warden-alternate-features/index|Warden Alternate Class Features catalogue]]:
 
-![[class-options-of.base]]
+Explore these options in the **Options** tab above.
 
-## Subclasses
+## Champion's Calls
 
-Choose a Champion's Call at 3rd level from the [[character-options/subclasses/Warden/index|Warden Calls catalogue]]:
+Choose a Champion's Call at 3rd level from the [[character-options/subclasses/Warden/index|Warden Calls catalogue]]: Explore every option in the **Champion's Calls** tab above or browse the [[character-options/subclasses/Warden/index|Champion's Calls Catalogue]].
 
-![[subclasses-of.base]]

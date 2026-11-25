@@ -184,13 +184,11 @@ This spiritual mastery also means you can never be caught off guard if danger st
 
 Browse all 43 techniques in the [[character-options/class-options/monk-techniques/index|Mystic Techniques catalogue]]:
 
-![[class-options-of.base]]
+Explore these options in the **Options** tab above.
 
-## Subclasses
+## Monastic Traditions
 
-Choose a Monastic Tradition at 3rd level from the [[character-options/subclasses/Monk/index|Monk Subclasses catalogue]]. Your chosen tradition grants features at 3rd, 6th, 10th, and 17th level.
-
-![[subclasses-of.base]]
+Choose a Monastic Tradition at 3rd level from the [[character-options/subclasses/Monk/index|Monk Subclasses catalogue]]. Your chosen tradition grants features at 3rd, 6th, 10th, and 17th level. Explore every option in the **Monastic Traditions** tab above or browse the [[character-options/subclasses/Monk/index|Monastic Traditions Catalogue]].
 
 ## Monk Feats
 
@@ -205,3 +203,4 @@ These feats are available to any character who meets their prerequisites:
 - [[character-options/subclasses/Monk/index|Monastic Traditions]]
 - [[character-options/class-options/monk-techniques/index|Mystic Techniques]]
 - [[character-options/feats/index|Feats]]
+

@@ -183,10 +183,9 @@ At 20th level, your Strength and Constitution scores increase by 4, and their ma
 
 Browse the complete [[character-options/class-options/savage-exploits/index|Savage Exploits catalogue]] (including optional Advanced Savage Exploits with DM approval):
 
-![[class-options-of.base]]
+Explore these options in the **Options** tab above.
 
-## Subclasses
+## Primal Paths
 
-Choose a Primal Path at 3rd level from the [[character-options/subclasses/Barbarian/index|Primal Paths catalogue]]:
+Choose a Primal Path at 3rd level from the [[character-options/subclasses/Barbarian/index|Primal Paths catalogue]]: Explore every option in the **Primal Paths** tab above or browse the [[character-options/subclasses/Barbarian/index|Primal Paths Catalogue]].
 
-![[subclasses-of.base]]

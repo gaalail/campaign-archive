@@ -161,10 +161,11 @@ You start with the following equipment, in addition to the equipment granted by 
 
 Avatar features are choices, not automatic features. You pick the number shown in the Avatar Features column of the table, if you meet the prerequisites. Browse the full [[character-options/class-options/avatar-features/index|Avatar Features catalogue]]. Members of each Order can also choose that Order's own avatar features, listed on its subclass page.
 
-![[class-options-of.base]]
+Explore these options in the **Options** tab above.
 
-## Subclasses
+## Paragon Orders
 
-![[subclasses-of.base]]
+Explore every Paragon Order in the **Paragon Orders** tab above or browse the [[character-options/subclasses/Paragon/index|Paragon Orders Catalogue]].
 
 _From Corpus Angelus._
+

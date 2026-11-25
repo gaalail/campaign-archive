@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { CharacterState, AbilityKey, ABILITY_LABELS, ALL_SKILLS, CustomAttack } from './types';
 import { ArchiveEntry } from '../../types/archive';
-import { getCampaignDisplayName } from '../../utils/archiveUtils';
+import { getCampaignDisplayName, getSubclassTerminology } from '../../utils/archiveUtils';
 import { DerivedStats, formatModifier, generateDefaultAttacks, getCantripDiceCount } from './builderUtils';
 import { useOptionalDice } from '../DiceRoller';
 import {
@@ -1471,11 +1471,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                 <div className="p-3 rounded-xl bg-stone-950 border border-stone-800 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-[10px] uppercase font-bold text-stone-500 block">
-                      {selectedClass?.title.toLowerCase() === 'warlock'
-                        ? 'Otherworldly Patron'
-                        : selectedClass?.title.toLowerCase() === 'cleric'
-                        ? 'Divine Domain'
-                        : 'Archetype'}
+                      {getSubclassTerminology(selectedClass?.title).singular}
                     </span>
                     <span className="font-serif font-bold text-stone-200 text-xs truncate block">{selectedSubclass.title}</span>
                     <p className="text-[11px] text-stone-400 line-clamp-1 mt-0.5">{selectedSubclass.summary}</p>

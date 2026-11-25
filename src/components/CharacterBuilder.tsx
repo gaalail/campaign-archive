@@ -1,5 +1,5 @@
 import React, { useReducer, useState, useMemo, useEffect, useRef } from 'react';
-import { archiveDb, getSubclassesForClass, getEntryById, getAllDeities, getDeitiesForCampaign, getCampaignDisplayName } from '../utils/archiveUtils';
+import { archiveDb, getSubclassesForClass, getEntryById, getAllDeities, getDeitiesForCampaign, getCampaignDisplayName, CLASS_OPTION_POOL_META, getSubclassTerminology } from '../utils/archiveUtils';
 import { ArchiveEntry } from '../types/archive';
 import { characterReducer } from './character-builder/characterReducer';
 import { INITIAL_CHARACTER_STATE, CharacterState, AbilityKey, SavedCharacterRecord } from './character-builder/types';
@@ -395,13 +395,6 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
   }, [backgrounds, backgroundSearch]);
 
   const classOptionPools = useMemo(() => {
-    const POOL_META: Record<string, { label: string; order: number }> = {
-      'eldritch-invocations': { label: 'Eldritch Invocations', order: 1 },
-      'pact-foci': { label: 'Pact Foci', order: 2 },
-      'familiars': { label: 'Eldritch Familiars', order: 3 },
-      'elder-arcana': { label: 'Elder Arcana', order: 4 },
-      'sacred-callings': { label: 'Sacred Callings', order: 5 },
-    };
     const counts = new Map<string, number>();
     for (const opt of classOptionsForClass) {
       const poolKey = opt.subcategory || 'other';
@@ -412,12 +405,12 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
         key,
         count,
         label:
-          POOL_META[key]?.label ||
+          CLASS_OPTION_POOL_META[key]?.label ||
           key
             .split('-')
             .map(w => w.charAt(0).toUpperCase() + w.slice(1))
             .join(' '),
-        order: POOL_META[key]?.order ?? 99,
+        order: CLASS_OPTION_POOL_META[key]?.order ?? 99,
       }))
       .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
   }, [classOptionsForClass]);
@@ -1304,18 +1297,10 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-xl font-bold text-stone-100">
-                  {selectedClass?.title.toLowerCase() === 'warlock'
-                    ? 'Step 3: Otherworldly Patron & Fighting Style'
-                    : selectedClass?.title.toLowerCase() === 'cleric'
-                    ? 'Step 3: Divine Domain & Fighting Style'
-                    : 'Step 3: Archetype & Fighting Style'}
+                  {`Step 3: ${getSubclassTerminology(selectedClass?.title).singular} & Fighting Style`}
                 </h2>
                 <p className="text-xs text-stone-400">
-                  {selectedClass?.title.toLowerCase() === 'warlock'
-                    ? 'Otherworldly Patrons (Warlock subclasses), chosen at 2nd level.'
-                    : selectedClass?.title.toLowerCase() === 'cleric'
-                    ? 'Divine Domains (Cleric subclasses), chosen at 2nd level under Alternate Cleric rules.'
-                    : `Specializations, Sacred Oaths, and Paths for ${selectedClass?.title || 'your class'}.`}
+                  {getSubclassTerminology(selectedClass?.title).unlockHint || `Specializations for ${selectedClass?.title || 'your class'}.`}
                 </p>
               </div>
 
@@ -1324,7 +1309,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   <Search className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
-                    placeholder={selectedClass?.title.toLowerCase() === 'warlock' ? 'Filter patrons...' : selectedClass?.title.toLowerCase() === 'cleric' ? 'Filter domains...' : 'Filter archetypes...'}
+                    placeholder={getSubclassTerminology(selectedClass?.title).filterPlaceholder}
                     value={subclassSearch}
                     onChange={(e) => setSubclassSearch(e.target.value)}
                     className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-stone-950 border border-stone-800 text-xs text-stone-200 focus:outline-none focus:border-amber-500"

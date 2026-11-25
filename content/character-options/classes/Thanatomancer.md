@@ -78,9 +78,7 @@ _1st-level Thanatomancer feature_
 
 The thanatomancer spell list consists of necromancy, enchantment, and divination spells from the cleric, druid, and wizard spell lists.
 
-**Browse available Thanatomancer spells by level:**
-
-![[thanatomancer-spells.base]]
+Browse all available spells for this class in the **Spells** tab above or in the [[spells|Spell Compendium]].
 
 ### Cantrips
 
@@ -156,12 +154,11 @@ You can use an arcane focus as a spellcasting focus for your thanatomancer spell
 
 Browse the [[character-options/class-options/veil-techniques/index|Veil Techniques catalogue]]:
 
-![[class-options-of.base]]
+Explore these options in the **Options** tab above.
 
-## Subclasses
+## Thanatology Paths
 
-Choose a Thanatology Path at 3rd level from the [[character-options/subclasses/Thanatomancer/index|Thanatology Paths catalogue]]:
-
-![[subclasses-of.base]]
+Choose a Thanatology Path at 3rd level from the [[character-options/subclasses/Thanatomancer/index|Thanatology Paths catalogue]]: Explore every option in the **Thanatology Paths** tab above or browse the [[character-options/subclasses/Thanatomancer/index|Thanatology Paths Catalogue]].
 
 _From Erevan's Guide to Death & Beyond._
+

@@ -65,9 +65,7 @@ You start with the following equipment, in addition to the equipment granted by 
 
 ## Spellcasting
 
-**Browse available Wizard spells by level:**
-
-![[wizard-spells.base]]
+Browse all available spells for this class in the **Spells** tab above or in the [[spells|Spell Compendium]].
 
 ---
 
@@ -136,6 +134,7 @@ You start with the following equipment, in addition to the equipment granted by 
 >
 > If you want to cast either spell at a higher level, you must expend a spell slot as normal.
 
-## Subclasses
+## Arcane Traditions
 
-![[subclasses-of.base]]
+Explore every Arcane Tradition in the **Arcane Traditions** tab above or browse the [[character-options/subclasses/Wizard/index|Arcane Traditions Catalogue]].
+

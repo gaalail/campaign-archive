@@ -125,9 +125,7 @@ At 2nd level, you know two 1st-level spells from the Paladin spell list. The Spe
 
 Smite Paths are class features, not spells. They use your spell slots but don't count as Paladin spells.
 
-Browse available spells by level:
-
-![[paladin-spells.base]]
+Browse all Paladin spells in the **Spells** tab above or in the [[spells|Spell Compendium]].
 
 #### Spellcasting Ability
 
@@ -276,10 +274,9 @@ Your conviction feeds on every blow. Whenever you expend a spell slot to use a s
 
 Browse all nine [[character-options/class-options/smite-paths/index|Smite Paths]] unlocked through Divine Smite and Second Smite Path:
 
-![[class-options-of.base]]
+Explore these options in the **Options** tab above.
 
-## Subclasses
+## Sacred Oaths
 
-Choose your Sacred Oath from the available [[character-options/subclasses/Paladin/index|Paladin subclasses]]:
+Choose your Sacred Oath from the available [[character-options/subclasses/Paladin/index|Paladin subclasses]]: Explore every option in the **Sacred Oaths** tab above or browse the [[character-options/subclasses/Paladin/index|Sacred Oaths Catalogue]].
 
-![[subclasses-of.base]]

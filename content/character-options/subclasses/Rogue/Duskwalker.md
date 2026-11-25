@@ -18,7 +18,7 @@ Many witches go through lengthy rituals to call forth specific spirits through t
 
 A Duskwalker's abilities depend entirely on whether they are bathed in bright light or submerged in darkness. When in light, spirits grant defensive insight, trap-detection, and truth-seeking; in darkness, they meld with the shadows, teleporting across the gloom and striking with terrifying stealth.
 
-### Witchmark
+## Witchmark
 
 Duskwalker witchmarks emphasize duality: one dark sclera while the other remains light, or white smoke curling up one arm while shadowy black vapor coils around the other.
 

@@ -3,6 +3,7 @@ import {
   archiveDb,
   getClassOptionPoolsForClass,
   getSubclassIndexForClass,
+  getSubclassTerminology,
   getAllMonsters,
   getAllFamiliarsAndCompanions
 } from '../utils/archiveUtils';
@@ -431,7 +432,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       const subclassIdx = getSubclassIndexForClass(cls.title);
                       const pools = getClassOptionPoolsForClass(cls.title);
                       if (!subclassIdx && pools.length === 0) return null;
-                      const isWarlock = cls.title.toLowerCase() === 'warlock';
+                      const term = getSubclassTerminology(cls.title);
                       return (
                         <div className="ml-3 mb-1 border-l border-slate-800 pl-2 space-y-0.5">
                           {subclassIdx && (
@@ -447,7 +448,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                   : 'text-slate-500 hover:text-slate-200 hover:bg-slate-800/40'
                               }`}
                             >
-                              {isWarlock ? 'Otherworldly Patrons' : 'Subclasses'}
+                              {term.plural}
                             </button>
                           )}
                           {pools.map(pool => (

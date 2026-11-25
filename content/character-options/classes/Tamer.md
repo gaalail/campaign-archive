@@ -200,9 +200,7 @@ A companion loses spellcasting, summoning or creature-creating actions, Regenera
 
 _2nd-level Tamer feature_
 
-**Tamer spells:** The catalogue below includes the Tamer class spells currently imported into the Grimoire, including all Appendix B spells.
-
-![[tamer-spells.base]]
+**Tamer spells:** Explore all imported Tamer spells in the **Spells** tab above or in the [[spells|Spell Compendium]].
 
 Choose Intelligence, Wisdom, or Charisma as your Tamer spellcasting ability.
 
@@ -292,9 +290,9 @@ As an action, summon additional companions for one minute, up to three simultane
 
 Once used, this feature returns after a long rest.
 
-## Subclasses
+## Tamer Archetypes
 
-![[subclasses-of.base]]
+Explore every Tamer Archetype in the **Tamer Archetypes** tab above or browse the [[character-options/subclasses/Tamer/index|Tamer Archetypes Catalogue]].
 
 ## Related Content
 
@@ -303,5 +301,3 @@ Once used, this feature returns after a long rest.
 - [[spells|Spells]]
 - [[items|Items]]
 - [[character-options/subclasses|Subclasses]]
-
----

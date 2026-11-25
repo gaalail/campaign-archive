@@ -1109,9 +1109,20 @@ export function parseClassAndSubclassProgression(
           break;
         }
       }
-      if (classOptionsKnown === 0 && lower === 'cleric') {
-        classOptionsKnown = 1;
-        classOptionsLabel = 'Sacred Calling';
+      if (classOptionsKnown === 0) {
+        if (lower === 'cleric') {
+          classOptionsKnown = 1;
+          classOptionsLabel = 'Sacred Calling';
+        } else if (lower === 'paladin') {
+          classOptionsKnown = lvl >= 11 ? 2 : lvl >= 2 ? 1 : 0;
+          classOptionsLabel = 'Smite Paths';
+        } else if (lower === 'thanatomancer') {
+          classOptionsKnown = 2 + (lvl >= 3 ? 1 : 0) + (lvl >= 7 ? 1 : 0) + (lvl >= 11 ? 1 : 0) + (lvl >= 15 ? 1 : 0);
+          classOptionsLabel = 'Veil Techniques';
+        } else if (lower === 'warden') {
+          classOptionsKnown = 1;
+          classOptionsLabel = 'Warden Alternate Features';
+        }
       }
 
       // Martial Arts & Unarmored Movement

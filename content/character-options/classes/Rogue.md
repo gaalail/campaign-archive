@@ -123,6 +123,7 @@ You start with the following equipment, in addition to the equipment granted by 
 >
 > Once you use this feature, you can't use it again until you finish a short or long rest.
 
-## Subclasses
+## Roguish Archetypes
 
-![[subclasses-of.base]]
+Explore every Roguish Archetype in the **Roguish Archetypes** tab above or browse the [[character-options/subclasses/Rogue/index|Roguish Archetypes Catalogue]].
+

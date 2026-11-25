@@ -20,7 +20,7 @@ Some covens of witches practice witchcraft not to sling spells, but to enhance t
 
 A Spirit Knight functions as a versatile "mimic warrior", channeling the abilities and archetype features of other fighter disciplines to match whatever tactical scenario they face.
 
-### Witchmark
+## Witchmark
 
 A Spirit Knight's witchmark typically appears as scars across their flesh. Instead of a single scar growing larger, new scars appear along their body as they grow in power, mirroring the mortal strikes dealt to the warrior spirits bound to their weapon.
 

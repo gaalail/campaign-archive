@@ -18,7 +18,7 @@ A wizard learns through dusty old tomes and rigorous study. A witch learns throu
 
 To a wizard witch, a spell or martial art can be learned from a book, from a living mentor, or directly from the trapped spirits of fallen foes.
 
-### Witchmark
+## Witchmark
 
 Wizards of this school bear witchmarks related to language, memory, and revelation: the dying words of a vanquished adversary, insightful proverbs, the runes of mentors, or glowing arcane eyes inscribed across their palms.
 

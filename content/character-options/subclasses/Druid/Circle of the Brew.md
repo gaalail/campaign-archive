@@ -18,7 +18,7 @@ When mentioning the word witch, many instantly think of the witch druids belongi
 
 Circle of the Brew druids worship nature and spirits equally, distilling herbal and spiritual energy into potent consumable brews. Unlike more reclusive circles, brew witches frequently dwell in bustling villages and cities as apothecaries, potion-masters, and healers.
 
-### Witchmark
+## Witchmark
 
 Witchmarks for Circle of the Brew druids range from winding ivy vines or damp dark loam clinging to their feet, to elaborate brewing recipes tattooed across their arms and spine.
 

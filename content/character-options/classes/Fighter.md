@@ -150,13 +150,11 @@ Whenever you roll initiative, you regain all expended Exploit Dice. You can use 
 
 Browse all 78 Martial Exploits in the [[character-options/class-options/martial-exploits/index|Martial Exploits catalogue]]:
 
-![[class-options-of.base]]
+Explore these options in the **Options** tab above.
 
-## Subclasses
+## Martial Archetypes
 
-Choose a Warrior Archetype at 3rd level from the [[character-options/subclasses/Fighter/index|Warrior Archetypes catalogue]]:
-
-![[subclasses-of.base]]
+Choose a Warrior Archetype at 3rd level from the [[character-options/subclasses/Fighter/index|Warrior Archetypes catalogue]]: Explore every option in the **Martial Archetypes** tab above or browse the [[character-options/subclasses/Fighter/index|Martial Archetypes Catalogue]].
 
 ## Related Content
 
@@ -168,3 +166,4 @@ Choose a Warrior Archetype at 3rd level from the [[character-options/subclasses/
 - [[rules/combat|Combat Rules]]
 - [[character-options/class-options|Class Options]]
 - [[character-options/subclasses|All subclasses]]
+

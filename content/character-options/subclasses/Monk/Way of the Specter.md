@@ -18,7 +18,7 @@ Monks of the **Way of the Specter** undergo harrowing initiation rituals to acqu
 
 Those who return whole gain the ability to turn their physical bodies into conduits for spirits. By driving spiritual energy directly into the flesh and marrow of their opponents, they induce rapid exhaustion and siphon away the vitality and essence of their foes.
 
-### Witchmark
+## Witchmark
 
 Rather than a tattoo or sigil, a Specter monk's hands become their witchmark, twisting from prolonged contact with ethereal entities:
 

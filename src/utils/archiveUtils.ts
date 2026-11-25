@@ -183,6 +183,182 @@ export function getSubclassIndexForClass(className: string): ArchiveEntry | unde
   );
 }
 
+export interface SubclassTerminology {
+  singular: string;
+  plural: string;
+  catalogueLabel: string;
+  filterPlaceholder: string;
+  unlockHint?: string;
+}
+
+const DEFAULT_SUBCLASS_TERMINOLOGY: SubclassTerminology = {
+  singular: 'Archetype',
+  plural: 'Subclasses',
+  catalogueLabel: 'Subclasses Catalogue',
+  filterPlaceholder: 'Filter archetypes...',
+};
+
+const SUBCLASS_TERMINOLOGY_MAP: Record<string, SubclassTerminology> = {
+  artificer: {
+    singular: 'Artificer Specialist',
+    plural: 'Artificer Specialists',
+    catalogueLabel: 'Specialists Catalogue',
+    filterPlaceholder: 'Filter specialists...',
+    unlockHint: 'Artificer Specialists are chosen at 3rd level.',
+  },
+  barbarian: {
+    singular: 'Primal Path',
+    plural: 'Primal Paths',
+    catalogueLabel: 'Primal Paths Catalogue',
+    filterPlaceholder: 'Filter paths...',
+    unlockHint: 'Primal Paths are chosen at 3rd level.',
+  },
+  bard: {
+    singular: 'Bard College',
+    plural: 'Bard Colleges',
+    catalogueLabel: 'Colleges Catalogue',
+    filterPlaceholder: 'Filter colleges...',
+    unlockHint: 'Bard Colleges are chosen at 3rd level.',
+  },
+  cleric: {
+    singular: 'Divine Domain',
+    plural: 'Divine Domains',
+    catalogueLabel: 'Domains Catalogue',
+    filterPlaceholder: 'Filter domains...',
+    unlockHint: 'Alternate Clerics choose a Divine Domain at 2nd level (with Domain Spells and Channel Divinity options); supplemental archive domains use classic 1st/2nd/6th/8th/17th progression.',
+  },
+  druid: {
+    singular: 'Druid Circle',
+    plural: 'Druid Circles',
+    catalogueLabel: 'Circles Catalogue',
+    filterPlaceholder: 'Filter circles...',
+    unlockHint: 'Druid Circles are chosen at 2nd level.',
+  },
+  fighter: {
+    singular: 'Martial Archetype',
+    plural: 'Martial Archetypes',
+    catalogueLabel: 'Archetypes Catalogue',
+    filterPlaceholder: 'Filter archetypes...',
+    unlockHint: 'Martial Archetypes are chosen at 3rd level.',
+  },
+  monk: {
+    singular: 'Monastic Tradition',
+    plural: 'Monastic Traditions',
+    catalogueLabel: 'Traditions Catalogue',
+    filterPlaceholder: 'Filter traditions...',
+    unlockHint: 'Monastic Traditions are chosen at 3rd level (plus Signature Techniques).',
+  },
+  paladin: {
+    singular: 'Sacred Oath',
+    plural: 'Sacred Oaths',
+    catalogueLabel: 'Sacred Oaths Catalogue',
+    filterPlaceholder: 'Filter oaths...',
+    unlockHint: 'Sacred Oaths are sworn at 3rd level, granting Oath Spells and Tenets.',
+  },
+  paragon: {
+    singular: 'Paragon Order',
+    plural: 'Paragon Orders',
+    catalogueLabel: 'Orders Catalogue',
+    filterPlaceholder: 'Filter orders...',
+    unlockHint: 'Paragon Orders are chosen at 3rd level.',
+  },
+  primal: {
+    singular: 'Primal Bond',
+    plural: 'Primal Bonds',
+    catalogueLabel: 'Primal Bonds Catalogue',
+    filterPlaceholder: 'Filter bonds...',
+    unlockHint: 'Primal Bonds are forged at 1st level.',
+  },
+  ranger: {
+    singular: 'Ranger Conclave',
+    plural: 'Ranger Conclaves',
+    catalogueLabel: 'Conclaves Catalogue',
+    filterPlaceholder: 'Filter conclaves...',
+    unlockHint: 'Ranger Conclaves are chosen at 3rd level.',
+  },
+  rogue: {
+    singular: 'Roguish Archetype',
+    plural: 'Roguish Archetypes',
+    catalogueLabel: 'Archetypes Catalogue',
+    filterPlaceholder: 'Filter archetypes...',
+    unlockHint: 'Roguish Archetypes are chosen at 3rd level.',
+  },
+  sorcerer: {
+    singular: 'Sorcerous Origin',
+    plural: 'Sorcerous Origins',
+    catalogueLabel: 'Origins Catalogue',
+    filterPlaceholder: 'Filter origins...',
+    unlockHint: 'Sorcerous Origins manifest at 1st level.',
+  },
+  tamer: {
+    singular: 'Tamer Archetype',
+    plural: 'Tamer Archetypes',
+    catalogueLabel: 'Tamer Archetypes Catalogue',
+    filterPlaceholder: 'Filter archetypes...',
+    unlockHint: 'Tamer Archetypes are chosen at 3rd level.',
+  },
+  thanatomancer: {
+    singular: 'Thanatology Path',
+    plural: 'Thanatology Paths',
+    catalogueLabel: 'Thanatology Paths Catalogue',
+    filterPlaceholder: 'Filter paths...',
+    unlockHint: 'Thanatology Paths are chosen at 3rd level.',
+  },
+  warden: {
+    singular: "Champion's Call",
+    plural: "Champion's Calls",
+    catalogueLabel: 'Warden Calls Catalogue',
+    filterPlaceholder: 'Filter calls...',
+    unlockHint: "Champion's Calls are answered at 3rd level.",
+  },
+  warlock: {
+    singular: 'Otherworldly Patron',
+    plural: 'Otherworldly Patrons',
+    catalogueLabel: 'Patrons Catalogue',
+    filterPlaceholder: 'Filter patrons...',
+    unlockHint: 'Every Warlock subclass is an Otherworldly Patron chosen at 2nd level (with an optional second Patron at 20th level).',
+  },
+  wizard: {
+    singular: 'Arcane Tradition',
+    plural: 'Arcane Traditions',
+    catalogueLabel: 'Traditions Catalogue',
+    filterPlaceholder: 'Filter traditions...',
+    unlockHint: 'Arcane Traditions are chosen at 2nd level.',
+  },
+};
+
+export function getSubclassTerminology(className?: string | null): SubclassTerminology {
+  if (!className) return DEFAULT_SUBCLASS_TERMINOLOGY;
+  return SUBCLASS_TERMINOLOGY_MAP[className.trim().toLowerCase()] || {
+    singular: `${className} Archetype`,
+    plural: 'Subclasses',
+    catalogueLabel: 'Subclasses Catalogue',
+    filterPlaceholder: 'Filter archetypes...',
+  };
+}
+
+export interface ClassOptionPoolMeta {
+  label: string;
+  order: number;
+}
+
+export const CLASS_OPTION_POOL_META: Record<string, ClassOptionPoolMeta> = {
+  'eldritch-invocations': { label: 'Eldritch Invocations', order: 1 },
+  'pact-foci': { label: 'Pact Foci', order: 2 },
+  'familiars': { label: 'Eldritch Familiars', order: 3 },
+  'elder-arcana': { label: 'Elder Arcana', order: 4 },
+  'sacred-callings': { label: 'Sacred Callings', order: 5 },
+  'smite-paths': { label: 'Smite Paths', order: 6 },
+  'martial-exploits': { label: 'Martial Exploits', order: 7 },
+  'savage-exploits': { label: 'Savage Exploits', order: 8 },
+  'monk-techniques': { label: 'Mystic Techniques', order: 9 },
+  'metamagic': { label: 'Metamagic', order: 10 },
+  'avatar-features': { label: 'Avatar Features', order: 11 },
+  'primal-manifestations': { label: 'Primal Manifestations', order: 12 },
+  'veil-techniques': { label: 'Veil Techniques', order: 13 },
+  'warden-alternate-features': { label: 'Warden Alternate Features', order: 14 },
+};
+
 export function getClassOptionsForClass(className: string): ArchiveEntry[] {
   const normalized = className.toLowerCase();
   return archiveDb.entries.filter(e =>
@@ -192,13 +368,9 @@ export function getClassOptionsForClass(className: string): ArchiveEntry[] {
   );
 }
 
-const POOL_ORDER: Record<string, number> = {
-  'eldritch-invocations': 1,
-  'pact-foci': 2,
-  'familiars': 3,
-  'elder-arcana': 4,
-  'sacred-callings': 5,
-};
+const POOL_ORDER: Record<string, number> = Object.fromEntries(
+  Object.entries(CLASS_OPTION_POOL_META).map(([k, v]) => [k, v.order])
+);
 
 export function getClassOptionPoolsForClass(className: string): ArchiveEntry[] {
   const normalized = className.toLowerCase();

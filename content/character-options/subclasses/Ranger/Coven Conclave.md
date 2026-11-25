@@ -18,7 +18,7 @@ There are spirits that rule over nature, protecting the wilderness from outside 
 
 Guardian rangers commune with primal guardians—the **Tree-Horned Stag**, the **Snake of Many Faces**, and the **Six-Legged Wolf**—embodying their aspects and ultimately transforming into their colossal avatars in times of dire need.
 
-### Witchmark
+## Witchmark
 
 A guardian ranger’s witchmark shifts based on the spirit they revere: antlers etched across the forehead for the Tree-Horned Stag, opalescent scales along the limbs for the Snake of Many Faces, or white wolf fangs at the corners of the mouth for the Six-Legged Wolf.
 

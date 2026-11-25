@@ -86,9 +86,7 @@ You can affect a number of objects equal to your Intelligence modifier (minimum 
 
 You cast spells through your tools. You must have a spellcasting focus (thieves' tools or artisan's tool) in hand to cast any spell with the spellcasting feature.
 
-**Browse available Artificer spells by level:**
-
-![[artificer-spells.base]]
+Browse all available spells for this class in the **Spells** tab above or in the [[spells|Spell Compendium]].
 
 This catalogue reflects the spells currently tagged for Artificers in this archive; it is not a complete official Artificer list. SRD 5.1 does not include the Artificer class. The Source column identifies each spell entry's source, not the supplement that establishes Artificer access.
 
@@ -187,9 +185,9 @@ Always gain:
 
 **Firearm Proficiency:** If your DM uses firearms rules, and you've been exposed to guns, you're proficient with them.
 
-## Subclasses
+## Artificer Specialists
 
-![[subclasses-of.base]]
+Explore every Artificer Specialist in the **Artificer Specialists** tab above or browse the [[character-options/subclasses/Artificer/index|Artificer Specialists Catalogue]].
 
 ---
 
@@ -201,5 +199,3 @@ Always gain:
 - [[character-options/subclasses/Artificer/index|Artificer Specializations]] — All 8 Artificer specializations
 - [[character-options/feats|Feats]] — Abilities that work with Artificer
 - [[Rules]] — House rules that affect casters
-
----

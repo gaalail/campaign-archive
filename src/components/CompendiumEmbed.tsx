@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { archiveDb, getRarityColor, cleanFlavorText } from '../utils/archiveUtils';
+import { archiveDb, getRarityColor, cleanFlavorText, CLASS_OPTION_POOL_META, getSubclassTerminology } from '../utils/archiveUtils';
 import { ArchiveEntry } from '../types/archive';
 import { Search, ChevronRight, Zap, ArrowUpDown } from 'lucide-react';
 import { InlineContent } from './MarkdownView';
@@ -10,24 +10,8 @@ interface CompendiumEmbedProps {
   onNavigate: (id: string) => void;
 }
 
-const POOL_ORDER: Record<string, number> = {
-  'eldritch-invocations': 1,
-  'pact-foci': 2,
-  familiars: 3,
-  'elder-arcana': 4,
-  'sacred-callings': 5
-};
-
-const SUBTYPE_LABELS: Record<string, string> = {
-  'eldritch-invocations': 'Eldritch Invocations',
-  'pact-foci': 'Pact Foci',
-  familiars: 'Eldritch Familiars',
-  'elder-arcana': 'Elder Arcana',
-  'sacred-callings': 'Sacred Callings'
-};
-
 function formatSubtypeLabel(slug: string): string {
-  if (SUBTYPE_LABELS[slug]) return SUBTYPE_LABELS[slug];
+  if (CLASS_OPTION_POOL_META[slug]) return CLASS_OPTION_POOL_META[slug].label;
   return slug
     .split('-')
     .map(w => w.charAt(0).toUpperCase() + w.slice(1))
@@ -78,11 +62,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
     } else if (target === 'subclasses-of.base') {
       isSubclassesOf = true;
       title = currentClass
-        ? (currentClass.toLowerCase() === 'warlock'
-          ? 'Warlock Otherworldly Patrons (Subclasses)'
-          : currentClass.toLowerCase() === 'cleric'
-          ? 'Cleric Divine Domains (Subclasses)'
-          : `${currentClass} Subclasses & Archetypes`)
+        ? `${currentClass} ${getSubclassTerminology(currentClass).plural} (Subclasses)`
         : 'Subclasses';
       filtered = archiveDb.entries.filter(e => 
         e.category === 'subclasses' && 
@@ -210,8 +190,8 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
       if (e.rarity) set.add(e.rarity);
     }
     return Array.from(set).sort((a, b) => {
-      const orderA = POOL_ORDER[a] ?? 99;
-      const orderB = POOL_ORDER[b] ?? 99;
+      const orderA = CLASS_OPTION_POOL_META[a]?.order ?? 99;
+      const orderB = CLASS_OPTION_POOL_META[b]?.order ?? 99;
       if (orderA !== orderB) return orderA - orderB;
       return a.localeCompare(b);
     });
@@ -392,7 +372,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                         <div className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
                           {entry.parentClass && (
                             <span className="text-amber-400 font-medium">
-                              {entry.parentClass.toLowerCase() === 'warlock' ? 'Otherworldly Patron' : entry.parentClass.toLowerCase() === 'cleric' ? 'Divine Domain' : `${entry.parentClass} Archetype`}
+                              {getSubclassTerminology(entry.parentClass).singular}
                             </span>
                           )}
                           {entry.parentClass && entry.source && <span aria-hidden="true">·</span>}

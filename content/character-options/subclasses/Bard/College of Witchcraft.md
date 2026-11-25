@@ -18,7 +18,7 @@ Bards of the College of Witchcraft are called **Intoners**. They specialize in c
 
 The Intoners of the College of Witchcraft keep the secrets of their arcane songs to themselves. These songs are charged with magical energy so that their sounds can pierce through the veil between the planes, reaching the astral home of spirits where the living cannot tread. The songs are then used as invitations — or lures — for specific spirits to cross the veil and manifest themselves in a specific location. With these spirits, the Intoner dominates the flow of battle, invoking specific spirits to change the tempo of the battlefield to their whim.
 
-### Witchmark
+## Witchmark
 
 Witchmarks for Intoners are usually placed on the neck or chest to signify how their voices have been altered and enhanced with arcane energy through witchcraft. Some Intoners have thin vertical lines extending from the bottom of their chin to the center of their chest to simulate the strings of a violin, moving when they sing as if they were being plucked. Other Intoners use the musical sheet of an emotionally significant song, f-shaped violin holes, or evocative lyrical stanzas as their witchmarks.
 

@@ -14,6 +14,8 @@ import {
   getCampaignDisplayName,
   hasCreatureStatblock,
   isCompanionEntry,
+  getSubclassTerminology,
+  CLASS_OPTION_POOL_META,
   archiveDb
 } from '../utils/archiveUtils';
 import { MarkdownView, InlineContent } from './MarkdownView';
@@ -23,6 +25,7 @@ import { BestiaryCatalogue } from './BestiaryCatalogue';
 import { PantheonCatalogue } from './PantheonCatalogue';
 import { WarlockOverview } from './WarlockOverview';
 import { ClericOverview } from './ClericOverview';
+import { ClassOverview } from './ClassOverview';
 import {
   ArrowLeft,
   BookOpen,
@@ -155,6 +158,10 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   const isWarlockPatron = isSubclass && (entry.parentClass || '').toLowerCase() === 'warlock';
   const isClericClass = isClass && entry.title.toLowerCase() === 'cleric';
   const isClericDomain = isSubclass && (entry.parentClass || '').toLowerCase() === 'cleric';
+  const classTerm = useMemo(
+    () => getSubclassTerminology(isClass ? entry.title : isSubclass ? entry.parentClass : undefined),
+    [isClass, isSubclass, entry.title, entry.parentClass]
+  );
   const classOptions = useMemo(() => isClass ? getClassOptionsForClass(entry.title || entry.id) : [], [isClass, entry.title, entry.id]);
   const classSpells = useMemo(() => (isClass || isSubclass) ? getSpellsForClass(entry.title || entry.id) : [], [isClass, isSubclass, entry.title, entry.id]);
 
@@ -417,13 +424,11 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                   ? 'Curse of Strahd • Gothic Campaign Chronicle'
                   : isCompanion
                     ? `Familiars & Companions • ${entry.creature_role || 'Familiar'}`
-                    : isWarlockPatron
-                      ? 'Warlock · Otherworldly Patron'
-                      : isClericDomain
-                        ? 'Cleric · Divine Domain'
-                        : isHome
-                          ? '5e D&D Reference Vault'
-                          : (entry.category.replace('-', ' ') + (entry.subcategory ? ` • ${entry.subcategory.replace('-', ' ')}` : ''))}
+                    : isSubclass && entry.parentClass
+                      ? `${entry.parentClass} · ${classTerm.singular}`
+                      : isHome
+                        ? '5e D&D Reference Vault'
+                        : (entry.category.replace('-', ' ') + (entry.subcategory ? ` • ${entry.subcategory.replace('-', ' ')}` : ''))}
               </span>
               <h1 className={`font-fantasy text-3xl md:text-5xl font-bold tracking-tight drop-shadow-sm ${
                 isStrahd ? 'text-rose-100' : 'text-amber-100'
@@ -461,7 +466,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                   className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-serif font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
                 >
                   <CrossedSwords className="w-3.5 h-3.5 text-amber-400" />
-                  <span>{isWarlockPatron ? 'Adopt Patron in Builder' : isClericDomain ? 'Adopt Domain in Builder' : 'Adopt in Builder'}</span>
+                  <span>{isWarlockPatron ? 'Adopt Patron in Builder' : isClericDomain ? 'Adopt Domain in Builder' : `Adopt ${classTerm.singular} in Builder`}</span>
                 </button>
               )}
 
@@ -709,7 +714,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 <span className="flex items-center gap-1.5">
                   <Zap className="w-3.5 h-3.5 text-amber-400" />
                   <span>
-                    {isWarlockPatron ? 'Patron Features' : isClericDomain ? 'Domain Features' : 'Archetype Features'} ({entry.features.length})
+                    {isWarlockPatron ? 'Patron Features' : isClericDomain ? 'Domain Features' : `${classTerm.singular} Features`} ({entry.features.length})
                   </span>
                 </span>
               </div>
@@ -1141,6 +1146,25 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           />
         )}
 
+        {/* Generalized Class Architecture Hub (all remaining classes) */}
+        {isClass && !isWarlockClass && !isClericClass && (
+          <ClassOverview
+            entry={entry}
+            classOptions={classOptions}
+            subclasses={subclasses}
+            classSpells={classSpells}
+            subclassIndex={subclassIndex}
+            effectiveTab={effectiveTab}
+            onSelectTab={(tab, poolSubcategory) => {
+              setActiveTab(tab);
+              if (tab === 'options' && poolSubcategory) {
+                setOptionPoolFilter(poolSubcategory);
+              }
+            }}
+            onNavigate={onNavigate}
+          />
+        )}
+
         {/* Navigation Tabs for Classes and Subclasses with Spells */}
         {(isClass || (isSubclass && classSpells.length > 0)) && (
           <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-2">
@@ -1179,7 +1203,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
-                <span>{isWarlockClass ? `Otherworldly Patrons (${subclasses.length})` : isClericClass ? `Divine Domains (${subclasses.length})` : `Subclasses (${subclasses.length})`}</span>
+                <span>{classTerm.plural} ({subclasses.length})</span>
               </button>
             )}
 
@@ -1400,17 +1424,13 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 <div>
                   <h3 className="font-fantasy text-lg font-bold text-slate-100 flex items-center gap-2">
                     <Layers className="w-4 h-4 text-amber-400" />
-                    <span>{isWarlockClass ? 'Warlock Otherworldly Patrons (Subclasses)' : isClericClass ? 'Cleric Divine Domains (Subclasses)' : `${entry.title} Archetypes & Subclasses`}</span>
+                    <span>{`${entry.title} ${classTerm.plural} (Subclasses)`}</span>
                     <span className="text-xs font-mono tabular-nums font-normal text-slate-400">
                       ({filteredSubclasses.length})
                     </span>
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    {isWarlockClass
-                      ? 'Every Warlock subclass is an Otherworldly Patron chosen at 2nd level (with an optional second Patron at 20th level).'
-                      : isClericClass
-                      ? 'Alternate Clerics choose a Divine Domain at 2nd level (with Domain Spells and Channel Divinity options); Supplemental & archive domains use classic 1st/2nd/6th/8th/17th progression.'
-                      : 'Complete narrative flavor text, core game mechanics, and feature progressions.'}
+                    {classTerm.unlockHint || 'Complete narrative flavor text, core game mechanics, and feature progressions.'}
                   </p>
                 </div>
 
@@ -1420,7 +1440,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                       onClick={() => onNavigate(subclassIndex.id)}
                       className="text-xs text-amber-400 hover:text-amber-300 font-medium flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <span>{isWarlockClass ? 'Patrons Catalogue' : isClericClass ? 'Domains Catalogue' : 'Subclasses Index'}</span>
+                      <span>{classTerm.catalogueLabel}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   )}
@@ -1430,7 +1450,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                       <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
-                        placeholder={isWarlockClass ? 'Filter patrons...' : isClericClass ? 'Filter domains...' : 'Filter archetypes...'}
+                        placeholder={classTerm.filterPlaceholder}
                         value={subclassSearch}
                         onChange={(e) => setSubclassSearch(e.target.value)}
                         className="bg-slate-950 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none w-48"
@@ -1489,7 +1509,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                           <div>
                             <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-1.5 mb-0.5">
                               <span className="uppercase font-semibold tracking-wider text-amber-400">
-                                {isWarlockClass ? 'Otherworldly Patron' : isClericClass ? 'Divine Domain' : `${entry.title} Archetype`}
+                                {classTerm.singular}
                               </span>
                               <span className="text-slate-600" aria-hidden="true">·</span>
                               <span className={subBadge.text}>{subBadge.label}</span>
@@ -1568,15 +1588,13 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                           <span>Open {sub.title}</span>
                           <ExternalLink className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                         </button>
-                        {(isWarlockClass || isClericClass) && (
-                          <button
-                            type="button"
-                            onClick={() => onNavigate(`builder?subclass=${sub.id}`)}
-                            className="py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 hover:border-amber-500/40 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                          >
-                            {isWarlockClass ? 'Adopt Patron' : 'Adopt Domain'}
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(`builder?subclass=${sub.id}`)}
+                          className="py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 hover:border-amber-500/40 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          {`Adopt ${classTerm.singular}`}
+                        </button>
                       </div>
                     </div>
                   );
@@ -1649,6 +1667,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           const orderedKeys = allPoolKeys.filter(key => groupedMap.has(key));
 
           const formatPoolTitle = (subcat: string): string => {
+            if (CLASS_OPTION_POOL_META[subcat]) return CLASS_OPTION_POOL_META[subcat].label;
             const poolIndex = poolBySubcat.get(subcat);
             if (poolIndex?.title) return poolIndex.title;
             return subcat
