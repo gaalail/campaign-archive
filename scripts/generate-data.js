@@ -185,7 +185,11 @@ function extractFlavorAndFeatures(bodyText, category = '') {
         continue;
       }
       if (line.startsWith('# ') && !line.startsWith('## ') && !line.startsWith('### ')) continue;
-      if (flavorLines.length === 0 && /^_(?:Divine Domain|Otherworldly Patron|Sacred Calling)[^_]*_$/i.test(line)) continue;
+      if (
+        flavorLines.length === 0 &&
+        (/^_[^_\n]*\bsubclass\)_$/i.test(line) ||
+          /^_(?:Divine Domain|Otherworldly Patron|Sacred Calling|Monastic Tradition|Sacred Oath|Arcane Tradition|Roguish Archetype|Martial Archetype|Primal Path|Druid Circle|Bard College|Sorcerous Origin|Ranger Archetype|Artificer Specialist|Primal Bond|Thanatology Path|Champion's Call)[^_]*_$/i.test(line))
+      ) continue;
       if (line.startsWith('**') && line.endsWith('**') && (line.includes('subclasses available') || line.includes('Choose at'))) continue;
       if (line.startsWith('## ') || line.startsWith('### ') || line.startsWith('> [!info') || line.startsWith('![[')) {
         break;
@@ -289,8 +293,9 @@ function extractFlavorAndFeatures(bodyText, category = '') {
       }
     }
 
-    if (category === 'subclasses' && levelInfo.num === null && !/spell list|domain spells|expanded spells|magic/i.test(rawTitle)) {
-      continue;
+    if (category === 'subclasses' && levelInfo.num === null) {
+      const isTableSpellList = /spell list|domain spells|expanded spells|bonus spells|magic/i.test(rawTitle) && sectionBody.includes('|');
+      if (!isTableSpellList) continue;
     }
 
     let cleanDesc = sectionBody

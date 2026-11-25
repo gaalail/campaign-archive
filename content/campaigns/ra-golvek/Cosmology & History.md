@@ -65,7 +65,7 @@ During this era in the elemental planes, raw divine energy coalesced into shapes
 
 ### The Kingdoms of Night & Fey Alterations
 
-Before planar boundaries fully set, the Gods experimented. **[[campaigns/ra-golvek/pantheon/Raz'a Noct & the Kingdoms of Night|Raz'a Noct]]**, a God of night, freely gave a mortal bloodline his own essence, and charmed fellow deities poured blessing upon blessing onto her children. Instead of contentment, an unfillable hunger opened in her, and she began consuming the Gods' other creations.
+Before planar boundaries fully set, the Gods experimented. **[[campaigns/ra-golvek/pantheon/kingdoms-of-night/Raz'a Noct|Raz'a Noct]]**, a God of night, freely gave a mortal bloodline his own essence, and charmed fellow deities poured blessing upon blessing onto her children. Instead of contentment, an unfillable hunger opened in her, and she began consuming the Gods' other creations.
 
 The Gods cursed her line: no afterlife would open for them, and no God would ever look on them again beneath open sun. Unwilling to leave his children alone under that sentence, Raz'a Noct tore the Prime Material away from the Plane of Shadow with his own hands, creating the **Kingdoms of Night**. Denied sun and afterlife, her descendants became the first **Pure-Blooded Vampires**.
 
