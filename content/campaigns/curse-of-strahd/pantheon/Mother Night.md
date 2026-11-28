@@ -4,6 +4,7 @@ canonical_id: deity.curse-of-strahd.mother-night
 title: "Mother Night"
 campaign_id: curse-of-strahd
 pantheon: "Faiths of Barovia"
+divine_rank: "Divine"
 alignment: "Neutral"
 domains: [Twilight, Nature, Grave, Witchcraft]
 symbol: "A silver crescent moon framed by crooked branches or a wolf's silhouette"

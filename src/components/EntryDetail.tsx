@@ -16,6 +16,7 @@ import {
   isCompanionEntry,
   getSubclassTerminology,
   CLASS_OPTION_POOL_META,
+  resolveDeityOathEntry,
   archiveDb
 } from '../utils/archiveUtils';
 import { MarkdownView, InlineContent } from './MarkdownView';
@@ -45,7 +46,6 @@ import {
   Package,
   Network,
   User,
-  Sun,
   ArrowUpDown
 } from 'lucide-react';
 import {
@@ -60,8 +60,17 @@ import {
   ArcaneSigil,
   QuillScroll,
   LanternIcon,
-  HeraldicBanner
+  HeraldicBanner,
+  PantheonCrest,
+  ForbiddenSigil,
+  TaperedRule
 } from './GothicIcons';
+
+function stripDuplicateDivineProfile(body: string): string {
+  return body
+    .replace(/\r?\n##\s+Divine Profile\s*\r?\n[\s\S]*?(?=\r?\n##\s+|\r?\n---\s*(?:\r?\n|$)|$)/i, '')
+    .trim();
+}
 
 interface EntryDetailProps {
   entry: ArchiveEntry;
@@ -503,9 +512,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                       `builder?campaign=${encodeURIComponent(entry.campaign_id || '')}&deity=${encodeURIComponent(entry.id)}`
                     )
                   }
-                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Sun className="w-3.5 h-3.5 text-amber-400" />
+                  <PantheonCrest className="w-3.5 h-3.5 text-amber-400" />
                   <span>Adopt Patron Deity in Builder</span>
                 </button>
               )}
@@ -639,7 +648,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                   className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/15 hover:bg-amber-950/35 hover:border-amber-500/60 transition-all text-left group flex items-start gap-3 cursor-pointer"
                 >
                   <div className="p-2 rounded-lg bg-amber-500/20 text-amber-300 group-hover:scale-105 transition-transform shrink-0">
-                    <Sun className="w-5 h-5" />
+                    <PantheonCrest className="w-5 h-5" />
                   </div>
                   <div>
                     <h4 className="font-semibold text-stone-100 group-hover:text-amber-300 text-sm transition-colors">
@@ -1014,33 +1023,37 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           if (entry.worshippers) infoCells.push({ label: 'Worshippers', value: entry.worshippers });
 
           return (
-            <div className="bg-stone-950/90 border border-amber-900/50 rounded-xl p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800 pb-3">
+            <div className={`bg-stone-950/90 border rounded-xl p-5 space-y-4 ${entry.worship_forbidden ? 'border-rose-900/60' : 'border-amber-900/50'}`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <Sun className="w-5 h-5 text-amber-400" />
+                  {entry.worship_forbidden ? (
+                    <ForbiddenSigil className="w-5 h-5 text-rose-400 shrink-0" />
+                  ) : (
+                    <PantheonCrest className="w-5 h-5 text-amber-400 shrink-0" />
+                  )}
                   <div className="font-fantasy text-lg font-bold text-amber-200 tracking-wide">
                     {entry.pantheon || getCampaignDisplayName(entry.campaign_id)}
                   </div>
                 </div>
-                <div className="text-xs font-serif text-stone-300 flex flex-wrap items-center gap-2">
+                <div className="text-xs font-sans text-stone-300 flex flex-wrap items-center gap-2">
                   <span>{entry.alignment || 'Unaligned'}</span>
                   {entry.campaign_id === 'ra-golvek' && (
                     <>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true" className="text-stone-600">·</span>
                       <button
                         onClick={() => onNavigate('campaigns/ra-golvek/rules/Divine Portfolios and Mythic Rank')}
-                        className="text-cyan-300 hover:text-cyan-200 underline cursor-pointer"
+                        className="text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        Divine Portfolios & Mythic Rules
+                        Divine Portfolios &amp; Mythic Rules
                       </button>
                     </>
                   )}
                   {entry.campaign_id && (
                     <>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true" className="text-stone-600">·</span>
                       <button
                         onClick={() => onNavigate(`campaigns/${entry.campaign_id}/pantheon/index`)}
-                        className="text-amber-400 hover:text-amber-200 underline cursor-pointer"
+                        className="text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
                       >
                         All {getCampaignDisplayName(entry.campaign_id)} Powers
                       </button>
@@ -1049,8 +1062,10 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 </div>
               </div>
 
+              <TaperedRule variant={entry.worship_forbidden ? 'crimson' : 'amber'} />
+
               {entry.worship_forbidden && (
-                <div className="rounded-lg border border-rose-900/60 bg-rose-950/30 px-3.5 py-2.5 flex items-center gap-2 text-xs text-rose-200">
+                <div className="rounded-lg border border-rose-900/60 bg-rose-950/30 px-3.5 py-2.5 flex items-center gap-2 text-xs font-sans text-rose-200">
                   <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
                   <span>
                     <strong className="font-semibold text-rose-100">Forbidden Worship:</strong> Cataclysms belong to no Pantheon, and venerating them is outlawed across most mortal lands.
@@ -1059,10 +1074,10 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               )}
 
               {infoCells.length > 0 && (
-                <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-sans">
                   {infoCells.map(cell => (
                     <div key={cell.label} className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
-                      <dt className="text-amber-500/80 uppercase tracking-widest font-serif font-bold text-[10px]">
+                      <dt className="text-amber-400/90 uppercase tracking-widest font-sans font-bold text-[10px]">
                         {cell.label}
                       </dt>
                       <dd className={cell.highlight ? 'text-amber-200 font-medium leading-snug' : 'text-stone-200 leading-snug'}>
@@ -1074,27 +1089,30 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               )}
 
               {entry.recommended_oaths && entry.recommended_oaths.length > 0 && (
-                <div className="pt-2 border-t border-stone-800/80 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-stone-400 font-serif font-bold uppercase tracking-wider text-[11px]">
-                    Aligned Domains & Oaths:
+                <div className="pt-3 border-t border-stone-800/80 flex flex-wrap items-center gap-2 text-xs font-sans">
+                  <span className="text-stone-400 uppercase tracking-wider font-bold text-[11px]">
+                    Aligned Domains &amp; Oaths:
                   </span>
                   {entry.recommended_oaths.map(oath => {
-                    const target = getEntryById(oath);
+                    const target = resolveDeityOathEntry(oath);
                     if (target) {
                       return (
                         <button
                           key={oath}
                           onClick={() => onNavigate(target.id)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/60 text-amber-200 hover:text-amber-100 transition-colors font-serif text-xs cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/60 text-amber-200 hover:text-amber-100 transition-colors text-xs cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
                         >
-                          {oath}
+                          <span>{target.title}</span>
+                          {target.parentClass && (
+                            <span className="text-[10px] text-stone-400 font-mono">{target.parentClass}</span>
+                          )}
                         </button>
                       );
                     }
                     return (
                       <span
                         key={oath}
-                        className="px-2.5 py-1 rounded-lg bg-stone-900/60 border border-stone-800 text-stone-300 font-serif text-xs"
+                        className="px-2.5 py-1 rounded-lg bg-stone-900/60 border border-stone-800 text-stone-300 text-xs"
                       >
                         {oath}
                       </span>
@@ -1239,7 +1257,12 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             {isMonster ? (
               <MonsterStatblock entry={entry} onNavigate={onNavigate} />
             ) : (
-              <MarkdownView content={entry.body} currentEntryId={entry.id} onNavigate={onNavigate} suppressLeadingH1={!isHome} />
+              <MarkdownView
+                content={isDeity ? stripDuplicateDivineProfile(entry.body) : entry.body}
+                currentEntryId={entry.id}
+                onNavigate={onNavigate}
+                suppressLeadingH1={!isHome}
+              />
             )}
 
             {/* If this is the spells index page or a level index page */}

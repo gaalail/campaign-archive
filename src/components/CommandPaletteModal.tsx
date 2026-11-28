@@ -14,10 +14,9 @@ import {
   BookOpen,
   Shield,
   Flame,
-  Sun,
   ArrowRight
 } from 'lucide-react';
-import { GothicBat, DragonShield, CrossedSwords, SpellTome } from './GothicIcons';
+import { GothicBat, DragonShield, CrossedSwords, SpellTome, PantheonCrest } from './GothicIcons';
 
 interface CommandPaletteModalProps {
   isOpen: boolean;
@@ -332,7 +331,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       case 'campaigns':
         return <Flame className="w-4 h-4 text-amber-500 shrink-0" />;
       case 'pantheons':
-        return <Sun className="w-4 h-4 text-amber-300 shrink-0" />;
+        return <PantheonCrest className="w-4 h-4 text-amber-300 shrink-0" />;
       default:
         return <Shield className="w-4 h-4 text-stone-400 shrink-0" />;
     }

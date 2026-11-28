@@ -172,6 +172,20 @@ function extractFlavorAndFeatures(bodyText, category = '') {
   if (!bodyText || category === 'monsters') return { flavor: '', features: [] };
 
   let flavor = '';
+  if (category === 'pantheons') {
+    const quoteMatch = bodyText.match(/^#\s+[^\n]+\r?\n+(?:>\s*([^\n]+(?:\r?\n>\s*[^\n]+)*))/m);
+    if (quoteMatch) {
+      flavor = cleanFlavorString(
+        quoteMatch[1]
+          .split(/\r?\n/)
+          .map(l => l.replace(/^>\s?/, '').trim())
+          .join(' ')
+          .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+      );
+    }
+    return { flavor, features: [] };
+  }
+
   if (FLAVOR_CATEGORIES.has(category)) {
     const lines = bodyText.split(/\r?\n/);
     const flavorLines = [];
@@ -578,8 +592,9 @@ for (const filePath of files) {
   };
 
   const { flavor, features } = extractFlavorAndFeatures(body, category);
-  if (flavor) {
-    entry.flavor = flavor;
+  const resolvedFlavor = frontmatter.flavor ? cleanFlavorString(String(frontmatter.flavor)) : flavor;
+  if (resolvedFlavor) {
+    entry.flavor = resolvedFlavor;
   }
   if (features && features.length > 0) {
     entry.features = features;
@@ -924,13 +939,32 @@ for (const e of validEntities) {
     }
   }
 
-  // Structural: Deity -> Recommended subclasses & Divine Patronage
+  // Structural: Deity -> Recommended subclasses, Cleric Domains & Divine Patronage
   if (e.category === 'pantheons') {
     if (Array.isArray(e.recommended_oaths)) {
       for (const oath of e.recommended_oaths) {
         const resolved = resolveWikilinkId(oath);
         if (resolved && validNodeIds.has(resolved)) {
           upsertEdge(e.id, resolved, 'domain_synergy', 2.5);
+        }
+      }
+    }
+    if (Array.isArray(e.domains)) {
+      for (const dom of e.domains) {
+        const dClean = String(dom).trim();
+        const domainCandidates = [
+          `character-options/subclasses/Cleric/${dClean}`,
+          `character-options/subclasses/Cleric/${dClean} Domain`,
+          `character-options/subclasses/Cleric/Domain of ${dClean}`,
+          `${dClean} Domain`,
+          dClean
+        ];
+        for (const cand of domainCandidates) {
+          const resolved = resolveWikilinkId(cand);
+          if (resolved && validNodeIds.has(resolved) && resolved.startsWith('character-options/subclasses/Cleric/')) {
+            upsertEdge(e.id, resolved, 'domain_synergy', 2.0);
+            break;
+          }
         }
       }
     }

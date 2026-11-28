@@ -10,9 +10,10 @@ import {
   RavenloftCrest,
   WaxSeal,
   DndFleuronDivider,
-  LanternIcon
+  LanternIcon,
+  PantheonCrest
 } from './GothicIcons';
-import { BookOpen, MapPin, ChevronRight, Network, Flame, Sun } from 'lucide-react';
+import { BookOpen, MapPin, ChevronRight, Network, Flame } from 'lucide-react';
 
 interface CampaignHubProps {
   onNavigate: (id: string) => void;
@@ -69,7 +70,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               onClick={() => onNavigate('pantheons')}
               className="px-4 py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-amber-800/60 text-amber-200 text-xs font-sans uppercase tracking-wider transition-all flex items-center gap-2 shadow cursor-pointer"
             >
-              <Sun className="w-4 h-4 text-amber-400" />
+              <PantheonCrest className="w-4 h-4 text-amber-400" />
               <span>Pantheons</span>
             </button>
             <button
@@ -174,7 +175,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-cyan-900/40 pb-3">
               <div className="flex items-center gap-2.5">
-                <Sun className="w-6 h-6 text-cyan-400" />
+                <PantheonCrest className="w-6 h-6 text-cyan-400" />
                 <div>
                   <span className="font-serif tracking-widest uppercase text-[10px] text-cyan-400 font-bold block">
                     Cosmic Cycle & High Magic

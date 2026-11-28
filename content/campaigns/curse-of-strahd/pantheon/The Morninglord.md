@@ -4,6 +4,7 @@ canonical_id: deity.curse-of-strahd.the-morninglord
 title: "The Morninglord"
 campaign_id: curse-of-strahd
 pantheon: "Faiths of Barovia"
+divine_rank: "Divine"
 alignment: "Neutral Good"
 domains: [Dawn, Life, Light]
 symbol: "A rising sun encircled by pale golden mist"

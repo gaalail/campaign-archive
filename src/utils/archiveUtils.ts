@@ -576,3 +576,161 @@ export function getCampaignDisplayName(campaignId?: string | null): string {
   }
 }
 
+export type DivineTier =
+  | 'Pantheon Deity'
+  | 'Archangel'
+  | 'Archdevil'
+  | 'Primaeval & Faeble'
+  | 'Sovereign & Herald'
+  | 'Cataclysm & Dread';
+
+export const DIVINE_TIER_ORDER: DivineTier[] = [
+  'Pantheon Deity',
+  'Archangel',
+  'Archdevil',
+  'Primaeval & Faeble',
+  'Sovereign & Herald',
+  'Cataclysm & Dread'
+];
+
+export function getDivineTierCategory(deity: ArchiveEntry): DivineTier {
+  if (deity.worship_forbidden) return 'Cataclysm & Dread';
+  const r = (deity.divine_rank || '').toLowerCase();
+  if (r.includes('cataclysm') || r.includes('overbeing') || r.includes('vestige') || r.includes('dread')) {
+    return 'Cataclysm & Dread';
+  }
+  if (r.includes('archangel')) return 'Archangel';
+  if (r.includes('archdevil')) return 'Archdevil';
+  if (r.includes('primaeval') || r.includes('faeble')) return 'Primaeval & Faeble';
+  if (
+    r.includes('herald') ||
+    r.includes('sovereign') ||
+    r.includes('divine power') ||
+    r.includes('numinous')
+  ) {
+    return 'Sovereign & Herald';
+  }
+  return 'Pantheon Deity';
+}
+
+const PANTHEON_DESCRIPTIONS: Record<string, string> = {
+  'Daevayim': 'Prime-bound Archangels of Virtue guiding the Church of the Archangels',
+  'Avehrneol': 'Infernal Archdevils of Sin & Dominion forged after the Fall of Sumar',
+  'Exoría': 'Exiled divines sealed within the lost war-continent of Exoria',
+  'Iusiurand': 'Six-deity Covenant enforcing the Entente of Divine Concordance',
+  'Heralds of the End': 'Primordial Death, War, Ruin & Plague heralding the cycle’s close',
+  'Powers Primaeval': 'Elemental primordials of Air, Fire, Earth, and Water',
+  'Faewylds': 'Fey Faebles ruling the shifting seasonal Courts beyond the Veil',
+  'Plia Dral': 'Forgotten gods sheltering in the dragon-haunted refuge of Plia Dral',
+  'Kingdoms of Night': 'Shadow-bridged powers governing the Shadowlands and vampire lines',
+  'Omneris': 'Ascended mortal sovereigns ruling through soul-magic and iron decree',
+  'Cataclysms': 'Forbidden world-breaking entities outlawed across mortal realms',
+  'Graikorioi': 'Hellenic & Olympian Deitric Pantheon of storm, craft, and sky',
+  'Metu Neter': 'Deitric Pantheon of sun-discs, river-cycles, and underworld weighing',
+  'Norse': 'Deitric Pantheon of fate, runes, storm-thunder, and twilight oaths',
+  'Shaivi': 'Deitric Pantheon of cosmic preservation, destruction, and dharma',
+  'Mayincatec': 'Deitric Pantheon of solar blood-rites, storm serpents, and hearth-earth',
+  'Kaheawahu': 'Islander Deitric Pantheon of ocean currents, volcanoes, and sky',
+  'Daidōis': 'Eastern Deitric Pantheon of martial oath-keeping and trickster legend',
+  'Faiths of Barovia': 'Dim sun-prayers, dusk-warnings, and Amber Temple whispers in Ravenloft',
+  'The Reawakened Old Gods': 'Frontier spirits, forge-embers, and megalith resonance awakening in Vyrun'
+};
+
+export function getPantheonDescription(pantheonName: string): string {
+  return PANTHEON_DESCRIPTIONS[pantheonName] || 'Setting faith & divine tradition';
+}
+
+export function resolveDeityOathEntry(oath: string, preferredClass?: string | null): ArchiveEntry | undefined {
+  const clean = oath.trim();
+  if (!clean) return undefined;
+  const lower = clean.toLowerCase();
+
+  const candidatePaths: string[] = [];
+  if (preferredClass) {
+    candidatePaths.push(
+      `character-options/subclasses/${preferredClass}/${clean}`,
+      `character-options/subclasses/${preferredClass}/Oath of ${clean}`,
+      `character-options/subclasses/${preferredClass}/Oath of the ${clean}`,
+      `character-options/subclasses/${preferredClass}/${clean} Domain`,
+      `character-options/subclasses/${preferredClass}/Domain of ${clean}`
+    );
+  } else {
+    candidatePaths.push(
+      `character-options/subclasses/Paladin/${clean}`,
+      `character-options/subclasses/Paladin/Oath of ${clean}`,
+      `character-options/subclasses/Paladin/Oath of the ${clean}`,
+      `character-options/subclasses/Cleric/${clean}`,
+      `character-options/subclasses/Cleric/${clean} Domain`,
+      `character-options/subclasses/Cleric/Domain of ${clean}`,
+      `character-options/subclasses/Warlock/${clean}`,
+      `character-options/subclasses/Paragon/${clean}`
+    );
+  }
+
+  for (const pathCandidate of candidatePaths) {
+    const exact = entriesById.get(pathCandidate) || entriesById.get(pathCandidate.toLowerCase());
+    if (exact && exact.category === 'subclasses') return exact;
+  }
+
+  const titleCandidates = [
+    lower,
+    `oath of ${lower}`,
+    `oath of the ${lower}`,
+    `${lower} domain`,
+    `domain of ${lower}`
+  ];
+  for (const tc of titleCandidates) {
+    const byTitle = entriesByNormalizedTitle.get(tc);
+    if (byTitle && byTitle.category === 'subclasses') {
+      if (!preferredClass || byTitle.parentClass?.toLowerCase() === preferredClass.toLowerCase()) {
+        return byTitle;
+      }
+    }
+  }
+
+  const direct = getEntryById(clean);
+  if (direct && direct.category === 'subclasses') return direct;
+  return direct;
+}
+
+export function isSubclassAlignedWithDeity(
+  subclass: ArchiveEntry,
+  deity: ArchiveEntry | null | undefined
+): boolean {
+  if (!deity || subclass.category !== 'subclasses') return false;
+  const subTitleLower = subclass.title.toLowerCase().trim();
+  const subParentLower = (subclass.parentClass || '').toLowerCase();
+
+  for (const oath of deity.recommended_oaths || []) {
+    const oLower = oath.toLowerCase().trim();
+    if (oLower === subTitleLower) return true;
+    const resolved = resolveDeityOathEntry(oath, subclass.parentClass);
+    if (resolved && resolved.id === subclass.id) return true;
+    if (
+      subTitleLower === `oath of ${oLower}` ||
+      subTitleLower === `oath of the ${oLower}` ||
+      subTitleLower === `${oLower} domain` ||
+      subTitleLower === `domain of ${oLower}`
+    ) {
+      return true;
+    }
+  }
+
+  if (subParentLower === 'cleric' && Array.isArray(deity.domains)) {
+    for (const dom of deity.domains) {
+      const dLower = String(dom).toLowerCase().trim();
+      if (
+        subTitleLower === dLower ||
+        subTitleLower === `${dLower} domain` ||
+        subTitleLower === `domain of ${dLower}` ||
+        subTitleLower === `alternate ${dLower} domain`
+      ) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+

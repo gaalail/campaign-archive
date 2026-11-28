@@ -1,5 +1,5 @@
 import React, { useReducer, useState, useMemo, useEffect, useRef } from 'react';
-import { archiveDb, getSubclassesForClass, getEntryById, getAllDeities, getDeitiesForCampaign, getCampaignDisplayName, CLASS_OPTION_POOL_META, getSubclassTerminology } from '../utils/archiveUtils';
+import { archiveDb, getSubclassesForClass, getEntryById, getAllDeities, getDeitiesForCampaign, getCampaignDisplayName, CLASS_OPTION_POOL_META, getSubclassTerminology, isSubclassAlignedWithDeity, resolveDeityOathEntry } from '../utils/archiveUtils';
 import { ArchiveEntry } from '../types/archive';
 import { characterReducer } from './character-builder/characterReducer';
 import { INITIAL_CHARACTER_STATE, CharacterState, AbilityKey, SavedCharacterRecord } from './character-builder/types';
@@ -14,7 +14,6 @@ import {
   BookOpen,
   RotateCcw,
   Search,
-  Sun,
   Swords,
   Users,
   BookmarkPlus,
@@ -24,7 +23,7 @@ import {
   Upload,
   Wand2
 } from 'lucide-react';
-import { QuillScroll, ArcaneSigil } from './GothicIcons';
+import { QuillScroll, ArcaneSigil, PantheonCrest, ForbiddenSigil } from './GothicIcons';
 import confetti from 'canvas-confetti';
 
 const LOCAL_STORAGE_KEY = 'gothic_codex_character_builder_state_v2';
@@ -68,6 +67,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
   const [backgroundSearch, setBackgroundSearch] = useState('');
   const [classOptSearch, setClassOptSearch] = useState('');
   const [classOptPoolFilter, setClassOptPoolFilter] = useState<string>('all');
+  const [deitySearch, setDeitySearch] = useState('');
   const [spellSearch, setSpellSearch] = useState('');
   const [spellLevelFilter, setSpellLevelFilter] = useState<'all' | number>('all');
   const [spellClassOnly, setSpellClassOnly] = useState(true);
@@ -376,11 +376,42 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
     return classes.filter(c => c.title.toLowerCase().includes(q) || c.summary?.toLowerCase().includes(q));
   }, [classes, classSearch]);
 
+  const filteredDeities = useMemo(() => {
+    const q = deitySearch.trim().toLowerCase();
+    const list = !q
+      ? availableDeities
+      : availableDeities.filter(d =>
+          d.title.toLowerCase().includes(q) ||
+          (d.pantheon || '').toLowerCase().includes(q) ||
+          (d.alignment || '').toLowerCase().includes(q) ||
+          (d.domains || []).some(dom => dom.toLowerCase().includes(q)) ||
+          (d.portfolios || []).some(port => port.toLowerCase().includes(q))
+        );
+    return [...list].sort((a, b) => {
+      if (Boolean(a.worship_forbidden) !== Boolean(b.worship_forbidden)) {
+        return a.worship_forbidden ? 1 : -1;
+      }
+      if (selectedDeity?.id === a.id) return -1;
+      if (selectedDeity?.id === b.id) return 1;
+      return a.title.localeCompare(b.title);
+    });
+  }, [availableDeities, deitySearch, selectedDeity]);
+
   const filteredSubclasses = useMemo(() => {
-    if (!subclassSearch.trim()) return subclasses;
-    const q = subclassSearch.toLowerCase();
-    return subclasses.filter(s => s.title.toLowerCase().includes(q) || s.summary?.toLowerCase().includes(q));
-  }, [subclasses, subclassSearch]);
+    const base = !subclassSearch.trim()
+      ? subclasses
+      : subclasses.filter(s => {
+          const q = subclassSearch.toLowerCase();
+          return s.title.toLowerCase().includes(q) || s.summary?.toLowerCase().includes(q);
+        });
+    if (!selectedDeity) return base;
+    return [...base].sort((a, b) => {
+      const aAligned = isSubclassAlignedWithDeity(a, selectedDeity) ? 0 : 1;
+      const bAligned = isSubclassAlignedWithDeity(b, selectedDeity) ? 0 : 1;
+      if (aAligned !== bAligned) return aAligned - bAligned;
+      return a.title.localeCompare(b.title);
+    });
+  }, [subclasses, subclassSearch, selectedDeity]);
 
   const filteredStyles = useMemo(() => {
     if (!styleSearch.trim()) return fightingStyles;
@@ -1129,139 +1160,179 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           )}
 
           {/* Optional Campaign & Patron Deity Selector */}
-          <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-4 space-y-3">
+          <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-4 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+                <PantheonCrest className="w-4 h-4 text-amber-400 shrink-0" />
                 <div>
                   <h3 className="font-serif text-sm font-bold text-stone-200">
                     Campaign Setting &amp; Patron Deity (Optional)
                   </h3>
-                  <p className="text-[11px] text-stone-400">
+                  <p className="text-[11px] font-sans text-stone-400">
                     {selectedClass?.title.toLowerCase() === 'warlock'
                       ? 'Optional divine allegiance by realm. Your mechanical Warlock Otherworldly Patron (subclass) is selected in Step 3.'
-                      : 'Filter deities by campaign world—recommended for Clerics, Paladins, and Paragons.'}
+                      : 'Select a campaign realm and patron deity to surface aligned Cleric Domains and Paladin Oaths in Step 3.'}
                   </p>
                 </div>
               </div>
-              {selectedDeity && (
-                <button
-                  onClick={() => openInspector(selectedDeity)}
-                  className="text-xs font-serif text-amber-400 hover:text-amber-200 flex items-center gap-1 self-start sm:self-auto cursor-pointer"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  <span>Inspect {selectedDeity.title}</span>
-                </button>
-              )}
+              <div className="flex items-center gap-3 self-start sm:self-auto">
+                {selectedDeity && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => openInspector(selectedDeity)}
+                      className="text-xs font-sans text-amber-400 hover:text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Inspect {selectedDeity.title}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => dispatch({ type: 'SELECT_DEITY', payload: null })}
+                      className="text-xs font-sans text-stone-400 hover:text-stone-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      Clear
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-[11px] font-serif text-stone-400 block">Campaign World</label>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-5 space-y-1">
+                <label className="text-[11px] font-sans font-semibold text-stone-400 block">Campaign World</label>
                 <select
                   value={state.campaignId || ''}
                   onChange={e => dispatch({ type: 'SELECT_CAMPAIGN', payload: e.target.value || null })}
-                  className="w-full bg-stone-900 border border-stone-800 rounded-xl px-3 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none"
+                  className="w-full bg-stone-900 border border-stone-800 rounded-xl px-3 py-2 text-xs font-sans text-stone-200 focus:border-amber-500 focus:outline-none cursor-pointer"
                 >
-                  <option value="">Any / Unspecified Realm</option>
+                  <option value="">Any / Unspecified Realm ({allDeities.length})</option>
                   <option value="curse-of-strahd">Curse of Strahd (Barovia)</option>
                   <option value="ra-golvek">Ra Gol&apos;vek</option>
                   <option value="vyrun">Vyrun</option>
                 </select>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-[11px] font-serif text-stone-400 block">Patron Deity / Faith Power</label>
-                <select
-                  value={state.deityId || ''}
-                  onChange={e => dispatch({ type: 'SELECT_DEITY', payload: e.target.value || null })}
-                  className="w-full bg-stone-900 border border-stone-800 rounded-xl px-3 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none"
-                >
-                  <option value="">No Deity Chosen</option>
-                  {(() => {
-                    const groups = new Map<string, ArchiveEntry[]>();
-                    for (const d of availableDeities) {
-                      const label = state.campaignId
-                        ? d.pantheon || getCampaignDisplayName(d.campaign_id)
-                        : `${getCampaignDisplayName(d.campaign_id)} — ${d.pantheon || 'General'}`;
-                      if (!groups.has(label)) groups.set(label, []);
-                      groups.get(label)!.push(d);
-                    }
-                    return Array.from(groups.entries())
-                      .sort((a, b) => {
-                        if (a[0].includes('Cataclysms')) return 1;
-                        if (b[0].includes('Cataclysms')) return -1;
-                        return a[0].localeCompare(b[0]);
-                      })
-                      .map(([groupLabel, list]) => (
-                        <optgroup key={groupLabel} label={groupLabel}>
-                          {list.map(d => (
-                            <option key={d.id} value={d.id} disabled={Boolean(d.worship_forbidden)}>
-                              {d.title}
-                              {d.worship_forbidden
-                                ? ' (Worship Forbidden)'
-                                : ` (${d.alignment || 'Unaligned'})`}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ));
-                  })()}
-                </select>
+              <div className="sm:col-span-7 space-y-1">
+                <label className="text-[11px] font-sans font-semibold text-stone-400 block">
+                  Search Patron Deity or Domain ({filteredDeities.length} in scope)
+                </label>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={deitySearch}
+                    onChange={e => setDeitySearch(e.target.value)}
+                    placeholder="Filter by deity name, pantheon, or domain (e.g. Dawn, Grave)..."
+                    className="w-full bg-stone-900 border border-stone-800 rounded-xl pl-8 pr-3 py-2 text-xs font-sans text-stone-200 placeholder-stone-500 focus:border-amber-500 focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
 
+            <div className="max-h-52 overflow-y-auto rounded-xl border border-stone-800 bg-stone-900/60 divide-y divide-stone-800/70">
+              {filteredDeities.length === 0 ? (
+                <div className="p-4 text-center text-xs font-sans text-stone-400">
+                  No deities match &ldquo;{deitySearch}&rdquo;.
+                </div>
+              ) : (
+                filteredDeities.map(d => {
+                  const isChosen = selectedDeity?.id === d.id;
+                  const forbidden = Boolean(d.worship_forbidden);
+                  return (
+                    <div
+                      key={d.id}
+                      className={`px-3 py-2 flex items-center justify-between gap-3 text-xs transition-colors ${
+                        isChosen
+                          ? 'bg-amber-950/35'
+                          : forbidden
+                          ? 'opacity-65 bg-stone-950/50'
+                          : 'hover:bg-stone-900'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        disabled={forbidden}
+                        onClick={() => dispatch({ type: 'SELECT_DEITY', payload: isChosen ? null : d.id })}
+                        className={`flex-1 min-w-0 text-left flex items-center justify-between gap-2 ${
+                          forbidden ? 'cursor-not-allowed' : 'cursor-pointer'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            {forbidden && <ForbiddenSigil className="w-3.5 h-3.5 text-rose-400 shrink-0" />}
+                            <span className={`font-fantasy font-bold truncate ${isChosen ? 'text-amber-200' : forbidden ? 'text-rose-300' : 'text-stone-100'}`}>
+                              {d.title}
+                            </span>
+                            <span className="text-[11px] font-sans text-stone-400 truncate">
+                              · {d.pantheon || getCampaignDisplayName(d.campaign_id)}
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-sans text-stone-400 truncate mt-0.5">
+                            {d.alignment || 'Unaligned'}
+                            {d.domains && d.domains.length > 0 ? ` · Domains: ${d.domains.join(', ')}` : ''}
+                            {forbidden ? ' · Worship Forbidden' : ''}
+                          </div>
+                        </div>
+                        {isChosen && (
+                          <span className="text-amber-300 font-sans font-semibold text-[11px] shrink-0 flex items-center gap-1">
+                            <Check className="w-3.5 h-3.5" /> Selected
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openInspector(d)}
+                        title={`Inspect ${d.title}`}
+                        className="p-1.5 rounded-lg text-stone-400 hover:text-amber-300 hover:bg-stone-800 transition-colors cursor-pointer shrink-0"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
             {selectedDeity && (
-              <div className="text-[11px] text-stone-300 pt-2 border-t border-stone-900 flex flex-wrap items-center gap-2">
-                <span className="text-amber-300 font-semibold">{selectedDeity.title}</span>
-                {selectedDeity.pantheon && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{selectedDeity.pantheon}</span>
-                  </>
-                )}
-                {selectedDeity.sin && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>Sin: {selectedDeity.sin}</span>
-                  </>
-                )}
-                {selectedDeity.virtue && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>Virtue: {selectedDeity.virtue}</span>
-                  </>
-                )}
-                {selectedDeity.harbinger && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>Harbinger: {selectedDeity.harbinger}</span>
-                  </>
-                )}
-                {selectedDeity.element && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>Element: {selectedDeity.element}</span>
-                  </>
-                )}
-                {selectedDeity.domains && selectedDeity.domains.length > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>Domains: {selectedDeity.domains.join(', ')}</span>
-                  </>
-                )}
-                {selectedDeity.portfolios && selectedDeity.portfolios.length > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>Portfolios: {selectedDeity.portfolios.join(', ')}</span>
-                  </>
-                )}
+              <div className="text-xs font-sans text-stone-300 pt-2 border-t border-stone-800/80 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-fantasy font-bold text-amber-300">{selectedDeity.title}</span>
+                  {selectedDeity.pantheon && (
+                    <>
+                      <span aria-hidden="true" className="text-stone-600">·</span>
+                      <span>{selectedDeity.pantheon}</span>
+                    </>
+                  )}
+                  {selectedDeity.domains && selectedDeity.domains.length > 0 && (
+                    <>
+                      <span aria-hidden="true" className="text-stone-600">·</span>
+                      <span>Domains: <strong className="text-amber-200 font-medium">{selectedDeity.domains.join(', ')}</strong></span>
+                    </>
+                  )}
+                  {selectedDeity.symbol && (
+                    <>
+                      <span aria-hidden="true" className="text-stone-600">·</span>
+                      <span className="text-stone-400">Symbol: {selectedDeity.symbol}</span>
+                    </>
+                  )}
+                </div>
                 {selectedDeity.recommended_oaths && selectedDeity.recommended_oaths.length > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-stone-400">
-                      Aligned Paths: {selectedDeity.recommended_oaths.join(', ')}
+                  <div className="text-[11px] text-stone-400">
+                    Aligned Paths:{' '}
+                    <span className="text-stone-200">
+                      {selectedDeity.recommended_oaths
+                        .map(o => resolveDeityOathEntry(o, selectedClass?.title)?.title || o)
+                        .join(', ')}
                     </span>
-                  </>
+                  </div>
+                )}
+                {state.alignment && selectedDeity.alignment &&
+                  ((state.alignment.includes('Good') && selectedDeity.alignment.includes('Evil')) ||
+                    (state.alignment.includes('Evil') && selectedDeity.alignment.includes('Good'))) && (
+                  <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-900/50 rounded-lg px-2.5 py-1.5">
+                    Alignment Note: Your hero is <strong>{state.alignment}</strong> while {selectedDeity.title} is <strong>{selectedDeity.alignment}</strong>—confirm with your DM how your vows reconcile this tension.
+                  </div>
                 )}
               </div>
             )}
@@ -1322,11 +1393,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
                 {filteredSubclasses.map(sub => {
                   const isSelected = selectedSubclass?.id === sub.id;
-                  const isDeityAligned = Boolean(
-                    selectedDeity?.recommended_oaths?.some(
-                      o => o.toLowerCase() === sub.title.toLowerCase()
-                    )
-                  );
+                  const isDeityAligned = isSubclassAlignedWithDeity(sub, selectedDeity);
                   return (
                     <div
                       key={sub.id}

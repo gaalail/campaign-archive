@@ -4,6 +4,7 @@ canonical_id: deity.curse-of-strahd.the-dark-powers
 title: "The Dark Powers"
 campaign_id: curse-of-strahd
 pantheon: "Faiths of Barovia"
+divine_rank: "Vestiges / Dread Power"
 alignment: "Chaotic Evil"
 domains: [Death, Trickery, Arcana, Shadow]
 symbol: "A cracked amber sarcophagus wreathed in creeping mist"

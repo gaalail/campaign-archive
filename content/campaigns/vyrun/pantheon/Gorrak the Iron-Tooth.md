@@ -4,8 +4,9 @@ canonical_id: deity.vyrun.gorrak
 title: "Gorrak the Iron-Tooth"
 campaign_id: vyrun
 pantheon: "The Reawakened Old Gods"
+divine_rank: "Divine"
 alignment: "Chaotic Neutral"
-domains: [War, Tempest, Strength]
+domains: [War, Tempest]
 symbol: "A jagged stone wolf-fang bound in braided leather"
 favored_weapon: "Greataxe or Maul"
 worshippers: "Highland hunters, mercenaries, mountain clans, berserkers, storm-chasers"

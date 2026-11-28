@@ -18,8 +18,7 @@ import {
   Flame,
   Network,
   X,
-  Search,
-  Sun
+  Search
 } from 'lucide-react';
 import {
   GothicRaven,
@@ -29,7 +28,8 @@ import {
   DragonShield,
   ArcaneSigil,
   QuillScroll,
-  LanternIcon
+  LanternIcon,
+  PantheonCrest
 } from './GothicIcons';
 
 interface SidebarProps {
@@ -292,7 +292,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 : 'text-stone-300 hover:bg-stone-900 hover:text-white'
             }`}
           >
-            <Sun className={`w-4 h-4 ${currentView === 'pantheons' ? 'text-stone-950' : 'text-amber-300'}`} />
+            <PantheonCrest className={`w-4 h-4 ${currentView === 'pantheons' ? 'text-stone-950' : 'text-amber-300'}`} />
             <span>Pantheons (<span className="font-mono tabular-nums">{deities.length}</span>)</span>
           </button>
         </div>
@@ -317,38 +317,59 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {[
                   {
                     id: 'campaigns/curse-of-strahd/index',
+                    pantheonId: 'campaigns/curse-of-strahd/pantheon/index',
+                    pantheonLabel: 'Faiths of Barovia',
                     title: 'Curse of Strahd',
                     icon: <GothicRaven className="w-3.5 h-3.5 text-rose-400 shrink-0" />,
                     activeClass: 'text-rose-200 bg-rose-950/60 font-semibold border border-rose-800/60'
                   },
                   {
                     id: 'campaigns/ra-golvek/index',
+                    pantheonId: 'campaigns/ra-golvek/pantheon/index',
+                    pantheonLabel: 'Deitric Realms',
                     title: "Ra Gol'vek",
                     icon: <LanternIcon className="w-3.5 h-3.5 text-cyan-400 shrink-0" />,
                     activeClass: 'text-cyan-200 bg-cyan-950/60 font-semibold border border-cyan-800/60'
                   },
                   {
                     id: 'campaigns/vyrun/index',
+                    pantheonId: 'campaigns/vyrun/pantheon/index',
+                    pantheonLabel: 'Reawakened Old Gods',
                     title: 'Vyrun',
                     icon: <Flame className="w-3.5 h-3.5 text-emerald-400 shrink-0" />,
                     activeClass: 'text-emerald-200 bg-emerald-950/60 font-semibold border border-emerald-800/60'
                   }
                 ].map(c => (
-                  <button
-                    key={c.id}
-                    onClick={() => {
-                      onNavigateToEntry(c.id);
-                      onClose();
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors truncate flex items-center gap-2 cursor-pointer ${
-                      currentView === 'reader' && currentEntryId === c.id
-                        ? c.activeClass
-                        : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                    }`}
-                  >
-                    {c.icon}
-                    <span className="truncate">{c.title}</span>
-                  </button>
+                  <React.Fragment key={c.id}>
+                    <button
+                      onClick={() => {
+                        onNavigateToEntry(c.id);
+                        onClose();
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors truncate flex items-center gap-2 cursor-pointer ${
+                        currentView === 'reader' && currentEntryId === c.id
+                          ? c.activeClass
+                          : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
+                      }`}
+                    >
+                      {c.icon}
+                      <span className="truncate">{c.title}</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        onNavigateToEntry(c.pantheonId);
+                        onClose();
+                      }}
+                      className={`w-full text-left pl-7 pr-2.5 py-1 rounded-lg transition-colors truncate text-[11px] flex items-center gap-1.5 cursor-pointer ${
+                        currentView === 'reader' && currentEntryId === c.pantheonId
+                          ? 'text-amber-300 bg-amber-500/10 font-semibold'
+                          : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
+                      }`}
+                    >
+                      <PantheonCrest className="w-3 h-3 text-amber-400/80 shrink-0" />
+                      <span className="truncate">{c.pantheonLabel}</span>
+                    </button>
+                  </React.Fragment>
                 ))}
               </div>
             )}

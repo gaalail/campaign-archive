@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ArchiveEntry } from '../types/archive';
 import { getSourceBadgeInfo, getRarityColor, cleanFlavorText, getSpellLevelLabel } from '../utils/archiveUtils';
-import { BookOpen, Sword, Shield, ExternalLink, Flame, Sun } from 'lucide-react';
-import { GothicBat, DragonShield, SpellTome } from './GothicIcons';
+import { BookOpen, Sword, Shield, ExternalLink, Flame } from 'lucide-react';
+import { GothicBat, DragonShield, SpellTome, PantheonCrest, ForbiddenSigil } from './GothicIcons';
 
 interface WikilinkHoverCardProps {
   entry: ArchiveEntry;
@@ -66,7 +66,9 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
       case 'campaigns':
         return <Flame className="w-3.5 h-3.5 text-amber-500" />;
       case 'pantheons':
-        return <Sun className="w-3.5 h-3.5 text-amber-300" />;
+        return entry.worship_forbidden
+          ? <ForbiddenSigil className="w-3.5 h-3.5 text-rose-400" />
+          : <PantheonCrest className="w-3.5 h-3.5 text-amber-300" />;
       default:
         return <Shield className="w-3.5 h-3.5 text-stone-400" />;
     }

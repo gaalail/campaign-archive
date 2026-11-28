@@ -8,6 +8,7 @@ divine_rank: "First Mother · End-Herald"
 primary_title: "First Mother · The Obscured"
 harbinger: "Death"
 alignment: "Chaotic Neutral"
+portfolios: [Blood, Death, Creation, Madness, Fate]
 domains: [Death, Arcana, Grave]
 symbol: "Twelve fractured threads knotting into a single endless loop"
 favored_weapon: "Sickle or Quarterstaff"
@@ -42,7 +43,7 @@ She was one of the **Twelve** who tore Ra Gol'vek free from a dying multiverse, 
 - **Rank:** First Mother · End-Herald
 - **Harbinger:** Death
 - **Other Epithets:** The Obscured, The Wound
-- **Portfolio:** *Awaiting detailed mechanical specification*
+- **Portfolios:** Blood, Death, Creation, Madness, Fate
 
 ## Cosmic Echoes in Year 1199 AMH
 

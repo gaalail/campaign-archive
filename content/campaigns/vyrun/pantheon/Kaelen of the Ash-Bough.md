@@ -4,6 +4,7 @@ canonical_id: deity.vyrun.kaelen
 title: "Kaelen of the Ash-Bough"
 campaign_id: vyrun
 pantheon: "The Reawakened Old Gods"
+divine_rank: "Divine"
 alignment: "Neutral"
 domains: [Nature, Grave, Life, Tempest]
 symbol: "Stag antlers braided with silver mistletoe"

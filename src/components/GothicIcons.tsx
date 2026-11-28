@@ -181,3 +181,22 @@ export const TaperedRule: React.FC<{ variant?: 'amber' | 'crimson' | 'violet' | 
   );
 };
 
+export const PantheonCrest: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <circle cx="12" cy="11" r="6" fill="currentColor" fillOpacity="0.12" />
+    <path d="M12 2v3M12 17v5M4.5 11H2M22 11h-2.5M6.7 5.7L4.9 3.9M17.3 5.7l1.8-1.8" />
+    <path d="M9 21h6M12 8l1.6 3-1.6 3-1.6-3L12 8z" fill="currentColor" fillOpacity="0.3" />
+    <path d="M5 15c2.2 2 4.5 3 7 3s4.8-1 7-3" strokeOpacity="0.7" />
+  </svg>
+);
+
+export const ForbiddenSigil: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <circle cx="12" cy="12" r="7.5" fill="currentColor" fillOpacity="0.12" />
+    <path d="M12 2.5v3M12 18.5v3M4.5 7l2.5 1.5M19.5 7L17 8.5M4.5 17l2.5-1.5M19.5 17L17 15.5" />
+    <path d="M12 7l2.5 5-2.5 5-2.5-5L12 7z" fill="currentColor" fillOpacity="0.25" />
+    <path d="M5 5l14 14" strokeWidth="1.6" />
+  </svg>
+);
+
+

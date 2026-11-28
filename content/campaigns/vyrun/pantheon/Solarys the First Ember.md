@@ -4,6 +4,7 @@ canonical_id: deity.vyrun.solarys
 title: "Solarys the First Ember"
 campaign_id: vyrun
 pantheon: "The Reawakened Old Gods"
+divine_rank: "Divine"
 alignment: "Lawful Good"
 domains: [Dawn, Life, Forge, Light]
 symbol: "An iron lantern framing a steady gold flame"

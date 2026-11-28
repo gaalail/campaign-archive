@@ -4,6 +4,7 @@ canonical_id: deity.vyrun.whispering-ley
 title: "The Whispering Ley"
 campaign_id: vyrun
 pantheon: "The Reawakened Old Gods"
+divine_rank: "Numinous Power"
 alignment: "Chaotic Neutral"
 domains: [Arcana, Knowledge, Mythology]
 symbol: "Three concentric rune rings hovering above a cracked monolith"
