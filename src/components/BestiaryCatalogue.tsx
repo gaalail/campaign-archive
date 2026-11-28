@@ -47,6 +47,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
   const [selectedOrigin, setSelectedOrigin] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<string>('all');
   const [selectedCr, setSelectedCr] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<'name' | 'cr_asc' | 'cr_desc' | 'ac_desc' | 'hp_desc'>('name');
   const [expandedMonsterId, setExpandedMonsterId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -146,8 +147,35 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
       }
 
       return true;
+    }).sort((a, b) => {
+      const parseCr = (entry: ArchiveEntry) => {
+        const raw = String(entry.cr ?? entry.frontmatter?.cr ?? '0').trim();
+        if (raw.includes('/')) {
+          const [n, d] = raw.split('/').map(Number);
+          return d ? n / d : 0;
+        }
+        return parseFloat(raw) || 0;
+      };
+      const parseLeadingNum = (val: unknown) => {
+        const m = String(val ?? '').match(/\d+/);
+        return m ? parseInt(m[0], 10) : 0;
+      };
+
+      switch (sortBy) {
+        case 'cr_asc':
+          return parseCr(a) - parseCr(b) || a.title.localeCompare(b.title);
+        case 'cr_desc':
+          return parseCr(b) - parseCr(a) || a.title.localeCompare(b.title);
+        case 'ac_desc':
+          return parseLeadingNum(b.ac ?? b.frontmatter?.ac) - parseLeadingNum(a.ac ?? a.frontmatter?.ac) || a.title.localeCompare(b.title);
+        case 'hp_desc':
+          return parseLeadingNum(b.hp ?? b.frontmatter?.hp) - parseLeadingNum(a.hp ?? a.frontmatter?.hp) || a.title.localeCompare(b.title);
+        case 'name':
+        default:
+          return a.title.localeCompare(b.title);
+      }
     });
-  }, [activePool, activeTab, searchQuery, selectedCampaign, selectedOrigin, selectedType, selectedCr]);
+  }, [activePool, activeTab, searchQuery, selectedCampaign, selectedOrigin, selectedType, selectedCr, sortBy]);
 
   const toggleStatblock = (id: string) => {
     setExpandedMonsterId(prev => prev === id ? null : id);
@@ -204,7 +232,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Bestiary Codex Header */}
-      <div className={`relative rounded-2xl border-2 bg-gradient-to-b from-[#1c1815] via-[#14100e] to-[#0c0a09] p-6 sm:p-8 shadow-2xl overflow-hidden ${
+      <div className={`relative rounded-xl border bg-gradient-to-b from-[#1c1815] via-[#14100e] to-[#0c0a09] p-6 sm:p-8 overflow-hidden ${
         activeTab === 'companions' ? 'border-violet-900/60' : 'border-amber-900/60'
       }`}>
         <div className={`absolute top-0 right-0 w-80 h-80 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20 ${
@@ -214,7 +242,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <div className={`p-2.5 rounded-xl border shadow-md ${
+              <div className={`p-2.5 rounded-xl border ${
                 activeTab === 'companions'
                   ? 'bg-violet-950/60 border-violet-800/60 text-violet-300'
                   : 'bg-amber-950/60 border-amber-800/60 text-amber-400'
@@ -229,12 +257,12 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                 }`}>
                   {activeTab === 'companions' ? 'Familiars & Companions' : '5e Bestiary & Monster Manual'}
                 </h1>
-                <p className={`font-serif text-xs tracking-widest uppercase font-semibold ${
-                  activeTab === 'companions' ? 'text-violet-400/80' : 'text-amber-500/80'
+                <p className={`font-sans text-xs tracking-wide font-semibold ${
+                  activeTab === 'companions' ? 'text-violet-300/90' : 'text-amber-400/90'
                 }`}>
                   {activeTab === 'companions'
-                    ? `Spellbound Forms, Pact Familiars & Summons • ${companions.length} Registered Forms`
-                    : `Compendium of Beasts, Horrors & Darklords • ${monsters.length} Registered Monsters`}
+                    ? `Spellbound Forms, Pact Familiars & Summons · ${companions.length} Registered Forms`
+                    : `Compendium of Beasts, Horrors & Darklords · ${monsters.length} Registered Monsters`}
                 </p>
               </div>
             </div>
@@ -337,13 +365,14 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             ))}
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-stone-800/60">
-            <span className="text-[10px] uppercase font-bold tracking-widest text-stone-500 font-serif mr-1">Origin:</span>
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-stone-800/60 font-sans">
+            <span className="text-[11px] font-semibold text-stone-400 mr-1">Origin:</span>
             <button
+              type="button"
               onClick={() => setSelectedOrigin('all')}
-              className={`px-3 py-1 rounded-lg text-xs font-serif font-semibold transition-all cursor-pointer ${
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 selectedOrigin === 'all'
-                  ? 'bg-violet-600 text-white shadow-md font-bold'
+                  ? 'bg-violet-600 text-white font-bold'
                   : 'bg-stone-950/60 border border-stone-800 text-stone-300 hover:text-violet-300 hover:border-violet-800/60'
               }`}
             >
@@ -352,10 +381,11 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             {companionOrigins.map(orig => (
               <button
                 key={orig.key}
+                type="button"
                 onClick={() => setSelectedOrigin(orig.key)}
-                className={`px-3 py-1 rounded-lg text-xs font-serif font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedOrigin === orig.key
-                    ? 'bg-violet-600 text-white shadow-md font-bold'
+                    ? 'bg-violet-600 text-white font-bold'
                     : 'bg-stone-950/60 border border-stone-800 text-stone-300 hover:text-violet-300 hover:border-violet-800/60'
                 }`}
               >
@@ -365,14 +395,14 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
           </div>
         )}
 
-        {/* Type & CR Dropdowns */}
-        <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-stone-800/60 text-xs font-serif">
+        {/* Type, CR & Sort Dropdowns */}
+        <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-stone-800/60 text-xs font-sans">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] uppercase font-bold tracking-widest text-stone-500">Type:</span>
+            <span className="text-[11px] font-semibold text-stone-400">Type:</span>
             <select
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value)}
-              className="bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1 text-stone-200 text-xs focus:outline-none focus:border-amber-500 capitalize"
+              className="bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-stone-200 text-xs focus:outline-none focus:border-amber-500 capitalize cursor-pointer"
             >
               <option value="all">All Types</option>
               {availableTypes.map(t => (
@@ -383,11 +413,11 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
 
           {activeTab === 'monsters' && (
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase font-bold tracking-widest text-stone-500">CR:</span>
+              <span className="text-[11px] font-semibold text-stone-400">CR:</span>
               <select
                 value={selectedCr}
                 onChange={(e) => setSelectedCr(e.target.value)}
-                className="bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1 text-stone-200 text-xs focus:outline-none focus:border-amber-500"
+                className="bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-stone-200 text-xs focus:outline-none focus:border-amber-500 cursor-pointer"
               >
                 <option value="all">All Challenge Ratings</option>
                 {availableCrs.map(cr => (
@@ -397,8 +427,25 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             </div>
           )}
 
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold text-stone-400">Sort:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as 'name' | 'cr_asc' | 'cr_desc' | 'ac_desc' | 'hp_desc')}
+              aria-label="Sort creatures"
+              className="bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-stone-200 text-xs focus:outline-none focus:border-amber-500 cursor-pointer"
+            >
+              <option value="name">Name (A–Z)</option>
+              <option value="cr_asc">CR: Low–High</option>
+              <option value="cr_desc">CR: High–Low</option>
+              <option value="ac_desc">AC: High–Low</option>
+              <option value="hp_desc">HP: High–Low</option>
+            </select>
+          </div>
+
           {hasActiveFilters && (
             <button
+              type="button"
               onClick={() => {
                 setSelectedCampaign('all');
                 setSelectedOrigin('all');
@@ -406,7 +453,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                 setSelectedCr('all');
                 setSearchQuery('');
               }}
-              className="ml-auto text-[11px] text-amber-400 hover:text-amber-200 underline font-serif cursor-pointer"
+              className="ml-auto text-xs text-amber-400 hover:text-amber-200 underline underline-offset-4 font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               Reset Filters
             </button>
@@ -417,14 +464,14 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
       {/* Creature Cards List */}
       <div className="space-y-4">
         {filteredEntries.length === 0 ? (
-          <div className="p-12 text-center rounded-2xl border border-dashed border-stone-800 bg-stone-950/40 space-y-3">
+          <div className="p-12 text-center rounded-xl border border-dashed border-stone-800 bg-stone-950/40 space-y-3">
             {activeTab === 'companions'
-              ? <ArcaneSigil className="w-10 h-10 text-stone-500 mx-auto" aria-hidden="true" />
-              : <GothicBat className="w-10 h-10 text-stone-500 mx-auto" aria-hidden="true" />}
+              ? <ArcaneSigil className="w-10 h-10 text-stone-400 mx-auto" aria-hidden="true" />
+              : <GothicBat className="w-10 h-10 text-stone-400 mx-auto" aria-hidden="true" />}
             <h3 className="font-fantasy text-lg text-stone-300">
               {activeTab === 'companions' ? 'No Familiars or Companions Match Your Search' : 'No Monsters Match Your Search'}
             </h3>
-            <p className="text-xs text-stone-400 font-serif">
+            <p className="text-xs text-stone-400 font-sans">
               Try adjusting your creature type, source, or search filters.
             </p>
           </div>
@@ -444,12 +491,12 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             return (
               <div
                 key={creature.id}
-                className={`rounded-xl border-2 transition-all overflow-hidden ${
+                className={`rounded-xl border transition-colors overflow-hidden ${
                   isStrahd
-                    ? 'bg-stone-950/90 border-rose-950 hover:border-rose-800/80 shadow-[0_4px_20px_rgba(136,19,55,0.15)]'
+                    ? 'bg-stone-950/90 border-rose-950 hover:border-rose-800/80'
                     : isCompanion
-                      ? 'bg-stone-950/90 border-stone-800 hover:border-violet-700/60 shadow-[0_4px_20px_rgba(0,0,0,0.4)]'
-                      : 'bg-stone-950/90 border-stone-800 hover:border-amber-700/60 shadow-[0_4px_20px_rgba(0,0,0,0.4)]'
+                      ? 'bg-stone-950/90 border-stone-800 hover:border-violet-700/60'
+                      : 'bg-stone-950/90 border-stone-800 hover:border-amber-700/60'
                 }`}
               >
                 {/* Summary Header Bar */}
@@ -548,10 +595,11 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
 
                     {/* Statblock Toggle */}
                     <button
+                      type="button"
                       onClick={() => toggleStatblock(creature.id)}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-serif font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-sans font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                         isExpanded
-                          ? (isStrahd ? 'bg-rose-900 text-white shadow' : isCompanion ? 'bg-violet-600 text-white shadow' : 'bg-amber-600 text-stone-950 shadow')
+                          ? (isStrahd ? 'bg-rose-900 text-white' : isCompanion ? 'bg-violet-600 text-white' : 'bg-amber-600 text-stone-950')
                           : (isStrahd
                               ? 'bg-rose-950/60 border border-rose-900/60 text-rose-300 hover:bg-rose-900/40'
                               : isCompanion

@@ -1,5 +1,6 @@
 ---
 title: Resting & Recovery
+summary: Rules for Short Rests, spending Hit Dice, recharging short-rest features, Long Rest recovery, and interruption limits.
 aliases:
   - rules/resting
   - rules/adventuring/resting

@@ -1,14 +1,22 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { archiveDb, getSpellLevelLabel, getSourceBadgeInfo, matchesSpellClassFilter } from '../utils/archiveUtils';
 import { ArchiveEntry } from '../types/archive';
+import { MarkdownView } from './MarkdownView';
 import {
   Search,
   LayoutGrid,
   List,
   Clock,
-  Target
+  Target,
+  ChevronLeft,
+  ChevronRight,
+  BookOpen,
+  X,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
-import { SpellTome, ArcaneSigil, HeraldicBanner } from './GothicIcons';
+import { SpellTome, ArcaneSigil, HeraldicBanner, TaperedRule } from './GothicIcons';
 
 interface SpellCatalogueProps {
   onSelectSpell: (spellId: string) => void;
@@ -16,6 +24,9 @@ interface SpellCatalogueProps {
   initialLevel?: number | 'all';
   hideClassSelector?: boolean;
 }
+
+type SortColumn = 'title' | 'level' | 'school' | 'casting_time';
+type SortDirection = 'asc' | 'desc';
 
 const CLASS_LIST = [
   'All Spells',
@@ -64,6 +75,193 @@ const LEVEL_LIST: { id: number | 'all'; label: string }[] = [
   { id: 9, label: '9th' }
 ];
 
+function getSpellLevelNum(spell: ArchiveEntry): number {
+  const raw = spell.level !== null && spell.level !== undefined ? spell.level : (spell.frontmatter?.level ?? 0);
+  return Number(raw) || 0;
+}
+
+interface SpellInspectorProps {
+  spell: ArchiveEntry;
+  onSelectSpell: (id: string) => void;
+  onClose?: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+  positionLabel?: string;
+  isModal?: boolean;
+}
+
+const SpellInspector: React.FC<SpellInspectorProps> = ({
+  spell,
+  onSelectSpell,
+  onClose,
+  onPrev,
+  onNext,
+  positionLabel,
+  isModal = false
+}) => {
+  const badge = getSourceBadgeInfo(spell.source_type, spell.source);
+  const levelNum = getSpellLevelNum(spell);
+  const school = spell.school || spell.frontmatter?.school || 'Magic';
+  const castingTime = spell.casting_time || spell.frontmatter?.casting_time || '1 action';
+  const range = spell.range || spell.frontmatter?.range || 'Touch';
+  const duration = spell.duration || spell.frontmatter?.duration || 'Instantaneous';
+  const components = spell.components || spell.frontmatter?.components || 'V, S';
+  const conc = spell.concentration ?? Boolean(spell.frontmatter?.concentration);
+  const rit = spell.ritual ?? Boolean(spell.frontmatter?.ritual);
+  const classes: string[] = spell.classes || spell.frontmatter?.classes || [];
+  const sublists: string[] = spell.subclass_spell_lists || spell.frontmatter?.subclass_spell_lists || [];
+
+  return (
+    <div
+      className={`rounded-xl border border-stone-800 bg-stone-950/95 p-5 sm:p-6 space-y-4 ${
+        isModal ? 'shadow-2xl max-h-[85vh] overflow-y-auto' : ''
+      }`}
+    >
+      {/* Top Meta & Prev/Next */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="text-xs font-sans text-stone-400 flex flex-wrap items-center gap-1.5 leading-relaxed">
+          <SpellTome className="w-4 h-4 text-violet-400 shrink-0" />
+          <span className="text-violet-300 font-medium">
+            {levelNum === 0 ? `${school} Cantrip` : `${getSpellLevelLabel(levelNum)} ${school}`}
+          </span>
+          {conc && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-blue-300 font-medium">Concentration</span>
+            </>
+          )}
+          {rit && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-emerald-300 font-medium">Ritual</span>
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {(onPrev || onNext) && (
+            <div className="flex items-center gap-1 mr-1">
+              <button
+                type="button"
+                onClick={onPrev}
+                disabled={!onPrev}
+                aria-label="Previous spell"
+                title="Previous spell (Up Arrow)"
+                className="p-1.5 rounded-md border border-stone-800 bg-stone-900 text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              {positionLabel && (
+                <span className="px-1.5 text-[11px] font-mono tabular-nums text-stone-400">
+                  {positionLabel}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={onNext}
+                disabled={!onNext}
+                aria-label="Next spell"
+                title="Next spell (Down Arrow)"
+                className="p-1.5 rounded-md border border-stone-800 bg-stone-900 text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close spell details"
+              className="p-1.5 rounded-lg text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Title & Source */}
+      <div className="space-y-1.5">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="font-fantasy text-2xl font-bold text-amber-100 leading-tight text-balance">
+            {spell.title}
+          </h2>
+          <span className={`text-[11px] font-sans px-2 py-0.5 rounded border shrink-0 ${badge.bg} ${badge.text} ${badge.border}`}>
+            {badge.label}
+          </span>
+        </div>
+        {spell.summary && (
+          <p className="font-serif text-sm text-stone-300 leading-relaxed">
+            {spell.summary}
+          </p>
+        )}
+      </div>
+
+      <TaperedRule variant="violet" />
+
+      {/* Spell Parameters Ledger */}
+      <dl className="divide-y divide-stone-800/70 text-xs font-sans">
+        <div className="py-2 flex items-baseline justify-between gap-4">
+          <dt className="text-stone-400 font-medium">Casting Time</dt>
+          <dd className="text-stone-200 text-right">{castingTime}</dd>
+        </div>
+        <div className="py-2 flex items-baseline justify-between gap-4">
+          <dt className="text-stone-400 font-medium">Range</dt>
+          <dd className="text-stone-200 text-right">{range}</dd>
+        </div>
+        <div className="py-2 flex items-baseline justify-between gap-4">
+          <dt className="text-stone-400 font-medium">Components</dt>
+          <dd className="text-stone-200 font-mono text-right">{components}</dd>
+        </div>
+        <div className="py-2 flex items-baseline justify-between gap-4">
+          <dt className="text-stone-400 font-medium">Duration</dt>
+          <dd className="text-stone-200 text-right">{duration}</dd>
+        </div>
+        {(classes.length > 0 || sublists.length > 0) && (
+          <div className="py-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-4">
+            <dt className="text-stone-400 font-medium shrink-0">Spell Lists</dt>
+            <dd className="text-stone-200 sm:text-right">
+              {[...classes, ...sublists].join(' · ')}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      {/* Incantation & Effect Body */}
+      {spell.body && spell.body.trim().length > 0 && (
+        <div className="pt-3 border-t border-stone-800/80 space-y-2">
+          <div className="text-xs font-sans font-semibold text-stone-300">
+            Spell Description
+          </div>
+          <div className="max-h-[36vh] overflow-y-auto pr-2 text-sm">
+            <MarkdownView
+              content={spell.body}
+              currentEntryId={spell.id}
+              onNavigate={onSelectSpell}
+              suppressLeadingH1
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Action */}
+      <div className="pt-3 border-t border-stone-800/80 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onSelectSpell(spell.id)}
+          className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-sans font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+          <span>Open Full Spell Entry</span>
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+};
+
 export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
   onSelectSpell,
   initialClass = 'All Spells',
@@ -79,6 +277,10 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [groupByLevel, setGroupByLevel] = useState<boolean>(true);
+  const [sortColumn, setSortColumn] = useState<SortColumn>('title');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+  const [selectedSpellId, setSelectedSpellId] = useState<string | null>(null);
+  const [inspectorModalOpen, setInspectorModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
     setSelectedClass(initialClass);
@@ -97,25 +299,21 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
 
   // Filter spells
   const filteredSpells = useMemo(() => {
-    return allSpells.filter(spell => {
-      // Class filter
+    const filtered = allSpells.filter(spell => {
       if (selectedClass !== 'All Spells' && !matchesSpellClassFilter(spell, selectedClass)) {
         return false;
       }
 
-      // Level filter
       if (selectedLevel !== 'all') {
-        const lvl = spell.level !== null && spell.level !== undefined ? spell.level : (spell.frontmatter?.level ?? 0);
-        if (Number(lvl) !== Number(selectedLevel)) return false;
+        const lvl = getSpellLevelNum(spell);
+        if (lvl !== Number(selectedLevel)) return false;
       }
 
-      // School filter
       if (selectedSchool !== 'All Schools') {
         const sc = (spell.school || spell.frontmatter?.school || '').toLowerCase();
         if (sc !== selectedSchool.toLowerCase()) return false;
       }
 
-      // Source type filter
       if (selectedSourceType !== 'all') {
         const st = (spell.source_type || spell.frontmatter?.source_type || '').toLowerCase();
         if (selectedSourceType === 'srd' && !st.includes('srd')) return false;
@@ -123,7 +321,6 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
         if (selectedSourceType === 'third-party' && !st.includes('third-party')) return false;
       }
 
-      // Concentration filter
       if (selectedConcentration === 'yes') {
         const conc = spell.concentration ?? Boolean(spell.frontmatter?.concentration);
         if (!conc) return false;
@@ -132,7 +329,6 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
         if (conc) return false;
       }
 
-      // Ritual filter
       if (selectedRitual === 'yes') {
         const rit = spell.ritual ?? Boolean(spell.frontmatter?.ritual);
         if (!rit) return false;
@@ -141,7 +337,6 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
         if (rit) return false;
       }
 
-      // Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const titleMatch = spell.title.toLowerCase().includes(q);
@@ -153,7 +348,33 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
 
       return true;
     });
-  }, [allSpells, selectedClass, selectedLevel, selectedSchool, selectedSourceType, selectedConcentration, selectedRitual, searchQuery]);
+
+    const dir = sortDirection === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      switch (sortColumn) {
+        case 'level':
+          return dir * (getSpellLevelNum(a) - getSpellLevelNum(b)) || a.title.localeCompare(b.title);
+        case 'school':
+          return dir * (a.school || a.frontmatter?.school || '').localeCompare(b.school || b.frontmatter?.school || '') || a.title.localeCompare(b.title);
+        case 'casting_time':
+          return dir * (a.casting_time || a.frontmatter?.casting_time || '').localeCompare(b.casting_time || b.frontmatter?.casting_time || '') || a.title.localeCompare(b.title);
+        case 'title':
+        default:
+          return dir * a.title.localeCompare(b.title);
+      }
+    });
+  }, [
+    allSpells,
+    selectedClass,
+    selectedLevel,
+    selectedSchool,
+    selectedSourceType,
+    selectedConcentration,
+    selectedRitual,
+    searchQuery,
+    sortColumn,
+    sortDirection
+  ]);
 
   // Group by level
   const groupedSpells = useMemo(() => {
@@ -161,8 +382,7 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
     const map = new Map<number, ArchiveEntry[]>();
 
     for (const spell of filteredSpells) {
-      const lvl = spell.level !== null && spell.level !== undefined ? spell.level : (spell.frontmatter?.level ?? 0);
-      const lvlNum = Number(lvl);
+      const lvlNum = getSpellLevelNum(spell);
       if (!map.has(lvlNum)) {
         map.set(lvlNum, []);
       }
@@ -171,32 +391,111 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
 
     const sortedLevels = Array.from(map.keys()).sort((a, b) => a - b);
     for (const lvl of sortedLevels) {
-      const spells = map.get(lvl)!.sort((a, b) => a.title.localeCompare(b.title));
       groups.push({
         level: lvl,
         label: getSpellLevelLabel(lvl),
-        spells
+        spells: map.get(lvl)!
       });
     }
 
     return groups;
   }, [filteredSpells]);
 
+  const orderedSpells = useMemo(() => {
+    if (groupByLevel && selectedLevel === 'all') {
+      return groupedSpells.flatMap(g => g.spells);
+    }
+    return filteredSpells;
+  }, [groupByLevel, selectedLevel, groupedSpells, filteredSpells]);
+
+  useEffect(() => {
+    if (orderedSpells.length === 0) {
+      setSelectedSpellId(null);
+      return;
+    }
+    if (!selectedSpellId || !orderedSpells.some(s => s.id === selectedSpellId)) {
+      setSelectedSpellId(orderedSpells[0].id);
+    }
+  }, [orderedSpells, selectedSpellId]);
+
+  const activeSpell = useMemo(() => {
+    if (!orderedSpells.length) return null;
+    return orderedSpells.find(s => s.id === selectedSpellId) || orderedSpells[0];
+  }, [orderedSpells, selectedSpellId]);
+
+  const activeIndex = useMemo(() => {
+    if (!activeSpell) return -1;
+    return orderedSpells.findIndex(s => s.id === activeSpell.id);
+  }, [orderedSpells, activeSpell]);
+
+  const canGoPrev = activeIndex > 0;
+  const canGoNext = activeIndex >= 0 && activeIndex < orderedSpells.length - 1;
+
+  const goPrevSpell = useCallback(() => {
+    if (canGoPrev) setSelectedSpellId(orderedSpells[activeIndex - 1].id);
+  }, [canGoPrev, orderedSpells, activeIndex]);
+
+  const goNextSpell = useCallback(() => {
+    if (canGoNext) setSelectedSpellId(orderedSpells[activeIndex + 1].id);
+  }, [canGoNext, orderedSpells, activeIndex]);
+
+  useEffect(() => {
+    if (viewMode !== 'grid' && !inspectorModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        goNextSpell();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        goPrevSpell();
+      } else if (e.key === 'Escape' && inspectorModalOpen) {
+        setInspectorModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [viewMode, inspectorModalOpen, goNextSpell, goPrevSpell]);
+
+  const handleSort = (col: SortColumn) => {
+    if (sortColumn === col) {
+      setSortDirection(d => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortColumn(col);
+      setSortDirection('asc');
+    }
+  };
+
+  const renderSortIcon = (col: SortColumn) => {
+    if (sortColumn !== col) return <ArrowUpDown className="w-3 h-3 text-stone-400" />;
+    return sortDirection === 'asc'
+      ? <ArrowUp className="w-3 h-3 text-amber-400" />
+      : <ArrowDown className="w-3 h-3 text-amber-400" />;
+  };
+
+  const handleSelectRow = (spell: ArchiveEntry, forceModal = false) => {
+    setSelectedSpellId(spell.id);
+    if (forceModal || (typeof window !== 'undefined' && window.innerWidth < 1024)) {
+      setInspectorModalOpen(true);
+    }
+  };
+
   const totalMatching = filteredSpells.length;
 
   return (
     <div className="space-y-6">
-      {/* Top Banner & Title */}
-      <div className="bg-stone-900 border border-stone-800 rounded-2xl p-6 shadow-xl space-y-4">
+      {/* Top Banner & Operational Filter Strip */}
+      <div className="bg-stone-900/90 border border-stone-800 rounded-xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-stone-800 pb-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-violet-400 mb-1">
+            <div className="flex items-center gap-2 text-xs font-sans font-semibold tracking-wide text-violet-300 mb-1">
               <SpellTome className="w-4 h-4" />
               <span>5e Spell Compendium & Grimoire</span>
             </div>
-            <h1 className="font-fantasy text-2xl md:text-3xl font-bold text-stone-100 flex items-center gap-3">
+            <h1 className="font-fantasy text-2xl md:text-3xl font-bold text-stone-100 flex flex-wrap items-center gap-3">
               <span>{selectedClass === 'All Spells' ? 'All Spells' : `${selectedClass} Spells`}</span>
-              <span className="text-xs px-2.5 py-1 rounded-lg bg-violet-950/70 text-violet-300 border border-violet-500/40 font-mono tabular-nums">
+              <span className="text-xs px-2.5 py-1 rounded-md bg-violet-950/70 text-violet-200 border border-violet-500/40 font-mono tabular-nums">
                 {totalMatching} {totalMatching === 1 ? 'spell' : 'spells'}
               </span>
             </h1>
@@ -204,11 +503,12 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setGroupByLevel(!groupByLevel)}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 rounded-lg border text-xs font-sans font-medium transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                 groupByLevel
-                  ? 'bg-violet-950/60 border-violet-500/50 text-violet-300'
-                  : 'bg-stone-950 border-stone-800 text-stone-400 hover:text-white'
+                  ? 'bg-violet-950/60 border-violet-500/50 text-violet-200'
+                  : 'bg-stone-950 border-stone-800 text-stone-300 hover:text-white'
               }`}
               title="Group Spells by Level"
             >
@@ -216,47 +516,60 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
               <span>Group by Level</span>
             </button>
 
-            <button
-              onClick={() => setViewMode('table')}
-              className={`p-2 rounded-lg border text-xs transition-colors cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-amber-500/20 border-amber-500 text-amber-300'
-                  : 'bg-stone-950 border-stone-800 text-stone-400 hover:text-white'
-              }`}
-              title="Table View (Dynamic style)"
-            >
-              <List className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-2 rounded-lg border text-xs transition-colors cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-amber-500/20 border-amber-500 text-amber-300'
-                  : 'bg-stone-950 border-stone-800 text-stone-400 hover:text-white'
-              }`}
-              title="Card Grid View"
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-950 border border-stone-800" role="group" aria-label="View layout">
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('table');
+                  setInspectorModalOpen(false);
+                }}
+                className={`px-2.5 py-1 rounded-md text-xs font-sans flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  viewMode === 'table'
+                    ? 'bg-stone-800 text-amber-200 font-semibold'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+                title="Table View"
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('grid');
+                  setInspectorModalOpen(false);
+                }}
+                className={`px-2.5 py-1 rounded-md text-xs font-sans flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  viewMode === 'grid'
+                    ? 'bg-stone-800 text-amber-200 font-semibold'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+                title="Directory & Inspector View"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Directory</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Class Filter Bar */}
         {!hideClassSelector && (
           <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-              Filter by Class Spell List:
+            <div className="text-[11px] font-sans font-semibold text-stone-400">
+              Class Spell List
             </div>
-            <div className="flex flex-wrap gap-1.5 pb-2">
+            <div className="flex flex-wrap gap-1.5 pb-1">
               {CLASS_LIST.map(cls => {
                 const isSelected = selectedClass === cls;
                 return (
                   <button
                     key={cls}
+                    type="button"
                     onClick={() => setSelectedClass(cls)}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`px-3 py-1 rounded-lg text-xs font-sans font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isSelected
-                        ? 'bg-violet-600 text-white font-semibold shadow-md shadow-violet-600/30'
+                        ? 'bg-violet-600 text-white font-semibold'
                         : 'bg-stone-950 hover:bg-stone-800 text-stone-300 border border-stone-800'
                     }`}
                   >
@@ -270,8 +583,8 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
 
         {/* Level Chips Filter */}
         <div className="space-y-1.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-            Spell Level:
+          <div className="text-[11px] font-sans font-semibold text-stone-400">
+            Spell Level
           </div>
           <div className="flex flex-wrap gap-1.5">
             {LEVEL_LIST.map(lvl => {
@@ -279,10 +592,11 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
               return (
                 <button
                   key={String(lvl.id)}
+                  type="button"
                   onClick={() => setSelectedLevel(lvl.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-mono tabular-nums transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`px-3 py-1 rounded-lg text-xs font-mono tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     isSelected
-                      ? 'bg-amber-500 text-stone-950 font-bold shadow-md shadow-amber-500/20'
+                      ? 'bg-amber-500 text-stone-950 font-bold'
                       : 'bg-stone-950 hover:bg-stone-800 text-stone-300 border border-stone-800'
                   }`}
                 >
@@ -294,68 +608,63 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
         </div>
 
         {/* Search & Secondary Filters Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-stone-800/60">
-          {/* Search input */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-stone-800/60 font-sans">
           <div className="relative">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-2.5 pointer-events-none" />
             <input
               type="text"
               placeholder="Search spell name, school, class..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-stone-950 border border-stone-800 rounded-xl text-xs text-stone-200 placeholder:text-stone-500 focus:outline-none focus:border-violet-500"
+              aria-label="Search spells"
+              className="w-full pl-9 pr-3 py-2 bg-stone-950 border border-stone-800 rounded-lg text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-violet-500"
             />
           </div>
 
-          {/* School filter */}
-          <div>
-            <select
-              value={selectedSchool}
-              onChange={e => setSelectedSchool(e.target.value)}
-              className="w-full px-3 py-2 bg-stone-950 border border-stone-800 rounded-xl text-xs text-stone-300 focus:outline-none focus:border-violet-500 cursor-pointer"
-            >
-              {SCHOOL_LIST.map(s => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-          </div>
+          <select
+            value={selectedSchool}
+            onChange={e => setSelectedSchool(e.target.value)}
+            aria-label="Filter by spell school"
+            className="w-full px-3 py-2 bg-stone-950 border border-stone-800 rounded-lg text-xs text-stone-200 focus:outline-none focus:border-violet-500 cursor-pointer"
+          >
+            {SCHOOL_LIST.map(s => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
 
-          {/* Concentration filter */}
-          <div>
-            <select
-              value={selectedConcentration}
-              onChange={e => setSelectedConcentration(e.target.value)}
-              className="w-full px-3 py-2 bg-stone-950 border border-stone-800 rounded-xl text-xs text-stone-300 focus:outline-none focus:border-violet-500 cursor-pointer"
-            >
-              <option value="all">Concentration: Any</option>
-              <option value="yes">Requires Concentration</option>
-              <option value="no">No Concentration</option>
-            </select>
-          </div>
+          <select
+            value={selectedConcentration}
+            onChange={e => setSelectedConcentration(e.target.value)}
+            aria-label="Filter by concentration"
+            className="w-full px-3 py-2 bg-stone-950 border border-stone-800 rounded-lg text-xs text-stone-200 focus:outline-none focus:border-violet-500 cursor-pointer"
+          >
+            <option value="all">Concentration: Any</option>
+            <option value="yes">Requires Concentration</option>
+            <option value="no">No Concentration</option>
+          </select>
 
-          {/* Ritual filter */}
-          <div>
-            <select
-              value={selectedRitual}
-              onChange={e => setSelectedRitual(e.target.value)}
-              className="w-full px-3 py-2 bg-stone-950 border border-stone-800 rounded-xl text-xs text-stone-300 focus:outline-none focus:border-violet-500 cursor-pointer"
-            >
-              <option value="all">Ritual: Any</option>
-              <option value="yes">Ritual Castable</option>
-              <option value="no">Non-Ritual</option>
-            </select>
-          </div>
+          <select
+            value={selectedRitual}
+            onChange={e => setSelectedRitual(e.target.value)}
+            aria-label="Filter by ritual"
+            className="w-full px-3 py-2 bg-stone-950 border border-stone-800 rounded-lg text-xs text-stone-200 focus:outline-none focus:border-violet-500 cursor-pointer"
+          >
+            <option value="all">Ritual: Any</option>
+            <option value="yes">Ritual Castable</option>
+            <option value="no">Non-Ritual</option>
+          </select>
         </div>
 
         {/* Source type & Reset filters bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-stone-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs font-sans text-stone-400">
           <div className="flex items-center gap-2">
             <span>Source:</span>
             {['all', 'srd', 'homebrew', 'third-party'].map(st => (
               <button
                 key={st}
+                type="button"
                 onClick={() => setSelectedSourceType(st)}
-                className={`px-2 py-0.5 rounded capitalize cursor-pointer ${
+                className={`px-2 py-0.5 rounded capitalize cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedSourceType === st
                     ? 'bg-stone-700 text-white font-medium'
                     : 'text-stone-400 hover:text-stone-200'
@@ -374,6 +683,7 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
             selectedRitual !== 'all' ||
             searchQuery.trim() !== '') && (
             <button
+              type="button"
               onClick={() => {
                 setSelectedClass(initialClass);
                 setSelectedLevel(initialLevel);
@@ -383,7 +693,7 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
                 setSelectedRitual('all');
                 setSearchQuery('');
               }}
-              className="text-amber-400 hover:text-amber-300 underline font-medium cursor-pointer"
+              className="text-amber-400 hover:text-amber-300 underline underline-offset-4 font-medium cursor-pointer whitespace-nowrap shrink-0"
             >
               Reset Filters
             </button>
@@ -393,9 +703,9 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
 
       {/* Spells List Container */}
       {filteredSpells.length === 0 ? (
-        <div className="text-center py-16 bg-stone-900/60 rounded-2xl border border-stone-800 space-y-3">
-          <ArcaneSigil className="w-10 h-10 text-stone-500 mx-auto" aria-hidden="true" />
-          <h3 className="font-fantasy text-lg text-stone-300 font-bold">
+        <div className="text-center py-16 bg-stone-900/60 rounded-xl border border-stone-800 space-y-3">
+          <ArcaneSigil className="w-10 h-10 text-stone-400 mx-auto" aria-hidden="true" />
+          <h3 className="font-fantasy text-lg text-stone-200 font-bold">
             {selectedSchool === 'All Schools' &&
             selectedSourceType === 'all' &&
             selectedConcentration === 'all' &&
@@ -404,7 +714,7 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
               ? `No ${selectedLevel === 'all' ? '' : `${getSpellLevelLabel(selectedLevel)} `}${selectedClass === 'All Spells' ? '' : `${selectedClass} `}Spells Added Yet`
               : 'No Spells Match Your Criteria'}
           </h3>
-          <p className="text-xs text-stone-400 max-w-md mx-auto">
+          <p className="text-xs font-sans text-stone-400 max-w-md mx-auto">
             {selectedSchool === 'All Schools' &&
             selectedSourceType === 'all' &&
             selectedConcentration === 'all' &&
@@ -413,6 +723,49 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
               ? 'This spell tier is currently awaiting spell entries in the archive. Select another spell level above to browse existing spells.'
               : 'Try adjusting your class, level, school, or search query filters above to locate the spells you need.'}
           </p>
+        </div>
+      ) : viewMode === 'grid' ? (
+        /* Directory & Sticky Inspector Split */
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-7 space-y-6">
+            {groupByLevel && selectedLevel === 'all' ? (
+              groupedSpells.map(group => (
+                <div key={group.level} className="space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-stone-800 pb-2">
+                    <h2 className="font-fantasy text-xl font-bold text-amber-300 flex items-center gap-2">
+                      <span>{group.label}</span>
+                      <span className="text-xs font-mono tabular-nums font-normal text-stone-400 bg-stone-950 px-2 py-0.5 rounded border border-stone-800">
+                        {group.spells.length}
+                      </span>
+                    </h2>
+                  </div>
+                  <SpellGridView
+                    spells={group.spells}
+                    activeSpellId={activeSpell?.id}
+                    onPreviewSpell={s => handleSelectRow(s, false)}
+                  />
+                </div>
+              ))
+            ) : (
+              <SpellGridView
+                spells={filteredSpells}
+                activeSpellId={activeSpell?.id}
+                onPreviewSpell={s => handleSelectRow(s, false)}
+              />
+            )}
+          </div>
+
+          <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-6">
+            {activeSpell && (
+              <SpellInspector
+                spell={activeSpell}
+                onSelectSpell={onSelectSpell}
+                onPrev={canGoPrev ? goPrevSpell : undefined}
+                onNext={canGoNext ? goNextSpell : undefined}
+                positionLabel={activeIndex >= 0 ? `${activeIndex + 1} / ${orderedSpells.length}` : undefined}
+              />
+            )}
+          </div>
         </div>
       ) : groupByLevel && selectedLevel === 'all' ? (
         <div className="space-y-8">
@@ -427,50 +780,123 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
                 </h2>
               </div>
 
-              {viewMode === 'table' ? (
-                <SpellTableView spells={group.spells} onSelectSpell={onSelectSpell} showLevel={false} />
-              ) : (
-                <SpellGridView spells={group.spells} onSelectSpell={onSelectSpell} />
-              )}
+              <SpellTableView
+                spells={group.spells}
+                onPreviewSpell={s => handleSelectRow(s, true)}
+                onSelectSpell={onSelectSpell}
+                showLevel={false}
+                onSort={handleSort}
+                renderSortIcon={renderSortIcon}
+              />
             </div>
           ))}
         </div>
-      ) : viewMode === 'table' ? (
-        <SpellTableView spells={filteredSpells} onSelectSpell={onSelectSpell} showLevel={true} />
       ) : (
-        <SpellGridView spells={filteredSpells} onSelectSpell={onSelectSpell} />
+        <SpellTableView
+          spells={filteredSpells}
+          onPreviewSpell={s => handleSelectRow(s, true)}
+          onSelectSpell={onSelectSpell}
+          showLevel={true}
+          onSort={handleSort}
+          renderSortIcon={renderSortIcon}
+        />
+      )}
+
+      {/* Inspector Modal (Mobile in Directory view, or Quick View in Table view) */}
+      {inspectorModalOpen && activeSpell && (
+        <div
+          className={`fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 ${
+            viewMode === 'grid' ? 'lg:hidden' : ''
+          }`}
+          onClick={() => setInspectorModalOpen(false)}
+        >
+          <div className="w-full max-w-xl" onClick={e => e.stopPropagation()}>
+            <SpellInspector
+              spell={activeSpell}
+              onSelectSpell={id => {
+                setInspectorModalOpen(false);
+                onSelectSpell(id);
+              }}
+              onClose={() => setInspectorModalOpen(false)}
+              onPrev={canGoPrev ? goPrevSpell : undefined}
+              onNext={canGoNext ? goNextSpell : undefined}
+              positionLabel={activeIndex >= 0 ? `${activeIndex + 1} / ${orderedSpells.length}` : undefined}
+              isModal
+            />
+          </div>
+        </div>
       )}
     </div>
   );
 };
 
-/* Table View component matching Quartz/Dynamic tables */
+/* Table View component */
 const SpellTableView: React.FC<{
   spells: ArchiveEntry[];
+  onPreviewSpell: (spell: ArchiveEntry) => void;
   onSelectSpell: (id: string) => void;
   showLevel?: boolean;
-}> = ({ spells, onSelectSpell, showLevel = true }) => {
+  onSort: (col: SortColumn) => void;
+  renderSortIcon: (col: SortColumn) => React.ReactNode;
+}> = ({ spells, onPreviewSpell, onSelectSpell, showLevel = true, onSort, renderSortIcon }) => {
   return (
-    <div className="overflow-x-auto rounded-xl border border-stone-800 bg-stone-900 shadow-xl">
-      <table className="w-full text-left text-xs border-collapse">
+    <div className="overflow-x-auto rounded-xl border border-stone-800 bg-stone-900">
+      <table className="w-full text-left text-xs border-collapse font-sans">
         <thead>
-          <tr className="border-b border-stone-800 bg-stone-950/80 text-stone-400 uppercase font-semibold tracking-wider text-[11px]">
-            <th className="p-3">Spell Name</th>
-            {showLevel && <th className="p-3">Level</th>}
-            <th className="p-3">School</th>
-            <th className="p-3">Casting Time</th>
+          <tr className="border-b border-stone-800 bg-stone-950/80 text-stone-300 font-semibold text-[11px]">
+            <th className="p-3">
+              <button
+                type="button"
+                onClick={() => onSort('title')}
+                className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+              >
+                <span>Spell Name</span>
+                {renderSortIcon('title')}
+              </button>
+            </th>
+            {showLevel && (
+              <th className="p-3">
+                <button
+                  type="button"
+                  onClick={() => onSort('level')}
+                  className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+                >
+                  <span>Level</span>
+                  {renderSortIcon('level')}
+                </button>
+              </th>
+            )}
+            <th className="p-3">
+              <button
+                type="button"
+                onClick={() => onSort('school')}
+                className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+              >
+                <span>School</span>
+                {renderSortIcon('school')}
+              </button>
+            </th>
+            <th className="p-3">
+              <button
+                type="button"
+                onClick={() => onSort('casting_time')}
+                className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+              >
+                <span>Casting Time</span>
+                {renderSortIcon('casting_time')}
+              </button>
+            </th>
             <th className="p-3">Range</th>
             <th className="p-3">Duration</th>
             <th className="p-3">Components</th>
             <th className="p-3">Tags</th>
             <th className="p-3">Classes</th>
-            <th className="p-3">Source</th>
+            <th className="p-3 text-right">Actions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-stone-800/60 font-sans">
+        <tbody className="divide-y divide-stone-800/60">
           {spells.map(spell => {
-            const badge = getSourceBadgeInfo(spell.source_type, spell.source);
-            const levelNum = spell.level !== null && spell.level !== undefined ? spell.level : (spell.frontmatter?.level ?? 0);
+            const levelNum = getSpellLevelNum(spell);
             const school = spell.school || spell.frontmatter?.school || 'Magic';
             const castingTime = spell.casting_time || spell.frontmatter?.casting_time || '1 action';
             const range = spell.range || spell.frontmatter?.range || 'Touch';
@@ -484,13 +910,11 @@ const SpellTableView: React.FC<{
             return (
               <tr
                 key={spell.id}
-                onClick={() => onSelectSpell(spell.id)}
+                onClick={() => onPreviewSpell(spell)}
                 className="hover:bg-stone-800/50 cursor-pointer transition-colors group"
               >
                 <td className="p-3 font-semibold text-stone-100 group-hover:text-amber-300 transition-colors">
-                  <div className="flex items-center gap-1.5">
-                    <span>{spell.title}</span>
-                  </div>
+                  <div>{spell.title}</div>
                   {spell.summary && (
                     <div className="text-[11px] font-normal text-stone-400 line-clamp-1 mt-0.5">
                       {spell.summary}
@@ -498,11 +922,11 @@ const SpellTableView: React.FC<{
                   )}
                 </td>
                 {showLevel && (
-                  <td className="p-3 text-stone-300 font-mono tabular-nums">
+                  <td className="p-3 text-stone-300 font-mono tabular-nums whitespace-nowrap">
                     {levelNum === 0 ? 'Cantrip' : `${levelNum}`}
                   </td>
                 )}
-                <td className="p-3 text-violet-300 font-medium">
+                <td className="p-3 text-violet-300 font-medium whitespace-nowrap">
                   {school}
                 </td>
                 <td className="p-3 text-stone-300 whitespace-nowrap">
@@ -539,7 +963,7 @@ const SpellTableView: React.FC<{
                       </span>
                     ))}
                     {classes.length > 3 && (
-                      <span className="px-1 py-0.5 text-stone-500 font-mono tabular-nums">+{classes.length - 3}</span>
+                      <span className="px-1 py-0.5 text-stone-400 font-mono tabular-nums">+{classes.length - 3}</span>
                     )}
                     {sublists.map(s => (
                       <span key={s} className="px-1.5 py-0.5 bg-violet-950/50 rounded text-violet-300 border border-violet-800/40">
@@ -548,10 +972,23 @@ const SpellTableView: React.FC<{
                     ))}
                   </div>
                 </td>
-                <td className="p-3 whitespace-nowrap">
-                  <span className={`px-2 py-0.5 rounded text-[10px] border ${badge.bg} ${badge.text} ${badge.border}`}>
-                    {badge.label}
-                  </span>
+                <td className="p-3 text-right whitespace-nowrap" onClick={e => e.stopPropagation()}>
+                  <div className="inline-flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onPreviewSpell(spell)}
+                      className="text-xs text-stone-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer"
+                    >
+                      Quick View
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectSpell(spell.id)}
+                      className="text-xs font-semibold text-amber-400 hover:text-amber-200 cursor-pointer"
+                    >
+                      Open →
+                    </button>
+                  </div>
                 </td>
               </tr>
             );
@@ -562,16 +999,18 @@ const SpellTableView: React.FC<{
   );
 };
 
-/* Grid View component */
+/* Grid/Directory View component */
 const SpellGridView: React.FC<{
   spells: ArchiveEntry[];
-  onSelectSpell: (id: string) => void;
-}> = ({ spells, onSelectSpell }) => {
+  activeSpellId?: string;
+  onPreviewSpell: (spell: ArchiveEntry) => void;
+}> = ({ spells, activeSpellId, onPreviewSpell }) => {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       {spells.map(spell => {
+        const isSelected = activeSpellId === spell.id;
         const badge = getSourceBadgeInfo(spell.source_type, spell.source);
-        const levelNum = spell.level !== null && spell.level !== undefined ? spell.level : (spell.frontmatter?.level ?? 0);
+        const levelNum = getSpellLevelNum(spell);
         const school = spell.school || spell.frontmatter?.school || 'Magic';
         const castingTime = spell.casting_time || spell.frontmatter?.casting_time || '1 action';
         const range = spell.range || spell.frontmatter?.range || 'Touch';
@@ -580,27 +1019,32 @@ const SpellGridView: React.FC<{
         const classes: string[] = spell.classes || spell.frontmatter?.classes || [];
 
         return (
-          <div
+          <button
             key={spell.id}
-            onClick={() => onSelectSpell(spell.id)}
-            className="p-4 rounded-xl border border-stone-800 bg-stone-900 hover:border-violet-500/50 hover:bg-stone-800/60 cursor-pointer transition-all space-y-2 group shadow-md"
+            type="button"
+            onClick={() => onPreviewSpell(spell)}
+            className={`p-4 rounded-xl border text-left cursor-pointer transition-colors space-y-2 group ${
+              isSelected
+                ? 'bg-stone-800/85 border-violet-500/60'
+                : 'bg-stone-900 border-stone-800 hover:border-violet-500/40 hover:bg-stone-800/50'
+            }`}
           >
             <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-fantasy font-bold text-stone-100 group-hover:text-amber-300 transition-colors">
+              <div className="min-w-0">
+                <h3 className={`font-fantasy font-bold transition-colors ${isSelected ? 'text-amber-200' : 'text-stone-100 group-hover:text-amber-300'}`}>
                   {spell.title}
                 </h3>
-                <span className="text-xs text-violet-300 font-medium">
+                <span className="text-xs font-sans text-violet-300 font-medium">
                   {levelNum === 0 ? `${school} Cantrip` : `${getSpellLevelLabel(levelNum)} ${school}`}
                 </span>
               </div>
-              <span className={`text-[10px] px-2 py-0.5 rounded border shrink-0 ${badge.bg} ${badge.text} ${badge.border}`}>
+              <span className={`text-[10px] font-sans px-2 py-0.5 rounded border shrink-0 ${badge.bg} ${badge.text} ${badge.border}`}>
                 {badge.label}
               </span>
             </div>
 
             {spell.summary && (
-              <p className="text-xs text-stone-400 line-clamp-2">
+              <p className="text-xs font-sans text-stone-400 line-clamp-2">
                 {spell.summary}
               </p>
             )}
@@ -627,15 +1071,20 @@ const SpellGridView: React.FC<{
             </div>
 
             {classes.length > 0 && (
-              <div className="flex flex-wrap gap-1 text-[10px] text-stone-400">
-                {classes.map(c => (
-                  <span key={c} className="bg-stone-950/60 px-1.5 py-0.5 rounded text-stone-400">
+              <div className="flex flex-wrap gap-1 text-[10px] font-sans text-stone-400">
+                {classes.slice(0, 4).map(c => (
+                  <span key={c} className="bg-stone-950/60 px-1.5 py-0.5 rounded text-stone-300">
                     {c}
                   </span>
                 ))}
+                {classes.length > 4 && (
+                  <span className="px-1 py-0.5 text-stone-400 font-mono tabular-nums">
+                    +{classes.length - 4}
+                  </span>
+                )}
               </div>
             )}
-          </div>
+          </button>
         );
       })}
     </div>

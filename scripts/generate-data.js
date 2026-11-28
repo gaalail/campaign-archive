@@ -975,6 +975,206 @@ for (const e of validEntities) {
   }
 }
 
+// 3. Semantic cross-linking for orphan-prone categories (Fighting Styles, Items, Feats, Backgrounds, Races, Templates, Rules)
+const spellTitleMap = new Map();
+for (const e of validEntities) {
+  if (e.category === 'spells') {
+    spellTitleMap.set(e.title.toLowerCase(), e.id);
+  }
+}
+
+const featTitleList = validEntities
+  .filter(e => e.category === 'feats')
+  .map(e => ({ id: e.id, lower: e.title.toLowerCase() }));
+
+function extractMentionedSpellIds(text) {
+  if (!text) return [];
+  const found = new Set();
+
+  // 1. Italicized spell citations: *fireball*, *detect magic*, etc.
+  const italicRegex = /\*([^*`\n]{3,48})\*/g;
+  let m;
+  while ((m = italicRegex.exec(text)) !== null) {
+    const candidate = m[1].trim().toLowerCase().replace(/[.,;:!?]+$/, '');
+    const sid = spellTitleMap.get(candidate);
+    if (sid) found.add(sid);
+  }
+
+  // 2. Explicit "cast [the] X [spell]", "the X spell", or "scroll of X"
+  const castRegex = /\b(?:cast(?:ing)?\s+(?:the\s+)?|the\s+|spell scroll of\s+|scroll of\s+)([a-z][a-z'/\s-]{3,42}?)(?:\s+spell|\s+at\s+\d|\s+without|\s+once|\s+using|[.,;\n])/gi;
+  while ((m = castRegex.exec(text)) !== null) {
+    const candidate = m[1].trim().toLowerCase();
+    const sid = spellTitleMap.get(candidate);
+    if (sid) found.add(sid);
+  }
+
+  return Array.from(found);
+}
+
+for (const e of validEntities) {
+  const bodyLower = String(e.body || '').toLowerCase();
+
+  // Spell cross-mentions inside items, feats, races, class-options, backgrounds
+  if (['items', 'feats', 'races', 'class-options', 'backgrounds'].includes(e.category)) {
+    for (const sid of extractMentionedSpellIds(e.body)) {
+      upsertEdge(e.id, sid, 'mention', 1.4);
+    }
+  }
+
+  // Fighting Styles -> Martial Classes (Fighter/Paladin/Ranger + body mentions)
+  if (e.category === 'fighting-styles') {
+    const isAlternateFighter = String(e.source || '').toLowerCase().includes('alternate fighter');
+    if (isAlternateFighter || /\bfighter\b/i.test(bodyLower)) {
+      upsertEdge(e.id, classEntriesByLower.get('fighter'), 'option_of', 2.2);
+    }
+    if (/\bpaladin\b/i.test(bodyLower)) {
+      upsertEdge(e.id, classEntriesByLower.get('paladin'), 'option_of', 2.0);
+    }
+    if (/\branger\b/i.test(bodyLower)) {
+      upsertEdge(e.id, classEntriesByLower.get('ranger'), 'option_of', 2.0);
+    }
+    if (!/\bpaladin\b|\branger\b/i.test(bodyLower) && !e.prerequisite) {
+      upsertEdge(e.id, classEntriesByLower.get('paladin'), 'option_of', 1.8);
+      upsertEdge(e.id, classEntriesByLower.get('ranger'), 'option_of', 1.8);
+    }
+    if (/unarmed|ki|monk/i.test(bodyLower)) {
+      upsertEdge(e.id, classEntriesByLower.get('monk'), 'mention', 1.5);
+    }
+  }
+
+  // Feats -> Classes, Races, Templates, and Combat/Resting rules
+  if (e.category === 'feats') {
+    for (const [clsLower, clsId] of classEntriesByLower.entries()) {
+      if (clsLower.length >= 4 && new RegExp(`\\b${clsLower}\\b`, 'i').test(bodyLower)) {
+        upsertEdge(e.id, clsId, 'mention', 1.4);
+      }
+    }
+    if (/fighting style/i.test(bodyLower) || /alternate fighting initiate/i.test(e.title)) {
+      upsertEdge(e.id, classEntriesByLower.get('fighter'), 'mention', 1.6);
+      upsertEdge(e.id, classEntriesByLower.get('paladin'), 'mention', 1.4);
+    }
+    if (/weapon|armor|shield|attack roll|opportunity attack|melee|ranged|hit points/i.test(bodyLower)) {
+      upsertEdge(e.id, 'rules/combat', 'mention', 1.2);
+    }
+    if (/short rest|long rest/i.test(bodyLower)) {
+      upsertEdge(e.id, 'rules/resting', 'mention', 1.2);
+    }
+    if (/angelic|heavenly|deity|corpus angelus/i.test(e.title + ' ' + bodyLower + ' ' + (e.source || ''))) {
+      upsertEdge(e.id, 'character-options/templates/Angelic', 'mention', 1.6);
+    }
+    if (/spellcasting/i.test((e.prerequisite || '') + ' ' + bodyLower)) {
+      upsertEdge(e.id, classEntriesByLower.get('wizard'), 'mention', 1.3);
+      upsertEdge(e.id, classEntriesByLower.get('sorcerer'), 'mention', 1.3);
+    }
+  }
+
+  // Items -> Attunement rule, Class restrictions, Resting, Combat, Campaign hubs
+  if (e.category === 'items') {
+    if (e.attunement) {
+      upsertEdge(e.id, 'rules/attunement', 'mention', 1.4);
+    }
+    for (const [clsLower, clsId] of classEntriesByLower.entries()) {
+      if (clsLower.length >= 4 && new RegExp(`\\b${clsLower}\\b`, 'i').test(bodyLower)) {
+        upsertEdge(e.id, clsId, 'mention', 1.5);
+      }
+    }
+    if (/strahd|barovia|ravenloft/i.test(bodyLower)) {
+      upsertEdge(e.id, 'campaigns/curse-of-strahd/index', 'campaign_content', 2.2);
+    }
+    if (/ra gol'vek|exoria|omathu/i.test(bodyLower)) {
+      upsertEdge(e.id, 'campaigns/ra-golvek/index', 'campaign_content', 2.2);
+    }
+    if (/vyrun/i.test(bodyLower)) {
+      upsertEdge(e.id, 'campaigns/vyrun/index', 'campaign_content', 2.2);
+    }
+    if (['Weapon', 'Armor', 'Ammunition'].includes(e.subcategory || '') || /\barmor class\b|\battack(?:s| roll)?\b|\bdamage roll\b|\bresistance to\b|\bability score\b/i.test(bodyLower)) {
+      upsertEdge(e.id, 'rules/combat', 'mention', 1.2);
+    }
+    if (e.subcategory === 'Potion') {
+      upsertEdge(e.id, classEntriesByLower.get('artificer'), 'mention', 1.2);
+    }
+    if (e.subcategory === 'Scroll') {
+      upsertEdge(e.id, classEntriesByLower.get('wizard'), 'mention', 1.2);
+    }
+    if (/\b(?:short|long) rest\b|\bdawn\b|\bcharges?\b/i.test(bodyLower)) {
+      upsertEdge(e.id, 'rules/resting', 'mention', 1.1);
+    }
+  }
+
+  // Backgrounds -> Classes, Rules & Supplements
+  if (e.category === 'backgrounds') {
+    if (String(e.source || '').toLowerCase().includes('hexbound')) {
+      upsertEdge(e.id, 'character-options/subclasses/Warlock/The Witch Patron', 'mention', 1.5);
+      upsertEdge(e.id, 'character-options/subclasses/Wizard/School of Witchcraft', 'mention', 1.5);
+    }
+    if (String(e.source || '').toLowerCase().includes('corpus angelus')) {
+      upsertEdge(e.id, 'character-options/classes/Paragon', 'mention', 1.5);
+    }
+    if (/\bdeit(?:y|ies)|temple|cleric|priest|divine|faith|prayer|oath/i.test(bodyLower)) {
+      upsertEdge(e.id, classEntriesByLower.get('cleric'), 'mention', 1.3);
+      upsertEdge(e.id, classEntriesByLower.get('paladin'), 'mention', 1.2);
+    }
+    if (/\barcane|wizard|ley line|grimoire|spellbook|sorcery|magick?\b/i.test(bodyLower)) {
+      upsertEdge(e.id, classEntriesByLower.get('wizard'), 'mention', 1.3);
+    }
+    if (/\bwilderness|forest|herb|alchemy|beast|ranger|druid/i.test(bodyLower)) {
+      upsertEdge(e.id, classEntriesByLower.get('ranger'), 'mention', 1.2);
+      upsertEdge(e.id, classEntriesByLower.get('druid'), 'mention', 1.2);
+    }
+    if (/\bthiev|crime|smuggl|bandit|outlaw|sneak|guild|gambl/i.test(bodyLower)) {
+      upsertEdge(e.id, classEntriesByLower.get('rogue'), 'mention', 1.2);
+    }
+    if (/\bweapon|battle|soldier|war|combat|guard/i.test(bodyLower)) {
+      upsertEdge(e.id, 'rules/combat', 'mention', 1.1);
+    }
+    if (/\b(?:short|long) rest\b/i.test(bodyLower)) {
+      upsertEdge(e.id, 'rules/resting', 'mention', 1.1);
+    }
+  }
+
+  // Races -> Subclasses / Classes / Rules / Templates / Builder Guide
+  if (e.category === 'races') {
+    if (/aengel|angelic/i.test(e.title + ' ' + bodyLower)) {
+      upsertEdge(e.id, 'character-options/templates/Angelic', 'mention', 1.7);
+    }
+    if (/trance|short rest|long rest/i.test(bodyLower)) {
+      upsertEdge(e.id, 'rules/resting', 'mention', 1.2);
+    }
+    if (/unarmed strike|natural weapon|weapon proficiency|combat training|armor/i.test(bodyLower)) {
+      upsertEdge(e.id, 'rules/combat', 'mention', 1.2);
+    }
+    for (const ft of featTitleList) {
+      if (ft.lower.length >= 6 && new RegExp(`\\b${ft.lower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(bodyLower)) {
+        upsertEdge(e.id, ft.id, 'mention', 1.4);
+      }
+    }
+    if (e.source === 'SRD 5.1') {
+      upsertEdge(e.id, 'character-builder', 'mention', 1.2);
+    }
+  }
+
+  // Templates -> Races, Feats & Paladin/Cleric
+  if (e.category === 'templates') {
+    upsertEdge(e.id, classEntriesByLower.get('cleric'), 'mention', 1.4);
+    upsertEdge(e.id, classEntriesByLower.get('paladin'), 'mention', 1.4);
+  }
+
+  // Spells assigned to Psion / Shaman pools -> thematic archetypes
+  if (e.category === 'spells' && Array.isArray(e.classes)) {
+    if (e.classes.includes('Psion')) {
+      upsertEdge(e.id, 'character-options/subclasses/Fighter/Mystic', 'spell_list', 1.8);
+      upsertEdge(e.id, classEntriesByLower.get('wizard'), 'spell_list', 1.4);
+    }
+    if (e.classes.includes('Shaman')) {
+      upsertEdge(e.id, 'character-options/subclasses/Warden/Soulblood Shaman', 'spell_list', 1.8);
+      upsertEdge(e.id, classEntriesByLower.get('druid'), 'spell_list', 1.4);
+    }
+  }
+}
+
+// Link OGL licensing rule with Getting Started guide
+upsertEdge('rules/licensing', 'getting-started', 'mention', 1.2);
+
 const degreeCounter = new Map();
 for (const edge of edgeByPair.values()) {
   const isMutual =

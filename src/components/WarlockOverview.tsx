@@ -132,7 +132,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
             <ScrollText className="w-3.5 h-3.5 text-amber-400" />
             <span>Pact Customization Axes (Click to Inspect Pool)</span>
           </span>
-          <span className="font-mono tabular-nums text-stone-500">
+          <span className="font-mono tabular-nums text-stone-400">
             {classOptions.length} options · {subclasses.length} patrons · {classSpells.length} spells
           </span>
         </div>
@@ -158,7 +158,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
             </div>
             <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between text-xs font-mono tabular-nums text-amber-300">
               <span>{invocationsCount} invocations</span>
-              <ChevronRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
+              <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
             </div>
           </button>
 
@@ -182,7 +182,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
             </div>
             <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between text-xs font-mono tabular-nums text-amber-300">
               <span>{subclasses.length} patrons</span>
-              <ChevronRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
+              <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
             </div>
           </button>
 
@@ -207,7 +207,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
             </div>
             <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between text-xs font-mono tabular-nums text-violet-300">
               <span>{classSpells.length} spells</span>
-              <ChevronRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-violet-300 transition-transform group-hover:translate-x-0.5" />
+              <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-violet-300 transition-transform group-hover:translate-x-0.5" />
             </div>
           </button>
 
@@ -268,7 +268,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
             </div>
             <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between text-xs font-mono tabular-nums text-amber-300">
               <span>{elderArcanaCount} arcana</span>
-              <ChevronRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
+              <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
             </div>
           </button>
         </div>
@@ -277,7 +277,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
       {/* Quick Section Jump Bar (active on Class Features & Rules tab) */}
       {effectiveTab === 'content' && (
         <div className="px-5 py-2.5 border-t border-stone-800/80 bg-stone-950/60 flex items-center gap-2 overflow-x-auto">
-          <span className="text-[11px] uppercase tracking-wider font-semibold text-stone-500 whitespace-nowrap shrink-0">
+          <span className="text-[11px] uppercase tracking-wider font-semibold text-stone-400 whitespace-nowrap shrink-0">
             Jump to:
           </span>
           <div className="flex items-center gap-1.5">

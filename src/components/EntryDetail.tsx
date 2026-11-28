@@ -65,6 +65,7 @@ import {
   ForbiddenSigil,
   TaperedRule
 } from './GothicIcons';
+import { DeitySymbolCrest } from './DeitySymbolCrest';
 
 function stripDuplicateDivineProfile(body: string): string {
   return body
@@ -216,13 +217,13 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             >
               Archive
             </button>
-            <span className="text-stone-600 font-serif" aria-hidden="true">❖</span>
+            <span className="text-stone-400 font-sans" aria-hidden="true">❖</span>
             <span className="text-amber-300 font-bold capitalize">Bestiary Codex</span>
           </div>
 
           <div className="flex items-center gap-2">
             <WaxSeal label="5e" className="w-5 h-5 text-[9px]" />
-            <span className="font-serif tracking-widest text-[10px] uppercase font-bold text-amber-300 px-2 py-0.5 rounded border border-amber-900/60 bg-amber-950/40">
+            <span className="font-sans tracking-wider text-[10px] uppercase font-bold text-amber-300 px-2 py-0.5 rounded border border-amber-900/60 bg-amber-950/40">
               Monster Manual
             </span>
           </div>
@@ -236,16 +237,16 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Top Navigation & Breadcrumb */}
-      <div className={`flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border-2 transition-all ${
+      <div className={`flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors ${
         isStrahd
-          ? 'bg-stone-950/90 border-rose-950/80 text-rose-300/80 shadow-[0_2px_15px_rgba(136,19,55,0.15)]'
+          ? 'bg-stone-950/90 border-rose-950/80 text-rose-300/80'
           : 'bg-stone-900/80 border-stone-800 text-stone-400'
       }`}>
-        <div className="flex items-center gap-2 text-xs font-serif overflow-x-auto py-0.5">
+        <div className="flex items-center gap-2 text-xs font-sans overflow-x-auto py-0.5">
           {onBack && (
             <button
               onClick={onBack}
-              className={`flex items-center gap-1 font-serif transition-colors mr-1 ${
+              className={`flex items-center gap-1 font-sans transition-colors mr-1 cursor-pointer ${
                 isStrahd ? 'text-rose-400 hover:text-rose-200' : 'text-amber-400 hover:text-amber-200'
               }`}
             >
@@ -256,14 +257,14 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
           <button
             onClick={() => onNavigate('index')}
-            className="hover:text-stone-200 transition-colors uppercase tracking-wider font-semibold"
+            className="hover:text-stone-200 transition-colors uppercase tracking-wider font-semibold cursor-pointer"
           >
             Archive
           </button>
 
           {breadcrumbParts.map((part, idx) => (
             <React.Fragment key={idx}>
-              <span className="text-stone-600 font-serif" aria-hidden="true">❖</span>
+              <span className="text-stone-400 font-sans" aria-hidden="true">❖</span>
               <span className={`capitalize ${
                 idx === breadcrumbParts.length - 1
                   ? (isStrahd ? 'text-rose-300 font-bold' : 'text-amber-300 font-bold')
@@ -280,20 +281,20 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           {isStrahd ? (
             <div className="flex items-center gap-2">
               <WaxSeal label="S" className="w-5 h-5 text-[9px]" />
-              <span className="font-serif tracking-widest text-[10px] uppercase font-bold text-rose-300 px-2 py-0.5 rounded border border-rose-900/60 bg-rose-950/40">
+              <span className="font-sans tracking-wider text-[10px] uppercase font-bold text-rose-300 px-2 py-0.5 rounded border border-rose-900/60 bg-rose-950/40">
                 Ravenloft Saga
               </span>
             </div>
           ) : (
             <div
-              className={`px-2.5 py-0.5 rounded border text-[10px] font-serif uppercase tracking-widest font-bold flex items-center gap-1.5 ${sourceBadge.bg} ${sourceBadge.text} ${sourceBadge.border}`}
+              className={`px-2.5 py-0.5 rounded border text-[10px] font-sans uppercase tracking-wider font-bold flex items-center gap-1.5 ${sourceBadge.bg} ${sourceBadge.text} ${sourceBadge.border}`}
             >
               <span>{sourceBadge.label}</span>
             </div>
           )}
 
           {entry.content_status === 'incomplete' && (
-            <span className="px-2 py-0.5 rounded text-[10px] font-serif uppercase tracking-wider font-bold bg-amber-950/60 text-amber-400 border border-amber-500/30 flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded text-[10px] font-sans uppercase tracking-wider font-bold bg-amber-950/60 text-amber-400 border border-amber-500/30 flex items-center gap-1">
               <AlertTriangle className="w-3 h-3" />
               <span>Incomplete</span>
             </span>
@@ -302,10 +303,10 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
       </div>
 
       {/* Main Entry Container with Gothic or Codex theme */}
-      <div className={`relative rounded-2xl p-6 md:p-8 space-y-6 transition-all ${
+      <div className={`relative rounded-2xl p-6 md:p-8 space-y-6 transition-colors ${
         isStrahd
-          ? 'bg-gradient-to-b from-stone-950 via-stone-900 to-rose-950/30 border-2 border-rose-900/60 shadow-[0_0_40px_rgba(136,19,55,0.22)]'
-          : 'bg-stone-900/90 border-2 border-stone-800 shadow-2xl'
+          ? 'bg-gradient-to-b from-stone-950 via-stone-900 to-rose-950/30 border border-rose-900/60 shadow-lg'
+          : 'bg-stone-900/90 border border-stone-800 shadow-lg'
       }`}>
         {/* Decorative corner brackets */}
         <div className={`absolute top-2.5 left-2.5 text-xs font-serif select-none pointer-events-none ${isStrahd ? 'text-rose-800/40' : 'text-amber-800/30'}`}>╔</div>
@@ -334,7 +335,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             {!entry.id.endsWith('alterations-to-magic') && (
               <button
                 onClick={() => onNavigate('campaigns/curse-of-strahd/rules/alterations-to-magic')}
-                className="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-800 text-xs font-serif uppercase tracking-wider text-rose-200 transition-colors shrink-0 flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-800 text-xs font-sans uppercase tracking-wider text-rose-200 transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer"
               >
                 <GothicBat className="w-3.5 h-3.5 text-rose-400" />
                 <span>Alterations to Magic →</span>
@@ -346,18 +347,18 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
         {/* Strahd Index Portal Cards */}
         {isStrahdIndex && (
           <div className="my-5 space-y-3.5">
-            <div className="text-xs font-fantasy uppercase tracking-wider text-rose-400 flex items-center gap-2">
+            <div className="text-xs font-sans font-bold uppercase tracking-wider text-rose-400 flex items-center gap-2">
               <GothicRaven className="w-4 h-4 text-rose-400" />
               <span>Barovian Sagas & Gothic Records</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <button
                 onClick={() => onNavigate('campaigns/curse-of-strahd/rules/alterations-to-magic')}
-                className="p-3.5 rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 hover:border-rose-700 transition-all text-left space-y-1.5 group"
+                className="p-3.5 rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 hover:border-rose-700 transition-colors text-left space-y-1.5 group cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <GothicChalice className="w-5 h-5 text-rose-400" />
-                  <span className="text-[10px] font-serif uppercase tracking-widest text-rose-400 font-bold">Rules</span>
+                  <span className="text-[10px] font-sans uppercase tracking-wider text-rose-400 font-bold">Rules</span>
                 </div>
                 <h4 className="font-fantasy font-bold text-sm text-rose-100 group-hover:text-rose-200">
                   Alterations to Magic
@@ -369,11 +370,11 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
               <button
                 onClick={() => onNavigate('campaigns/curse-of-strahd/rules/index')}
-                className="p-3.5 rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 hover:border-rose-700 transition-all text-left space-y-1.5 group"
+                className="p-3.5 rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 hover:border-rose-700 transition-colors text-left space-y-1.5 group cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <SpellTome className="w-5 h-5 text-rose-400" />
-                  <span className="text-[10px] font-serif uppercase tracking-widest text-rose-400 font-bold">Codex</span>
+                  <span className="text-[10px] font-sans uppercase tracking-wider text-rose-400 font-bold">Codex</span>
                 </div>
                 <h4 className="font-fantasy font-bold text-sm text-rose-100 group-hover:text-rose-200">
                   Barovian Calendar & Lore
@@ -385,11 +386,11 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
               <button
                 onClick={() => onNavigate('builder')}
-                className="p-3.5 rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 hover:border-rose-700 transition-all text-left space-y-1.5 group"
+                className="p-3.5 rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 hover:border-rose-700 transition-colors text-left space-y-1.5 group cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <CrossedSwords className="w-5 h-5 text-rose-400" />
-                  <span className="text-[10px] font-serif uppercase tracking-widest text-rose-400 font-bold">Builder</span>
+                  <span className="text-[10px] font-sans uppercase tracking-wider text-rose-400 font-bold">Builder</span>
                 </div>
                 <h4 className="font-fantasy font-bold text-sm text-rose-100 group-hover:text-rose-200">
                   Create Barovian Hero
@@ -401,11 +402,11 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
               <button
                 onClick={() => onNavigate('spells')}
-                className="p-3.5 rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 hover:border-rose-700 transition-all text-left space-y-1.5 group"
+                className="p-3.5 rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 hover:border-rose-700 transition-colors text-left space-y-1.5 group cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <GothicBat className="w-5 h-5 text-rose-400" />
-                  <span className="text-[10px] font-serif uppercase tracking-widest text-rose-400 font-bold">Spells</span>
+                  <span className="text-[10px] font-sans uppercase tracking-wider text-rose-400 font-bold">Spells</span>
                 </div>
                 <h4 className="font-fantasy font-bold text-sm text-rose-100 group-hover:text-rose-200">
                   Spells in the Shadows
@@ -422,7 +423,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
         <div className={`border-b pb-5 ${isStrahd ? 'border-rose-900/60' : 'border-stone-800'}`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className={`text-xs font-serif uppercase tracking-widest block mb-1 font-bold ${
+              <span className={`text-xs font-sans uppercase tracking-wider block mb-1 font-bold ${
                 isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-400' : 'text-stone-400'
               }`}>
                 {isStrahd
@@ -435,7 +436,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                         ? '5e D&D Reference Vault'
                         : (entry.category.replace('-', ' ') + (entry.subcategory ? ` • ${entry.subcategory.replace('-', ' ')}` : ''))}
               </span>
-              <h1 className={`font-fantasy text-3xl md:text-5xl font-bold tracking-tight drop-shadow-sm ${
+              <h1 className={`font-fantasy text-3xl md:text-5xl font-bold tracking-tight ${
                 isStrahd ? 'text-rose-100' : 'text-amber-100'
               }`}>
                 {entry.title}
@@ -447,7 +448,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               {entry.parentClass && (
                 <button
                   onClick={() => onNavigate(`character-options/classes/${entry.parentClass}`)}
-                  className="px-3 py-1.5 rounded-lg bg-stone-950 border border-stone-800 text-xs font-serif tracking-wider uppercase text-amber-400 hover:text-amber-200 hover:border-amber-500/40 flex items-center gap-1.5 transition-colors font-medium cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-stone-950 border border-stone-800 text-xs font-sans tracking-wider uppercase text-amber-400 hover:text-amber-200 hover:border-amber-500/40 flex items-center gap-1.5 transition-colors font-medium cursor-pointer"
                 >
                   <span>Class: {entry.parentClass}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -458,7 +459,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               {isClass && (
                 <button
                   onClick={() => onNavigate(`builder?class=${encodeURIComponent(entry.id)}`)}
-                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-serif font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <CrossedSwords className="w-3.5 h-3.5 text-amber-400" />
                   <span>Build a {entry.title}</span>
@@ -545,7 +546,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                   onClick={() => onNavigate('builder')}
                   className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/20 hover:bg-amber-950/40 hover:border-amber-500/60 transition-all text-left group flex items-start gap-3 cursor-pointer"
                 >
-                  <div className="p-2 rounded-lg bg-amber-500/20 text-amber-400 group-hover:scale-105 transition-transform shrink-0">
+                  <div className="p-2 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">
                     <QuillScroll className="w-5 h-5" />
                   </div>
                   <div>
@@ -560,9 +561,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
                 <button
                   onClick={() => onNavigate('spells')}
-                  className="p-3.5 rounded-xl border border-violet-500/30 bg-violet-950/20 hover:bg-violet-950/40 hover:border-violet-500/60 transition-all text-left group flex items-start gap-3 cursor-pointer"
+                  className="p-3.5 rounded-xl border border-violet-500/30 bg-violet-950/20 hover:bg-violet-950/40 hover:border-violet-500/60 transition-colors text-left group flex items-start gap-3 cursor-pointer"
                 >
-                  <div className="p-2 rounded-lg bg-violet-500/20 text-violet-400 group-hover:scale-105 transition-transform shrink-0">
+                  <div className="p-2 rounded-lg bg-violet-500/20 text-violet-400 shrink-0">
                     <Wand2 className="w-5 h-5" />
                   </div>
                   <div>
@@ -577,9 +578,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
                 <button
                   onClick={() => onNavigate('items')}
-                  className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-950/40 hover:border-emerald-500/60 transition-all text-left group flex items-start gap-3 cursor-pointer"
+                  className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-950/20 hover:bg-emerald-950/40 hover:border-emerald-500/60 transition-colors text-left group flex items-start gap-3 cursor-pointer"
                 >
-                  <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 group-hover:scale-105 transition-transform shrink-0">
+                  <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 shrink-0">
                     <Package className="w-5 h-5" />
                   </div>
                   <div>
@@ -594,9 +595,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
                 <button
                   onClick={() => onNavigate('campaigns')}
-                  className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-950/20 hover:bg-rose-950/40 hover:border-rose-500/60 transition-all text-left group flex items-start gap-3 cursor-pointer"
+                  className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-950/20 hover:bg-rose-950/40 hover:border-rose-500/60 transition-colors text-left group flex items-start gap-3 cursor-pointer"
                 >
-                  <div className="p-2 rounded-lg bg-rose-500/20 text-rose-400 group-hover:scale-105 transition-transform shrink-0">
+                  <div className="p-2 rounded-lg bg-rose-500/20 text-rose-400 shrink-0">
                     <Compass className="w-5 h-5" />
                   </div>
                   <div>
@@ -611,9 +612,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
                 <button
                   onClick={() => onNavigate('graph')}
-                  className="p-3.5 rounded-xl border border-indigo-500/30 bg-indigo-950/20 hover:bg-indigo-950/40 hover:border-indigo-500/60 transition-all text-left group flex items-start gap-3 cursor-pointer"
+                  className="p-3.5 rounded-xl border border-indigo-500/30 bg-indigo-950/20 hover:bg-indigo-950/40 hover:border-indigo-500/60 transition-colors text-left group flex items-start gap-3 cursor-pointer"
                 >
-                  <div className="p-2 rounded-lg bg-indigo-500/20 text-indigo-400 group-hover:scale-105 transition-transform shrink-0">
+                  <div className="p-2 rounded-lg bg-indigo-500/20 text-indigo-400 shrink-0">
                     <Network className="w-5 h-5" />
                   </div>
                   <div>
@@ -628,9 +629,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
                 <button
                   onClick={() => onNavigate('character-options/classes/index')}
-                  className="p-3.5 rounded-xl border border-amber-500/30 bg-stone-950/60 hover:bg-stone-900 hover:border-amber-500/60 transition-all text-left group flex items-start gap-3 cursor-pointer"
+                  className="p-3.5 rounded-xl border border-amber-500/30 bg-stone-950/60 hover:bg-stone-900 hover:border-amber-500/60 transition-colors text-left group flex items-start gap-3 cursor-pointer"
                 >
-                  <div className="p-2 rounded-lg bg-amber-500/10 text-amber-300 group-hover:scale-105 transition-transform shrink-0">
+                  <div className="p-2 rounded-lg bg-amber-500/10 text-amber-300 shrink-0">
                     <Sword className="w-5 h-5" />
                   </div>
                   <div>
@@ -645,9 +646,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
                 <button
                   onClick={() => onNavigate('pantheons')}
-                  className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/15 hover:bg-amber-950/35 hover:border-amber-500/60 transition-all text-left group flex items-start gap-3 cursor-pointer"
+                  className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-950/15 hover:bg-amber-950/35 hover:border-amber-500/60 transition-colors text-left group flex items-start gap-3 cursor-pointer"
                 >
-                  <div className="p-2 rounded-lg bg-amber-500/20 text-amber-300 group-hover:scale-105 transition-transform shrink-0">
+                  <div className="p-2 rounded-lg bg-amber-500/20 text-amber-300 shrink-0">
                     <PantheonCrest className="w-5 h-5" />
                   </div>
                   <div>
@@ -676,7 +677,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               )}
               {typeof entry.min_level === 'number' && (
                 <>
-                  {entry.subcategory && <span className="text-stone-600" aria-hidden="true">·</span>}
+                  {entry.subcategory && <span className="text-stone-400" aria-hidden="true">·</span>}
                   <span className="font-mono tabular-nums font-semibold text-amber-300">
                     Minimum Level {entry.min_level}
                   </span>
@@ -684,11 +685,11 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               )}
               {entry.degree && (
                 <>
-                  <span className="text-stone-600" aria-hidden="true">·</span>
+                  <span className="text-stone-400" aria-hidden="true">·</span>
                   <span className="text-stone-200 font-medium">{entry.degree}</span>
                 </>
               )}
-              <span className="text-stone-600" aria-hidden="true">·</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
               <span className="text-stone-400">
                 Prerequisite: <span className="text-stone-200">{entry.prerequisite || 'None'}</span>
               </span>
@@ -790,7 +791,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
         {/* Dedicated Rich Spell Stat Block Card */}
         {isSpell && (
-          <div className="bg-stone-950/90 border-2 border-amber-900/50 rounded-xl p-5 space-y-4 shadow-[0_4px_25px_rgba(0,0,0,0.5)]">
+          <div className="bg-stone-950/90 border border-amber-900/50 rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-900/30 pb-3">
               <div className="flex items-center gap-2.5">
                 <SpellTome className="w-5 h-5 text-amber-400" />
@@ -800,47 +801,47 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               </div>
               <div className="flex items-center gap-2">
                 {concentration && (
-                  <span className="font-serif tracking-widest text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-blue-900/70 bg-blue-950/40 text-blue-300">
+                  <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-blue-900/70 bg-blue-950/40 text-blue-300">
                     Concentration
                   </span>
                 )}
                 {ritual && (
-                  <span className="font-serif tracking-widest text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-emerald-900/70 bg-emerald-950/40 text-emerald-300">
+                  <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-emerald-900/70 bg-emerald-950/40 text-emerald-300">
                     Ritual
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-serif">
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-sans">
               <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Casting Time</span>
-                <span className="text-stone-200 font-sans font-medium text-xs mt-0.5 block">{castingTime || '1 action'}</span>
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Casting Time</dt>
+                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{castingTime || '1 action'}</dd>
               </div>
               <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Range</span>
-                <span className="text-stone-200 font-sans font-medium text-xs mt-0.5 block">{range || 'Self'}</span>
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Range</dt>
+                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{range || 'Self'}</dd>
               </div>
               <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Components</span>
-                <span className="text-amber-200/90 font-mono text-xs mt-0.5 block">{components || 'V, S'}</span>
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Components</dt>
+                <dd className="text-amber-200/90 font-mono text-xs mt-0.5">{components || 'V, S'}</dd>
               </div>
               <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Duration</span>
-                <span className="text-stone-200 font-sans font-medium text-xs mt-0.5 block">{duration || 'Instantaneous'}</span>
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Duration</dt>
+                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{duration || 'Instantaneous'}</dd>
               </div>
-            </div>
+            </dl>
 
             {(spellClasses.length > 0 || subclassSpellLists.length > 0) && (
               <div className="pt-3 border-t border-amber-900/30 space-y-2 text-xs">
                 {spellClasses.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-stone-400 font-serif font-bold uppercase tracking-wider text-[11px]">Classes:</span>
+                    <span className="text-stone-400 font-sans font-bold uppercase tracking-wider text-[11px]">Classes:</span>
                     {spellClasses.map(cls => (
                       <button
                         key={cls}
                         onClick={() => onNavigate(`character-options/classes/${cls}`)}
-                        className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/60 text-stone-300 hover:text-amber-200 transition-colors font-serif text-xs font-semibold"
+                        className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/60 text-stone-300 hover:text-amber-200 transition-colors font-sans text-xs font-semibold cursor-pointer"
                       >
                         {cls}
                       </button>
@@ -850,11 +851,11 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
                 {subclassSpellLists.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-violet-400 font-serif font-bold uppercase tracking-wider text-[11px]">Subclasses:</span>
+                    <span className="text-violet-400 font-sans font-bold uppercase tracking-wider text-[11px]">Subclasses:</span>
                     {subclassSpellLists.map(sc => (
                       <span
                         key={sc}
-                        className="px-2.5 py-1 rounded-lg bg-violet-950/50 border border-violet-900/50 text-violet-300 font-serif text-[11px]"
+                        className="px-2.5 py-1 rounded-lg bg-violet-950/50 border border-violet-900/50 text-violet-300 font-sans text-[11px]"
                       >
                         {sc}
                       </span>
@@ -868,7 +869,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
         {/* Dedicated Magic Item Quick Card */}
         {entry.category === 'items' && !entry.id.endsWith('/index') && (
-          <div className="bg-stone-950/90 border-2 border-amber-900/50 rounded-xl p-5 space-y-4 shadow-[0_4px_25px_rgba(0,0,0,0.5)]">
+          <div className="bg-stone-950/90 border border-amber-900/50 rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-900/30 pb-3">
               <div className="flex items-center gap-2.5">
                 <DragonShield className="w-5 h-5 text-amber-400" />
@@ -878,40 +879,40 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               </div>
               <div className="flex items-center gap-2">
                 {rarityBadge && (
-                  <span className={`font-serif tracking-widest text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border ${rarityBadge.bg} ${rarityBadge.text} ${rarityBadge.border}`}>
+                  <span className={`font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border ${rarityBadge.bg} ${rarityBadge.text} ${rarityBadge.border}`}>
                     {entry.rarity}
                   </span>
                 )}
                 {entry.attunement && (
-                  <span className="font-serif tracking-widest text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-purple-900/70 bg-purple-950/40 text-purple-300">
+                  <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-purple-900/70 bg-purple-950/40 text-purple-300">
                     Attunement Required
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs font-serif">
+            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-sans">
               <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Category</span>
-                <span className="text-stone-200 font-sans font-medium text-xs mt-0.5 block">{entry.subcategory || entry.item_type || 'Item'}</span>
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Category</dt>
+                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{entry.subcategory || entry.item_type || 'Item'}</dd>
               </div>
               <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Source</span>
-                <span className="text-stone-200 font-sans font-medium text-xs mt-0.5 block">{entry.source || 'SRD 5.1'}</span>
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Source</dt>
+                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{entry.source || 'SRD 5.1'}</dd>
               </div>
               {entry.frontmatter?.weight && (
                 <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                  <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Weight</span>
-                  <span className="text-stone-200 font-sans font-medium text-xs mt-0.5 block">{entry.frontmatter.weight}</span>
+                  <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Weight</dt>
+                  <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{entry.frontmatter.weight}</dd>
                 </div>
               )}
-            </div>
+            </dl>
           </div>
         )}
 
         {/* Dedicated Race Heritage Card */}
         {isRace && (
-          <div className="bg-stone-950/90 border-2 border-amber-900/50 rounded-xl p-5 space-y-4 shadow-[0_4px_25px_rgba(0,0,0,0.5)]">
+          <div className="bg-stone-950/90 border border-amber-900/50 rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-900/30 pb-3">
               <div className="flex items-center gap-2.5">
                 <Dna className="w-5 h-5 text-amber-400" />
@@ -920,43 +921,43 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="font-serif tracking-widest text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-amber-800/60 bg-amber-950/40 text-amber-300">
+                <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-amber-800/60 bg-amber-950/40 text-amber-300">
                   Player Race
                 </span>
                 {entry.subraces && entry.subraces.length > 0 && (
-                  <span className="font-serif tracking-widest text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-emerald-900/70 bg-emerald-950/40 text-emerald-300">
+                  <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-emerald-900/70 bg-emerald-950/40 text-emerald-300">
                     {entry.subraces.length} Subrace{entry.subraces.length > 1 ? 's' : ''}
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-serif">
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-sans">
               <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Ability Increase</span>
-                <span className="text-amber-200 font-sans font-bold text-xs block leading-snug">
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Ability Increase</dt>
+                <dd className="text-amber-200 font-sans font-bold text-xs leading-snug">
                   {entry.asi || '+2 primary attribute'}
-                </span>
+                </dd>
               </div>
               <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Size</span>
-                <span className="text-stone-200 font-sans font-medium text-xs block">
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Size</dt>
+                <dd className="text-stone-200 font-sans font-medium text-xs">
                   {entry.size || 'Medium'}
-                </span>
+                </dd>
               </div>
               <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Base Speed</span>
-                <span className="text-emerald-300 font-sans font-semibold text-xs block">
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Base Speed</dt>
+                <dd className="text-emerald-300 font-sans font-semibold text-xs">
                   {entry.speed || '30 ft.'}
-                </span>
+                </dd>
               </div>
               <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
-                <span className="text-amber-500/80 uppercase tracking-widest block font-bold text-[10px]">Source</span>
-                <span className="text-stone-200 font-sans font-medium text-xs block">
+                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Source</dt>
+                <dd className="text-stone-200 font-sans font-medium text-xs">
                   {entry.source || 'SRD 5.1'}
-                </span>
+                </dd>
               </div>
-            </div>
+            </dl>
 
             {/* Racial Traits Quick Roster */}
             {entry.traits && entry.traits.length > 0 && (
@@ -969,7 +970,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                   {entry.traits.map(trait => (
                     <span
                       key={trait}
-                      className="px-2.5 py-1 rounded-lg bg-stone-900/90 border border-amber-500/20 text-stone-200 font-serif text-xs font-semibold hover:border-amber-500/40 transition-colors"
+                      className="px-2.5 py-1 rounded-lg bg-stone-900/90 border border-amber-500/20 text-stone-200 font-sans text-xs font-semibold hover:border-amber-500/40 transition-colors"
                     >
                       {trait}
                     </span>
@@ -981,7 +982,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             {/* Subraces Badges if any */}
             {entry.subraces && entry.subraces.length > 0 && (
               <div className="pt-2 border-t border-amber-900/30 space-y-2">
-                <div className="text-[11px] font-serif uppercase tracking-wider text-emerald-400 font-bold flex items-center gap-1.5">
+                <div className="text-[11px] font-sans uppercase tracking-wider text-emerald-400 font-bold flex items-center gap-1.5">
                   <Compass className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Subrace Lineages ({entry.subraces.length})</span>
                 </div>
@@ -989,7 +990,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                   {entry.subraces.map(sub => (
                     <span
                       key={sub}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-200 font-serif text-xs font-semibold"
+                      className="px-2.5 py-1 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-200 font-sans text-xs font-semibold"
                     >
                       {sub}
                     </span>
@@ -1018,47 +1019,52 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           if (entry.domains && entry.domains.length > 0) {
             infoCells.push({ label: 'Divine Domains', value: entry.domains.join(', '), highlight: true });
           }
-          if (entry.symbol) infoCells.push({ label: 'Holy Symbol', value: entry.symbol });
           if (entry.favored_weapon) infoCells.push({ label: 'Favored Weapon', value: entry.favored_weapon });
           if (entry.worshippers) infoCells.push({ label: 'Worshippers', value: entry.worshippers });
 
           return (
             <div className={`bg-stone-950/90 border rounded-xl p-5 space-y-4 ${entry.worship_forbidden ? 'border-rose-900/60' : 'border-amber-900/50'}`}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  {entry.worship_forbidden ? (
-                    <ForbiddenSigil className="w-5 h-5 text-rose-400 shrink-0" />
-                  ) : (
-                    <PantheonCrest className="w-5 h-5 text-amber-400 shrink-0" />
-                  )}
-                  <div className="font-fantasy text-lg font-bold text-amber-200 tracking-wide">
-                    {entry.pantheon || getCampaignDisplayName(entry.campaign_id)}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  <DeitySymbolCrest deity={entry} size="lg" />
+                  <div className="min-w-0 space-y-1">
+                    <div className="font-fantasy text-lg sm:text-xl font-bold text-amber-200 tracking-wide truncate">
+                      {entry.pantheon || getCampaignDisplayName(entry.campaign_id)}
+                    </div>
+                    {entry.symbol && (
+                      <p className="text-xs font-serif italic text-stone-300 leading-snug max-w-xl">
+                        <span className="not-italic font-sans font-semibold text-amber-400/90 mr-1.5">
+                          Holy Symbol:
+                        </span>
+                        {entry.symbol}
+                      </p>
+                    )}
+                    <div className="text-xs font-sans text-stone-300 flex flex-wrap items-center gap-2 pt-0.5">
+                      <span>{entry.alignment || 'Unaligned'}</span>
+                      {entry.campaign_id === 'ra-golvek' && (
+                        <>
+                          <span aria-hidden="true" className="text-stone-600">·</span>
+                          <button
+                            onClick={() => onNavigate('campaigns/ra-golvek/rules/Divine Portfolios and Mythic Rank')}
+                            className="text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            Divine Portfolios &amp; Mythic Rules
+                          </button>
+                        </>
+                      )}
+                      {entry.campaign_id && (
+                        <>
+                          <span aria-hidden="true" className="text-stone-600">·</span>
+                          <button
+                            onClick={() => onNavigate(`campaigns/${entry.campaign_id}/pantheon/index`)}
+                            className="text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            All {getCampaignDisplayName(entry.campaign_id)} Powers
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="text-xs font-sans text-stone-300 flex flex-wrap items-center gap-2">
-                  <span>{entry.alignment || 'Unaligned'}</span>
-                  {entry.campaign_id === 'ra-golvek' && (
-                    <>
-                      <span aria-hidden="true" className="text-stone-600">·</span>
-                      <button
-                        onClick={() => onNavigate('campaigns/ra-golvek/rules/Divine Portfolios and Mythic Rank')}
-                        className="text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        Divine Portfolios &amp; Mythic Rules
-                      </button>
-                    </>
-                  )}
-                  {entry.campaign_id && (
-                    <>
-                      <span aria-hidden="true" className="text-stone-600">·</span>
-                      <button
-                        onClick={() => onNavigate(`campaigns/${entry.campaign_id}/pantheon/index`)}
-                        className="text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        All {getCampaignDisplayName(entry.campaign_id)} Powers
-                      </button>
-                    </>
-                  )}
                 </div>
               </div>
 
@@ -1066,7 +1072,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
               {entry.worship_forbidden && (
                 <div className="rounded-lg border border-rose-900/60 bg-rose-950/30 px-3.5 py-2.5 flex items-center gap-2 text-xs font-sans text-rose-200">
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <ForbiddenSigil className="w-4 h-4 text-rose-400 shrink-0" />
                   <span>
                     <strong className="font-semibold text-rose-100">Forbidden Worship:</strong> Cataclysms belong to no Pantheon, and venerating them is outlawed across most mortal lands.
                   </span>
@@ -1355,7 +1361,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
                     ) : (
-                      <span className="text-[10px] text-stone-500 font-sans">Inbound graph edges</span>
+                      <span className="text-[10px] text-stone-400 font-sans">Inbound graph edges</span>
                     )}
                   </div>
 
@@ -1387,7 +1393,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                               )}
                             </div>
                           </div>
-                          <ChevronRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5 shrink-0" />
+                          <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5 shrink-0" />
                         </button>
                       );
                     })}
@@ -1466,7 +1472,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
                   {subclasses.length > 3 && (
                     <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         placeholder={classTerm.filterPlaceholder}
@@ -1530,7 +1536,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                               <span className="uppercase font-semibold tracking-wider text-amber-400">
                                 {classTerm.singular}
                               </span>
-                              <span className="text-stone-600" aria-hidden="true">·</span>
+                              <span className="text-stone-400" aria-hidden="true">·</span>
                               <span className={subBadge.text}>{subBadge.label}</span>
                             </div>
                             <h4 className="font-fantasy text-xl font-bold text-stone-100">
@@ -1592,7 +1598,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                             </div>
                           </div>
                         ) : (
-                          <div className="text-xs text-stone-500 italic py-1">
+                          <div className="text-xs text-stone-400 italic py-1">
                             Complete progression tables and spells available in the full archetype entry.
                           </div>
                         )}
@@ -1710,7 +1716,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         placeholder={isWarlockClass ? 'Filter pact options...' : isClericClass ? 'Filter callings...' : 'Filter options...'}
@@ -1918,7 +1924,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                         {linked?.category || 'entry'}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-stone-500" />
+                    <ChevronRight className="w-4 h-4 text-stone-400" />
                   </button>
                 );
               })}

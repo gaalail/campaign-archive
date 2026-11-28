@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { CharacterState, AbilityKey, ABILITY_LABELS, ALL_SKILLS, CustomAttack } from './types';
 import { ArchiveEntry } from '../../types/archive';
-import { getCampaignDisplayName, getSubclassTerminology } from '../../utils/archiveUtils';
-import { DerivedStats, formatModifier, generateDefaultAttacks, getCantripDiceCount } from './builderUtils';
+import { archiveDb, getCampaignDisplayName, getRarityColor, getSubclassTerminology } from '../../utils/archiveUtils';
+import { DerivedStats, formatModifier, generateDefaultAttacks, getCantripDiceCount, parseHitDieMax } from './builderUtils';
 import { useOptionalDice } from '../DiceRoller';
 import {
   Shield,
@@ -23,11 +23,15 @@ import {
   FileText,
   Upload,
   Moon,
+  Sun,
+  Sparkles,
+  Search,
   MoreHorizontal,
   Backpack,
   BookmarkPlus
 } from 'lucide-react';
 import { D20GothicIcon, CrossedSwords, DragonShield, ArcaneSigil, SpellTome } from '../GothicIcons';
+import { DeitySymbolCrest } from '../DeitySymbolCrest';
 import { PrintableCharacterSheet } from './PrintableCharacterSheet';
 
 interface InteractiveCharacterSheetProps {
@@ -55,9 +59,13 @@ interface InteractiveCharacterSheetProps {
   onSetCurrentHp: (hp: number | null) => void;
   onSetTempHp: (hp: number) => void;
   onToggleSpellSlot: (level: number, slotIndex: number) => void;
+  onShortRest: (isPactCaster: boolean) => void;
+  onSpendHitDie: (nextHp: number | null) => void;
   onLongRest: () => void;
   onAddEquipment: (item: string) => void;
   onRemoveEquipment: (index: number) => void;
+  onToggleMagicItem: (itemId: string) => void;
+  onToggleAttunement: (itemId: string) => void;
   onRemoveClassOption: (id: string) => void;
   onRemoveSpell: (id: string) => void;
   onRemoveFeat: (id: string) => void;
@@ -96,9 +104,13 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
   onSetCurrentHp,
   onSetTempHp,
   onToggleSpellSlot,
+  onShortRest,
+  onSpendHitDie,
   onLongRest,
   onAddEquipment,
   onRemoveEquipment,
+  onToggleMagicItem,
+  onToggleAttunement,
   onRemoveClassOption,
   onRemoveSpell,
   onRemoveFeat,
@@ -115,6 +127,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
+  const [restFeedback, setRestFeedback] = useState<string | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [showJsonMenu, setShowJsonMenu] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -127,8 +140,36 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
   const [newAttackDice, setNewAttackDice] = useState('1d8+2');
   const [newAttackType, setNewAttackType] = useState('slashing');
 
-  // Equipment input
+  // Equipment & Armory Magic Items picker
   const [newGearItem, setNewGearItem] = useState('');
+  const [armorySearch, setArmorySearch] = useState('');
+  const [showArmoryPicker, setShowArmoryPicker] = useState(false);
+
+  const allArmoryItems = useMemo(() => {
+    return archiveDb.entries
+      .filter(e => e.category === 'items' && !e.id.endsWith('/index'))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, []);
+
+  const equippedMagicItems = useMemo(() => {
+    const ids = state.equippedMagicItemIds || [];
+    return ids
+      .map(id => allArmoryItems.find(item => item.id === id))
+      .filter((item): item is ArchiveEntry => Boolean(item));
+  }, [allArmoryItems, state.equippedMagicItemIds]);
+
+  const filteredArmoryPicker = useMemo(() => {
+    const q = armorySearch.toLowerCase().trim();
+    const list = q
+      ? allArmoryItems.filter(
+          i =>
+            i.title.toLowerCase().includes(q) ||
+            (i.rarity || '').toLowerCase().includes(q) ||
+            (i.subcategory || '').toLowerCase().includes(q)
+        )
+      : allArmoryItems;
+    return list.slice(0, 24);
+  }, [allArmoryItems, armorySearch]);
 
   const spellMod = derived.spellcastingAbility ? derived.modifiers[derived.spellcastingAbility] : undefined;
 
@@ -191,8 +232,39 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
     dice?.roll(`1d20${formatModifier(derived.initiative)}`, 'Initiative Check');
   };
 
+  const hitDiceRemaining = Math.max(0, derived.level - (state.hitDiceSpent || 0));
+
   const rollHitDie = () => {
-    dice?.roll(`1${derived.hitDie}${formatModifier(derived.modifiers.con)}`, 'Hit Die Recovery');
+    const dieSides = parseHitDieMax(derived.hitDie);
+    const rollResult = dice?.roll(`1${derived.hitDie}${formatModifier(derived.modifiers.con)}`, 'Hit Die Recovery');
+    const rolledTotal = rollResult
+      ? rollResult.total
+      : Math.floor(Math.random() * dieSides) + 1 + derived.modifiers.con;
+    const healing = Math.max(1, rolledTotal);
+
+    if (hitDiceRemaining > 0) {
+      const nextRaw = Math.min(derived.maxHp, effectiveCurrentHp + healing);
+      onSpendHitDie(nextRaw >= derived.maxHp ? null : nextRaw);
+      setRestFeedback(`Spent 1${derived.hitDie}: healed ${healing} HP`);
+      setTimeout(() => setRestFeedback(null), 2600);
+    }
+  };
+
+  const handleShortRestClick = () => {
+    const isPact = derived.spellSlots.casterType === 'pact';
+    onShortRest(isPact);
+    setRestFeedback(
+      isPact
+        ? 'Short Rest: Pact Magic slots restored. Spend Hit Dice on HP card if needed.'
+        : 'Short Rest taken. Spend Hit Dice on HP card to heal.'
+    );
+    setTimeout(() => setRestFeedback(null), 3200);
+  };
+
+  const handleLongRestClick = () => {
+    onLongRest();
+    setRestFeedback('Long Rest: HP, Hit Dice & Spell Slots restored.');
+    setTimeout(() => setRestFeedback(null), 2600);
   };
 
   const rollAttackToHit = (atkName: string, bonus: number) => {
@@ -308,6 +380,10 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
       '',
       `### Equipment & Inventory`,
       `- **Armor:** ${state.customArmor}${state.shieldEquipped ? ' + Shield' : ''}`,
+      ...equippedMagicItems.map(
+        item =>
+          `- **${item.title}**${(state.attunedItemIds || []).includes(item.id) ? ' *(Attuned)*' : ''}${item.rarity ? ` (${item.rarity})` : ''}`
+      ),
       ...derived.rules.effectiveEquipment.map(item => `- ${item}`),
       '',
       `### Character Notes & Backstory`,
@@ -498,6 +574,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
         selectedClassOptions={selectedClassOptions}
         selectedSpells={selectedSpells}
         selectedDeity={selectedDeity}
+        equippedMagicItems={equippedMagicItems}
         derived={derived}
         allAttacks={allAttacks}
       />
@@ -568,7 +645,10 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               {selectedDeity && (
                 <>
                   <span>•</span>
-                  <span className="text-amber-200 font-medium">{selectedDeity.title}</span>
+                  <span className="inline-flex items-center gap-1.5 text-amber-200 font-medium">
+                    <DeitySymbolCrest deity={selectedDeity} size="xs" decorative />
+                    <span>{selectedDeity.title}</span>
+                  </span>
                 </>
               )}
               {state.campaignId && !selectedDeity && (
@@ -635,9 +715,20 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
             </button>
 
             <button
-              onClick={onLongRest}
+              type="button"
+              onClick={handleShortRestClick}
+              className="px-3 py-2 rounded-xl bg-stone-950 hover:bg-amber-950/60 border border-stone-800 hover:border-amber-700 text-amber-300 text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Take a Short Rest (restores Pact Magic slots & lets you spend Hit Dice)"
+            >
+              <Sun className="w-3.5 h-3.5" />
+              <span>Short Rest</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLongRestClick}
               className="px-3 py-2 rounded-xl bg-stone-950 hover:bg-indigo-950/60 border border-stone-800 hover:border-indigo-800 text-indigo-300 text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title="Restore HP & expended spell slots"
+              title="Restore HP, Hit Dice & expended spell slots"
             >
               <Moon className="w-3.5 h-3.5" />
               <span>Long Rest</span>
@@ -703,6 +794,12 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
           </div>
         )}
 
+        {restFeedback && (
+          <div className="px-3 py-2 rounded-lg bg-amber-950/40 border border-amber-800/60 text-xs font-sans text-amber-200 print:hidden">
+            {restFeedback}
+          </div>
+        )}
+
         {/* Core Vitals Quad: Interactive HP, AC, Initiative, Speed */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Hit Points */}
@@ -719,17 +816,22 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] text-rose-400/80 block mt-0.5">
-                  Hit Dice: {derived.hitDiceTotal} · PB +{derived.proficiencyBonus}
+                <span className="text-[10px] font-mono tabular-nums text-rose-300/90 block mt-0.5">
+                  Hit Dice: {hitDiceRemaining}/{derived.level}{derived.hitDie} · PB +{derived.proficiencyBonus}
                 </span>
               </div>
               <button
+                type="button"
                 onClick={rollHitDie}
                 className="p-2 rounded-lg bg-rose-900/50 hover:bg-rose-800/60 text-rose-200 text-xs flex flex-col items-center gap-0.5 transition-colors cursor-pointer print:hidden"
-                title={`Roll Hit Die recovery (1${derived.hitDie} + Con)`}
+                title={
+                  hitDiceRemaining > 0
+                    ? `Spend 1 Hit Die (${hitDiceRemaining} left) & heal 1${derived.hitDie}${formatModifier(derived.modifiers.con)}`
+                    : `No Hit Dice left until Long Rest (still rolls 1${derived.hitDie}${formatModifier(derived.modifiers.con)})`
+                }
               >
                 <Heart className="w-4 h-4 text-rose-400" />
-                <span className="text-[10px] font-mono font-bold">Roll</span>
+                <span className="text-[10px] font-mono font-bold">{hitDiceRemaining > 0 ? 'Heal HD' : 'Roll'}</span>
               </button>
             </div>
 
@@ -876,7 +978,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                         }`}
                         title={`Roll ${ABILITY_LABELS[ability].name} Save (${formatModifier(save.bonus)}) ${save.proficient ? '(Proficient)' : ''}`}
                       >
-                        {save.proficient && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                        {save.proficient && <span className="text-amber-400 text-[9px] leading-none" aria-hidden="true">◆</span>}
                         <span>Sv {formatModifier(save.bonus)}</span>
                       </button>
                     </div>
@@ -932,7 +1034,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                         className={`px-1 py-0.2 rounded text-[9px] font-mono font-bold border transition-colors cursor-pointer ${
                           isExpert
                             ? 'bg-amber-500 text-stone-950 border-amber-400'
-                            : 'bg-stone-950 text-stone-500 border-stone-800 hover:text-amber-300 print:hidden'
+                            : 'bg-stone-950 text-stone-400 border-stone-800 hover:text-amber-300 print:hidden'
                         }`}
                         title="Toggle Expertise (2× Proficiency Bonus)"
                       >
@@ -941,7 +1043,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                       <span className={`font-sans truncate ${isExpert ? 'font-bold text-amber-200' : isProf ? 'font-semibold text-amber-300' : 'text-stone-300'}`}>
                         {skill.name}
                       </span>
-                      <span className="text-[10px] font-mono text-stone-500 uppercase">
+                      <span className="text-[10px] font-mono text-stone-400 uppercase">
                         ({ABILITY_LABELS[skill.ability].abbr})
                       </span>
                       {autoEntry && (
@@ -1043,7 +1145,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               {/* Interactive Spell Slot Tracker */}
               {Object.keys(derived.spellSlots.slots).length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-[11px] font-serif uppercase tracking-wider text-stone-400">
+                  <div className="text-xs font-sans font-semibold text-stone-300">
                     {derived.spellSlots.casterType === 'pact' ? 'Pact Magic Slots (Short Rest)' : 'Spell Slots (Click Pips to Expend / Recover)'}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -1126,7 +1228,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                                 {isManualSpell && (
                                   <button
                                     onClick={() => onRemoveSpell(sp.id)}
-                                    className="text-stone-500 hover:text-rose-400 cursor-pointer"
+                                    className="text-stone-400 hover:text-rose-400 cursor-pointer"
                                     title={`Remove ${sp.title}`}
                                   >
                                     ×
@@ -1141,7 +1243,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-stone-500 italic">
+                <p className="text-xs text-stone-400 italic">
                   No spells added to your grimoire yet. Pick spells in Step 4 to see them here.
                 </p>
               )}
@@ -1264,7 +1366,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                     {index >= defaultAttacks.length && (
                       <button
                         onClick={() => onRemoveAttack(state.customAttacks[index - defaultAttacks.length]?.id)}
-                        className="p-1.5 text-stone-500 hover:text-rose-400 cursor-pointer print:hidden"
+                        className="p-1.5 text-stone-400 hover:text-rose-400 cursor-pointer print:hidden"
                         title="Delete custom attack"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1310,12 +1412,160 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
             </div>
           </div>
 
-          {/* Equipment & Inventory (Background Gear + Manual Gear) */}
-          <div className="rounded-2xl border border-stone-800 bg-stone-900/80 p-4 space-y-3 print-card">
-            <h3 className="font-serif text-sm font-bold text-stone-200 flex items-center gap-2">
-              <Backpack className="w-4 h-4 text-amber-400" />
-              <span>Equipment &amp; Inventory</span>
-            </h3>
+          {/* Equipment, Armory Magic Items & Attunement */}
+          <div className="rounded-2xl border border-stone-800 bg-stone-900/80 p-4 space-y-4 print-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-3">
+              <h3 className="font-serif text-sm font-bold text-stone-200 flex items-center gap-2">
+                <Backpack className="w-4 h-4 text-amber-400" />
+                <span>Equipment &amp; Armory Relics</span>
+              </h3>
+
+              <div className="flex items-center gap-2 print:hidden">
+                <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded bg-purple-950/60 border border-purple-700/50 text-purple-200">
+                  Attuned {(state.attunedItemIds || []).length}/3
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowArmoryPicker(!showArmoryPicker)}
+                  className="px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-stone-800 border border-stone-800 text-[11px] font-sans text-amber-300 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Sparkles className="w-3 h-3 text-purple-300" />
+                  <span>{showArmoryPicker ? 'Close Armory' : 'Attach Relic'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Armory Relic Picker */}
+            {showArmoryPicker && (
+              <div className="p-3 rounded-xl bg-stone-950 border border-stone-800 space-y-2.5 print:hidden">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Search 5e Armory items (e.g. Sun Blade, Bag of Holding, Cloak)..."
+                    value={armorySearch}
+                    onChange={(e) => setArmorySearch(e.target.value)}
+                    className="w-full bg-stone-900 border border-stone-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div className="max-h-44 overflow-y-auto divide-y divide-stone-800/70 rounded-lg border border-stone-800/80 bg-stone-900/50">
+                  {filteredArmoryPicker.map(item => {
+                    const isEquipped = (state.equippedMagicItemIds || []).includes(item.id);
+                    const rc = item.rarity ? getRarityColor(item.rarity) : null;
+                    return (
+                      <div key={item.id} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-stone-200 truncate">{item.title}</span>
+                            {rc && (
+                              <span className={`text-[10px] px-1.5 py-0.2 rounded border shrink-0 ${rc.bg} ${rc.text} ${rc.border}`}>
+                                {item.rarity}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-stone-400 truncate">
+                            {item.subcategory || item.item_type || 'Magic Item'}
+                            {item.attunement ? ' · Requires Attunement' : ''}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onInspectEntry(item)}
+                            className="p-1 rounded bg-stone-900 border border-stone-800 text-stone-300 hover:text-amber-300 cursor-pointer"
+                            title={`Inspect ${item.title}`}
+                          >
+                            <BookOpen className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onToggleMagicItem(item.id)}
+                            className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                              isEquipped
+                                ? 'bg-amber-500 text-stone-950'
+                                : 'bg-stone-800 hover:bg-stone-700 text-stone-200'
+                            }`}
+                          >
+                            {isEquipped ? 'Equipped' : 'Add'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Equipped Armory Magic Items */}
+            {equippedMagicItems.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-sans font-semibold text-stone-300">
+                  Equipped Armory Relics
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {equippedMagicItems.map(item => {
+                    const rc = item.rarity ? getRarityColor(item.rarity) : null;
+                    const isAttuned = (state.attunedItemIds || []).includes(item.id);
+                    const attuneFull = (state.attunedItemIds || []).length >= 3 && !isAttuned;
+
+                    return (
+                      <div
+                        key={item.id}
+                        className={`p-2.5 rounded-xl border flex items-start justify-between gap-2 text-xs ${
+                          isAttuned ? 'bg-purple-950/25 border-purple-700/60' : 'bg-stone-950 border-stone-800'
+                        }`}
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => onInspectEntry(item)}
+                            className="font-serif font-bold text-stone-100 hover:text-amber-300 text-left truncate block w-full cursor-pointer"
+                          >
+                            {item.title}
+                          </button>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            {rc && (
+                              <span className={`px-1.5 py-0.2 rounded border ${rc.bg} ${rc.text} ${rc.border}`}>
+                                {item.rarity}
+                              </span>
+                            )}
+                            {item.attunement && (
+                              <button
+                                type="button"
+                                onClick={() => onToggleAttunement(item.id)}
+                                disabled={attuneFull}
+                                title={
+                                  attuneFull
+                                    ? 'Maximum 3 attuned items reached'
+                                    : isAttuned
+                                    ? 'Unattune item'
+                                    : 'Attune item (uses 1 of 3 slots)'
+                                }
+                                className={`px-1.5 py-0.2 rounded border font-sans cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                  isAttuned
+                                    ? 'bg-purple-600 text-white border-purple-400 font-semibold'
+                                    : 'bg-stone-900 text-stone-300 border-stone-700 hover:border-purple-500'
+                                }`}
+                              >
+                                {isAttuned ? 'Attuned ✓' : 'Attune'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onToggleMagicItem(item.id)}
+                          className="text-stone-400 hover:text-rose-400 cursor-pointer print:hidden shrink-0"
+                          title={`Unequip ${item.title}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap gap-1.5">
               {derived.rules.effectiveEquipment.length > 0 ? (
@@ -1340,7 +1590,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                       {isManual && (
                         <button
                           onClick={() => onRemoveEquipment(manualIdx)}
-                          className="text-stone-500 hover:text-rose-400 cursor-pointer print:hidden"
+                          className="text-stone-400 hover:text-rose-400 cursor-pointer print:hidden"
                           title={`Remove ${item}`}
                         >
                           ×
@@ -1350,7 +1600,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                   );
                 })
               ) : (
-                <span className="text-xs text-stone-500 italic">No gear listed yet.</span>
+                <span className="text-xs text-stone-400 italic">No gear listed yet.</span>
               )}
             </div>
 
@@ -1389,25 +1639,25 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-stone-300">
                   {derived.rules.effectiveArmorProficiencies.length > 0 && (
                     <div>
-                      <span className="text-stone-500 font-mono uppercase text-[10px]">Armor: </span>
+                      <span className="text-stone-400 font-mono uppercase text-[10px]">Armor: </span>
                       <span>{derived.rules.effectiveArmorProficiencies.join(', ')}</span>
                     </div>
                   )}
                   {derived.rules.effectiveWeapons.length > 0 && (
                     <div>
-                      <span className="text-stone-500 font-mono uppercase text-[10px]">Weapons: </span>
+                      <span className="text-stone-400 font-mono uppercase text-[10px]">Weapons: </span>
                       <span>{derived.rules.effectiveWeapons.join(', ')}</span>
                     </div>
                   )}
                   {derived.rules.effectiveTools.length > 0 && (
                     <div>
-                      <span className="text-stone-500 font-mono uppercase text-[10px]">Tools: </span>
+                      <span className="text-stone-400 font-mono uppercase text-[10px]">Tools: </span>
                       <span>{derived.rules.effectiveTools.join(', ')}</span>
                     </div>
                   )}
                   {derived.rules.effectiveLanguages.length > 0 && (
                     <div>
-                      <span className="text-stone-500 font-mono uppercase text-[10px]">Languages: </span>
+                      <span className="text-stone-400 font-mono uppercase text-[10px]">Languages: </span>
                       <span>{derived.rules.effectiveLanguages.join(', ')}</span>
                     </div>
                   )}
@@ -1433,7 +1683,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               {selectedRace && (
                 <div className="p-3 rounded-xl bg-stone-950 border border-stone-800 flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[10px] uppercase font-bold text-stone-500 block">Ancestry</span>
+                    <span className="text-[10px] uppercase font-bold text-stone-400 block">Ancestry</span>
                     <span className="font-serif font-bold text-stone-200 text-xs truncate block">{selectedRace.title}</span>
                     <p className="text-[11px] text-stone-400 line-clamp-1 mt-0.5">{selectedRace.summary}</p>
                   </div>
@@ -1451,7 +1701,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               {selectedClass && (
                 <div className="p-3 rounded-xl bg-stone-950 border border-stone-800 flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[10px] uppercase font-bold text-stone-500 block">Class Features</span>
+                    <span className="text-[10px] uppercase font-bold text-stone-400 block">Class Features</span>
                     <span className="font-serif font-bold text-stone-200 text-xs truncate block">{selectedClass.title}</span>
                     <p className="text-[11px] text-stone-400 line-clamp-1 mt-0.5">{selectedClass.summary}</p>
                   </div>
@@ -1469,7 +1719,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               {selectedSubclass && (
                 <div className="p-3 rounded-xl bg-stone-950 border border-stone-800 flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[10px] uppercase font-bold text-stone-500 block">
+                    <span className="text-[10px] uppercase font-bold text-stone-400 block">
                       {getSubclassTerminology(selectedClass?.title).singular}
                     </span>
                     <span className="font-serif font-bold text-stone-200 text-xs truncate block">{selectedSubclass.title}</span>
@@ -1503,7 +1753,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                     </button>
                     <button
                       onClick={onClearFightingStyle}
-                      className="p-1 text-stone-500 hover:text-rose-400 text-xs cursor-pointer"
+                      className="p-1 text-stone-400 hover:text-rose-400 text-xs cursor-pointer"
                       title="Clear fighting style"
                     >
                       ×
@@ -1534,7 +1784,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                     </button>
                     <button
                       onClick={() => onRemoveClassOption(opt.id)}
-                      className="p-1 text-stone-500 hover:text-rose-400 text-xs cursor-pointer"
+                      className="p-1 text-stone-400 hover:text-rose-400 text-xs cursor-pointer"
                       title={`Remove ${opt.title}`}
                     >
                       ×
@@ -1562,7 +1812,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                       </button>
                       <button
                         onClick={() => onRemoveFeat(feat.id)}
-                        className="p-1 text-stone-500 hover:text-rose-400 text-xs cursor-pointer"
+                        className="p-1 text-stone-400 hover:text-rose-400 text-xs cursor-pointer"
                         title={`Remove ${feat.title}`}
                       >
                         ×
@@ -1571,25 +1821,28 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                   </div>
                 ))
               ) : (
-                <div className="p-3 rounded-xl bg-stone-950/50 border border-stone-800/60 flex items-center text-xs text-stone-500 italic">
+                <div className="p-3 rounded-xl bg-stone-950/50 border border-stone-800/60 flex items-center text-xs text-stone-400 italic">
                   No feats chosen.
                 </div>
               )}
 
               {/* Deity / Patron Card */}
               {selectedDeity && (
-                <div className="sm:col-span-2 p-3 rounded-xl bg-stone-950 border border-amber-900/50 flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="text-[10px] uppercase font-bold text-amber-400 block">
-                      Patron Deity · {getCampaignDisplayName(selectedDeity.campaign_id)}
-                    </span>
-                    <span className="font-serif font-bold text-stone-200 text-xs truncate block">
-                      {selectedDeity.title} ({selectedDeity.alignment || 'Unaligned'})
-                    </span>
-                    <p className="text-[11px] text-stone-400 line-clamp-1 mt-0.5">
-                      Domains: {(selectedDeity.domains || []).join(', ')}
-                      {selectedDeity.symbol ? ` · Symbol: ${selectedDeity.symbol}` : ''}
-                    </p>
+                <div className="sm:col-span-2 p-3 rounded-xl bg-stone-950 border border-amber-900/50 flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <DeitySymbolCrest deity={selectedDeity} size="sm" decorative />
+                    <div className="min-w-0">
+                      <span className="text-[10px] uppercase font-bold text-amber-400 block">
+                        Patron Deity · {getCampaignDisplayName(selectedDeity.campaign_id)}
+                      </span>
+                      <span className="font-serif font-bold text-stone-200 text-xs truncate block">
+                        {selectedDeity.title} ({selectedDeity.alignment || 'Unaligned'})
+                      </span>
+                      <p className="text-[11px] text-stone-400 line-clamp-1 mt-0.5">
+                        Domains: {(selectedDeity.domains || []).join(', ')}
+                        {selectedDeity.symbol ? ` · Symbol: ${selectedDeity.symbol}` : ''}
+                      </p>
+                    </div>
                   </div>
                   <button
                     onClick={() => onInspectEntry(selectedDeity)}

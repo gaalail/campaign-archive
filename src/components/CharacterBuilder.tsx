@@ -24,6 +24,7 @@ import {
   Wand2
 } from 'lucide-react';
 import { QuillScroll, ArcaneSigil, PantheonCrest, ForbiddenSigil } from './GothicIcons';
+import { DeitySymbolCrest } from './DeitySymbolCrest';
 import confetti from 'canvas-confetti';
 
 const LOCAL_STORAGE_KEY = 'gothic_codex_character_builder_state_v2';
@@ -620,7 +621,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             </span>
             <button
               onClick={() => dispatch({ type: 'RESET' })}
-              className="p-1.5 rounded-lg text-stone-500 hover:text-stone-300 hover:bg-stone-800 text-xs transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800 text-xs transition-colors cursor-pointer"
               title="Reset builder"
             >
               <RotateCcw className="w-4 h-4" />
@@ -675,7 +676,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             )}
 
             {roster.length === 0 ? (
-              <div className="text-xs text-stone-500 italic py-3 text-center">
+              <div className="text-xs text-stone-400 italic py-3 text-center">
                 No saved heroes yet. Click &quot;Save Hero&quot; to bookmark your current build here.
               </div>
             ) : (
@@ -704,7 +705,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                         </button>
                         <button
                           onClick={() => deleteFromRoster(rec.id)}
-                          className="p-1.5 rounded-lg text-stone-500 hover:text-rose-400 hover:bg-rose-950/40 cursor-pointer"
+                          className="p-1.5 rounded-lg text-stone-400 hover:text-rose-400 hover:bg-rose-950/40 cursor-pointer"
                           title="Delete saved hero"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -733,7 +734,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     ? 'bg-amber-500 text-stone-950 font-bold shadow-lg ring-1 ring-amber-400'
                     : isCompleted
                     ? 'bg-stone-950 text-stone-300 hover:text-white border border-stone-800 hover:border-amber-900/60'
-                    : 'text-stone-500 bg-stone-950/40 border border-stone-900 hover:text-stone-300'
+                    : 'text-stone-400 bg-stone-950/40 border border-stone-900 hover:text-stone-200'
                 }`}
               >
                 <span className="text-[10px] font-mono opacity-80">0{s.num}</span>
@@ -772,7 +773,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             </div>
 
             <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search ancestry..."
@@ -930,7 +931,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
                 selectedRace
                   ? 'bg-amber-500 text-stone-950 hover:bg-amber-400 shadow font-bold'
-                  : 'bg-stone-800 text-stone-500 cursor-not-allowed'
+                  : 'bg-stone-800 text-stone-400 cursor-not-allowed'
               }`}
             >
               <span>Continue to Class</span>
@@ -968,7 +969,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               </div>
 
               <div className="relative w-full sm:w-56">
-                <Search className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search classes..."
@@ -1003,7 +1004,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     </div>
                     {c.summary && <div className="text-xs text-stone-400 mt-1 line-clamp-2">{c.summary}</div>}
                     {c.saving_throws && c.saving_throws.length > 0 && (
-                      <div className="text-[10px] text-stone-500 font-mono mt-1.5">
+                      <div className="text-[10px] text-stone-400 font-mono mt-1.5">
                         Saves: {c.saving_throws.join(', ')}
                       </div>
                     )}
@@ -1260,6 +1261,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
+                            <DeitySymbolCrest deity={d} size="xs" decorative />
                             {forbidden && <ForbiddenSigil className="w-3.5 h-3.5 text-rose-400 shrink-0" />}
                             <span className={`font-fantasy font-bold truncate ${isChosen ? 'text-amber-200' : forbidden ? 'text-rose-300' : 'text-stone-100'}`}>
                               {d.title}
@@ -1297,6 +1299,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             {selectedDeity && (
               <div className="text-xs font-sans text-stone-300 pt-2 border-t border-stone-800/80 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
+                  <DeitySymbolCrest deity={selectedDeity} size="sm" decorative />
                   <span className="font-fantasy font-bold text-amber-300">{selectedDeity.title}</span>
                   {selectedDeity.pantheon && (
                     <>
@@ -1351,7 +1354,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
                 selectedClass
                   ? 'bg-amber-500 text-stone-950 hover:bg-amber-400 shadow font-bold'
-                  : 'bg-stone-800 text-stone-500 cursor-not-allowed'
+                  : 'bg-stone-800 text-stone-400 cursor-not-allowed'
               }`}
             >
               <span>{selectedClass?.title.toLowerCase() === 'warlock' ? 'Continue to Patron' : selectedClass?.title.toLowerCase() === 'cleric' ? 'Continue to Domain' : 'Continue to Archetype'}</span>
@@ -1377,7 +1380,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
               {subclasses.length > 4 && (
                 <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     placeholder={getSubclassTerminology(selectedClass?.title).filterPlaceholder}
@@ -1514,7 +1517,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   </button>
                 )}
                 <div className="relative w-48">
-                  <Search className="w-3 h-3 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3 h-3 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     placeholder="Filter styles..."
@@ -1601,7 +1604,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               </div>
 
               <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search backgrounds..."
@@ -1769,7 +1772,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 </div>
 
                 <div className="relative w-full sm:w-56">
-                  <Search className="w-3 h-3 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3 h-3 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     placeholder="Filter class options..."
@@ -1831,7 +1834,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                           <span className="font-serif font-bold text-stone-200 text-xs truncate">{opt.title}</span>
                           {opt.min_level && (
                             <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded shrink-0 ${
-                              isUnlocked ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-800/60' : 'bg-stone-900 text-stone-500 border border-stone-800'
+                              isUnlocked ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-800/60' : 'bg-stone-900 text-stone-400 border border-stone-800'
                             }`}>
                               Lv {opt.min_level}
                             </span>
@@ -1933,7 +1936,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 </select>
 
                 <div className="relative w-44">
-                  <Search className="w-3 h-3 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3 h-3 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     placeholder="Search spells..."
@@ -2024,7 +2027,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
                 selectedBackground
                   ? 'bg-amber-500 text-stone-950 hover:bg-amber-400 shadow font-bold'
-                  : 'bg-stone-800 text-stone-500 cursor-not-allowed'
+                  : 'bg-stone-800 text-stone-400 cursor-not-allowed'
               }`}
             >
               <span>Continue to Abilities &amp; Feats</span>
@@ -2104,9 +2107,13 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           onToggleSpellSlot={(level, slotIndex) =>
             dispatch({ type: 'TOGGLE_SPELL_SLOT', payload: { level, slotIndex } })
           }
+          onShortRest={(isPactCaster) => dispatch({ type: 'SHORT_REST', payload: { isPactCaster } })}
+          onSpendHitDie={(nextHp) => dispatch({ type: 'SPEND_HIT_DIE', payload: { nextHp } })}
           onLongRest={() => dispatch({ type: 'LONG_REST' })}
           onAddEquipment={(item) => dispatch({ type: 'ADD_EQUIPMENT', payload: item })}
           onRemoveEquipment={(index) => dispatch({ type: 'REMOVE_EQUIPMENT', payload: index })}
+          onToggleMagicItem={(itemId) => dispatch({ type: 'TOGGLE_MAGIC_ITEM', payload: itemId })}
+          onToggleAttunement={(itemId) => dispatch({ type: 'TOGGLE_ATTUNEMENT', payload: itemId })}
           onRemoveClassOption={(id) => dispatch({ type: 'TOGGLE_CLASS_OPTION', payload: id })}
           onRemoveSpell={(id) => dispatch({ type: 'TOGGLE_SPELL', payload: id })}
           onRemoveFeat={(id) => dispatch({ type: 'TOGGLE_FEAT', payload: id })}

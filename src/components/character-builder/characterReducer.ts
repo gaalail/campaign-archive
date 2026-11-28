@@ -40,9 +40,13 @@ export type CharacterAction =
   | { type: 'SET_CURRENT_HP'; payload: number | null }
   | { type: 'SET_TEMP_HP'; payload: number }
   | { type: 'TOGGLE_SPELL_SLOT'; payload: { level: number; slotIndex: number } }
+  | { type: 'SHORT_REST'; payload?: { isPactCaster?: boolean } }
+  | { type: 'SPEND_HIT_DIE'; payload: { nextHp: number | null } }
   | { type: 'LONG_REST' }
   | { type: 'ADD_EQUIPMENT'; payload: string }
   | { type: 'REMOVE_EQUIPMENT'; payload: number }
+  | { type: 'TOGGLE_MAGIC_ITEM'; payload: string }
+  | { type: 'TOGGLE_ATTUNEMENT'; payload: string }
   | { type: 'SET_NOTES'; payload: string }
   | { type: 'ADD_ATTACK'; payload: CustomAttack }
   | { type: 'REMOVE_ATTACK'; payload: string }
@@ -74,9 +78,12 @@ function normalizeLoadedState(raw: Partial<CharacterState>): CharacterState {
     selectedClassOptionIds: Array.isArray(raw.selectedClassOptionIds) ? raw.selectedClassOptionIds : [],
     selectedSpellIds: Array.isArray(raw.selectedSpellIds) ? raw.selectedSpellIds : [],
     equipment: Array.isArray(raw.equipment) ? raw.equipment : INITIAL_CHARACTER_STATE.equipment,
+    equippedMagicItemIds: Array.isArray(raw.equippedMagicItemIds) ? raw.equippedMagicItemIds : [],
+    attunedItemIds: Array.isArray(raw.attunedItemIds) ? raw.attunedItemIds.slice(0, 3) : [],
     customAttacks: Array.isArray(raw.customAttacks) ? raw.customAttacks : [],
     usedSpellSlots: raw.usedSpellSlots && typeof raw.usedSpellSlots === 'object' ? raw.usedSpellSlots : {},
     level: Math.max(1, Math.min(20, Number(raw.level) || 1)),
+    hitDiceSpent: Math.max(0, Math.min(Math.max(1, Math.min(20, Number(raw.level) || 1)), Number(raw.hitDiceSpent) || 0)),
     step: Math.max(1, Math.min(6, Number(raw.step) || 1))
   };
 
@@ -110,7 +117,7 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
 
     case 'SET_LEVEL': {
       const nextLevel = Math.max(1, Math.min(20, action.payload || 1));
-      return { ...state, level: nextLevel, currentHp: null };
+      return { ...state, level: nextLevel, currentHp: null, hitDiceSpent: Math.min(state.hitDiceSpent || 0, nextLevel) };
     }
 
     case 'SELECT_RACE':
@@ -141,6 +148,7 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
         classSkillChoices: [],
         spellcastingAbilityOverride: null,
         currentHp: null,
+        hitDiceSpent: 0,
         usedSpellSlots: {}
       };
 
@@ -366,11 +374,30 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
       };
     }
 
+    case 'SHORT_REST': {
+      const isPact = Boolean(action.payload?.isPactCaster);
+      return {
+        ...state,
+        usedSpellSlots: isPact ? {} : state.usedSpellSlots
+      };
+    }
+
+    case 'SPEND_HIT_DIE': {
+      const maxDice = Math.max(1, state.level || 1);
+      const nextSpent = Math.min(maxDice, (state.hitDiceSpent || 0) + 1);
+      return {
+        ...state,
+        hitDiceSpent: nextSpent,
+        currentHp: action.payload.nextHp
+      };
+    }
+
     case 'LONG_REST':
       return {
         ...state,
         currentHp: null,
         tempHp: 0,
+        hitDiceSpent: 0,
         usedSpellSlots: {}
       };
 
@@ -388,6 +415,40 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
         ...state,
         equipment: state.equipment.filter((_, idx) => idx !== action.payload)
       };
+
+    case 'TOGGLE_MAGIC_ITEM': {
+      const id = action.payload;
+      const exists = (state.equippedMagicItemIds || []).includes(id);
+      if (exists) {
+        return {
+          ...state,
+          equippedMagicItemIds: state.equippedMagicItemIds.filter(i => i !== id),
+          attunedItemIds: (state.attunedItemIds || []).filter(i => i !== id)
+        };
+      }
+      return {
+        ...state,
+        equippedMagicItemIds: [...(state.equippedMagicItemIds || []), id]
+      };
+    }
+
+    case 'TOGGLE_ATTUNEMENT': {
+      const id = action.payload;
+      const current = state.attunedItemIds || [];
+      if (current.includes(id)) {
+        return {
+          ...state,
+          attunedItemIds: current.filter(i => i !== id)
+        };
+      }
+      if (current.length >= 3) {
+        return state;
+      }
+      return {
+        ...state,
+        attunedItemIds: [...current, id]
+      };
+    }
 
     case 'SET_NOTES':
       return { ...state, notes: action.payload };

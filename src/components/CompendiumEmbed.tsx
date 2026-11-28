@@ -305,7 +305,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
             )}
 
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search..."
@@ -421,7 +421,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                   </div>
 
                   <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between">
-                    <span className="text-[10px] text-stone-500">
+                    <span className="text-[10px] text-stone-400">
                       {features.length > 2 ? `+${features.length - 2} more features` : 'Complete mechanics'}
                     </span>
                     <button
@@ -478,7 +478,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-[10px] text-stone-500 pt-1.5 border-t border-stone-800/60 w-full gap-2">
+                <div className="flex items-center justify-between text-[10px] text-stone-400 pt-1.5 border-t border-stone-800/60 w-full gap-2">
                   <span className="truncate">
                     {entry.subcategory ? formatSubtypeLabel(entry.subcategory) : entry.category}
                   </span>

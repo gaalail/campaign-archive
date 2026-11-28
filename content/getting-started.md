@@ -1,5 +1,6 @@
 ---
 title: Getting Started
+summary: Player guide to navigating the Campaign Archive, building characters, exploring worlds, and referencing 5e rules.
 ---
 
 # Getting Started: Campaign Archive Guide

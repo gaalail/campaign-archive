@@ -3,6 +3,7 @@ import { ArchiveEntry } from '../types/archive';
 import { getSourceBadgeInfo, getRarityColor, cleanFlavorText, getSpellLevelLabel } from '../utils/archiveUtils';
 import { BookOpen, Sword, Shield, ExternalLink, Flame } from 'lucide-react';
 import { GothicBat, DragonShield, SpellTome, PantheonCrest, ForbiddenSigil } from './GothicIcons';
+import { DeitySymbolCrest } from './DeitySymbolCrest';
 
 interface WikilinkHoverCardProps {
   entry: ArchiveEntry;
@@ -180,8 +181,12 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
         >
           {/* Header */}
           <div className="flex items-start justify-between gap-2 border-b border-stone-800 pb-2 mb-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="shrink-0">{getCategoryIcon()}</span>
+            <div className="flex items-center gap-2 min-w-0">
+              {entry.category === 'pantheons' && !entry.id.endsWith('/index') ? (
+                <DeitySymbolCrest deity={entry} size="xs" decorative />
+              ) : (
+                <span className="shrink-0">{getCategoryIcon()}</span>
+              )}
               <div className="font-serif font-bold text-stone-100 text-sm truncate">
                 {entry.title}
               </div>

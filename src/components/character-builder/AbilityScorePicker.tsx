@@ -377,7 +377,7 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
         {state.asiSystem === 'racial' ? (
           <div className="space-y-3 pt-1">
             {!selectedRace ? (
-              <div className="text-xs text-stone-500 italic">
+              <div className="text-xs text-stone-400 italic">
                 Select a race in Step 1 to automatically apply its Ancestry bonuses.
               </div>
             ) : (
@@ -559,7 +559,7 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
 
         {/* Feat Search Input */}
         <div className="relative">
-          <Search className="w-4 h-4 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Search feats by name, trait, or prerequisite..."

@@ -19,6 +19,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { HeraldicBanner } from './GothicIcons';
+import { DeitySymbolCrest } from './DeitySymbolCrest';
 
 interface KnowledgeGraphProps {
   onSelectEntry: (id: string) => void;
@@ -50,7 +51,8 @@ interface LayerFilters {
   mentions: boolean;
   subclasses: boolean;
   options: boolean;
-  lore: boolean;
+  campaigns: boolean;
+  pantheons: boolean;
   spells: boolean;
   showOrphans: boolean;
 }
@@ -120,9 +122,10 @@ function edgeMatchesLayers(type: EdgeType, layers: LayerFilters): boolean {
     case 'option_of':
       return layers.options;
     case 'campaign_content':
+      return layers.campaigns;
     case 'domain_synergy':
     case 'deity_of':
-      return layers.lore;
+      return layers.pantheons;
     case 'spell_list':
       return layers.spells;
     default:
@@ -332,7 +335,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     mentions: true,
     subclasses: true,
     options: true,
-    lore: true,
+    campaigns: true,
+    pantheons: true,
     spells: Boolean(initialFocusId),
     showOrphans: false
   });
@@ -645,7 +649,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
     const nodeSetKey = visibleNodes.map(n => n.id).sort().join('|');
     const localFocusKey = graphMode === 'local' ? (selectedNodeId || '') : '';
-    const layoutSignature = `${graphMode}::${localFocusKey}::${localDepth}::${selectedCategory}::${searchQuery}::${layoutVersion}::${layers.mentions}:${layers.subclasses}:${layers.options}:${layers.lore}:${layers.spells}:${layers.showOrphans}`;
+    const layoutSignature = `${graphMode}::${localFocusKey}::${localDepth}::${selectedCategory}::${searchQuery}::${layoutVersion}::${layers.mentions}:${layers.subclasses}:${layers.options}:${layers.campaigns}:${layers.pantheons}:${layers.spells}:${layers.showOrphans}`;
 
     // Clicking an already-rendered node in Global mode only updates highlight & Inspector
     if (nodeSetKey === prevNodeSetKeyRef.current && layoutSignature === prevInitSignatureRef.current) {
@@ -1304,7 +1308,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                     ? 'bg-amber-500 text-stone-950 cursor-pointer'
                     : selectedNodeId
                       ? 'text-stone-300 hover:text-stone-100 cursor-pointer'
-                      : 'text-stone-600 cursor-not-allowed'
+                      : 'text-stone-400 opacity-45 cursor-not-allowed'
                 }`}
               >
                 <GitBranch className="w-3 h-3" />
@@ -1315,7 +1319,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             {/* Depth control in Local mode */}
             {graphMode === 'local' && (
               <div className="inline-flex items-center bg-stone-950 border border-stone-800 rounded-lg px-1.5 py-0.5 text-xs font-mono tabular-nums">
-                <span className="text-stone-500 mr-1.5 text-[11px]">Depth</span>
+                <span className="text-stone-400 mr-1.5 text-[11px]">Depth</span>
                 {([1, 2, 3] as const).map(d => (
                   <button
                     key={d}
@@ -1332,7 +1336,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
             {/* Search Input */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Focus or search node…"
@@ -1344,7 +1348,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               {search && (
                 <button
                   onClick={() => setSearch('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-300 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-200 cursor-pointer"
                   aria-label="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1485,8 +1489,9 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               { key: 'mentions', label: 'Wikilink Mentions', color: '#38bdf8' },
               { key: 'subclasses', label: 'Subclasses', color: '#f59e0b' },
               { key: 'options', label: 'Class Options', color: '#eab308' },
-              { key: 'lore', label: 'Campaigns & Deities', color: '#fb7185' },
-              { key: 'spells', label: 'Spell Lists (575)', color: '#a78bfa' },
+              { key: 'campaigns', label: 'Campaign Realms', color: '#fb7185' },
+              { key: 'pantheons', label: 'Pantheons & Domains', color: '#fde047' },
+              { key: 'spells', label: 'Spell Lists', color: '#a78bfa' },
               { key: 'showOrphans', label: 'Show Unlinked Nodes', color: '#a8a29e' }
             ].map(item => {
               const checked = layers[item.key as keyof LayerFilters];
@@ -1702,14 +1707,20 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           >
             {/* Header */}
             <div className="p-3.5 border-b border-stone-800 flex items-start justify-between gap-2 bg-stone-950/70">
-              <div className="min-w-0">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-amber-400 truncate">
-                  {selectedEntry.category.replace('-', ' ')}
-                  {selectedEntry.parentClass ? ` · ${selectedEntry.parentClass}` : ''}
+              <div className="flex items-center gap-2.5 min-w-0">
+                {selectedEntry.category === 'pantheons' && !selectedEntry.id.endsWith('/index') && (
+                  <DeitySymbolCrest deity={selectedEntry} size="sm" decorative />
+                )}
+                <div className="min-w-0">
+                  <div className="text-[11px] font-sans font-medium capitalize text-amber-400 truncate">
+                    {selectedEntry.category.replace('-', ' ')}
+                    {selectedEntry.parentClass ? ` · ${selectedEntry.parentClass}` : ''}
+                    {selectedEntry.pantheon ? ` · ${selectedEntry.pantheon}` : ''}
+                  </div>
+                  <h3 className="font-fantasy text-lg font-bold text-stone-100 leading-tight mt-0.5 truncate">
+                    {selectedEntry.title}
+                  </h3>
                 </div>
-                <h3 className="font-fantasy text-lg font-bold text-stone-100 leading-tight mt-0.5 truncate">
-                  {selectedEntry.title}
-                </h3>
               </div>
               <button
                 onClick={() => {
@@ -1810,7 +1821,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                               <span className="capitalize">{conn.node.category.replace('-', ' ')}</span>
                             </div>
                           </div>
-                          <ArrowRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 shrink-0" />
+                          <ArrowRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 shrink-0" />
                         </button>
                       ))}
                     </div>
@@ -1819,7 +1830,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
                 {selectedConnections.outgoing.length > 0 && (
                   <div className="space-y-1">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
+                    <div className="text-[11px] font-sans font-semibold text-stone-300">
                       Outgoing Links ({selectedConnections.outgoing.length})
                     </div>
                     <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
@@ -1838,7 +1849,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                               {conn.node.category.replace('-', ' ')}
                             </div>
                           </div>
-                          <ArrowRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-sky-300 shrink-0" />
+                          <ArrowRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-sky-300 shrink-0" />
                         </button>
                       ))}
                     </div>
@@ -1847,7 +1858,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
                 {selectedConnections.incoming.length > 0 && (
                   <div className="space-y-1">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
+                    <div className="text-[11px] font-sans font-semibold text-stone-300">
                       Linked Backlinks ({selectedConnections.incoming.length})
                     </div>
                     <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
@@ -1865,7 +1876,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                               {conn.node.category.replace('-', ' ')}
                             </div>
                           </div>
-                          <ArrowLeft className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 shrink-0" />
+                          <ArrowLeft className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 shrink-0" />
                         </button>
                       ))}
                     </div>

@@ -1,5 +1,6 @@
 ---
 title: Discovery Features
+summary: Overview of source attribution badges, bidirectional spell-class linking, command search, and cross-reference discovery.
 ---
 
 # Discovery & Cross-Linking (Phase 3)

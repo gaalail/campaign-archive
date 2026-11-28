@@ -4,6 +4,7 @@ import { ArchiveEntry } from '../../types/archive';
 import { DerivedStats, formatModifier } from './builderUtils';
 import { Shield, Heart, Zap, Eye, Wind, ChevronDown, ChevronUp, BookOpen, Award } from 'lucide-react';
 import { DragonShield, ArcaneSigil } from '../GothicIcons';
+import { DeitySymbolCrest } from '../DeitySymbolCrest';
 
 interface CharacterHudProps {
   state: CharacterState;
@@ -35,9 +36,13 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
         {/* Main Header Bar */}
         <div className="p-3 md:px-5 md:py-3.5 flex items-center justify-between gap-3 border-b border-stone-800 bg-stone-950/80">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0">
-              <DragonShield className="w-4 h-4 text-amber-400" />
-            </div>
+            {selectedDeity ? (
+              <DeitySymbolCrest deity={selectedDeity} size="xs" decorative />
+            ) : (
+              <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0">
+                <DragonShield className="w-4 h-4 text-amber-400" />
+              </div>
+            )}
             
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -126,9 +131,13 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
                         : 'border-stone-800 bg-stone-950/80'
                     }`}
                   >
-                    <div className="text-[10px] md:text-xs font-bold uppercase tracking-wider text-stone-400 flex items-center justify-center gap-0.5">
+                    <div className="text-[10px] md:text-xs font-sans font-bold uppercase tracking-wider text-stone-400 flex items-center justify-center gap-1">
                       <span>{ABILITY_LABELS[ability].abbr}</span>
-                      {isProfSave && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" title="Proficient in Saving Throw" />}
+                      {isProfSave && (
+                        <span className="text-amber-400 text-[9px] leading-none" title="Proficient in Saving Throw">
+                          ◆
+                        </span>
+                      )}
                     </div>
                     <div className="text-sm md:text-base font-mono font-bold text-stone-100">
                       {score}

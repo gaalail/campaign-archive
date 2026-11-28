@@ -67,8 +67,11 @@ export interface CharacterState {
   hpModifierBonus: number;
   currentHp: number | null;
   tempHp: number;
+  hitDiceSpent: number;
   usedSpellSlots: Record<number, number>;
   equipment: string[];
+  equippedMagicItemIds: string[];
+  attunedItemIds: string[];
   notes: string;
   customAttacks: CustomAttack[];
 }
@@ -176,8 +179,11 @@ export const INITIAL_CHARACTER_STATE: CharacterState = {
   hpModifierBonus: 0,
   currentHp: null,
   tempHp: 0,
+  hitDiceSpent: 0,
   usedSpellSlots: {},
   equipment: ["Explorer's Pack", 'Signet Ring'],
+  equippedMagicItemIds: [],
+  attunedItemIds: [],
   notes: 'Sworn oath upon the tomb of ancestors. Wandering the fog-veiled reaches of the valley.',
   customAttacks: []
 };

@@ -280,7 +280,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
             <ScrollText className="w-3.5 h-3.5 text-amber-400" />
             <span>Class Progression Axes (Click to Inspect)</span>
           </span>
-          <span className="font-mono tabular-nums text-stone-500">
+          <span className="font-mono tabular-nums text-stone-400">
             {subclasses.length} {term.plural.toLowerCase()}
             {classOptions.length > 0 ? ` · ${classOptions.length} options` : ''}
             {classSpells.length > 0 ? ` · ${classSpells.length} spells` : ''}
@@ -309,7 +309,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
               </div>
               <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between text-xs font-mono tabular-nums text-amber-300">
                 <span>{subclasses.length} available</span>
-                <ChevronRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
+                <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
               </div>
             </button>
           )}
@@ -336,7 +336,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
               </div>
               <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between text-xs font-mono tabular-nums text-amber-300">
                 <span>{pool.count} entries</span>
-                <ChevronRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
+                <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
               </div>
             </button>
           ))}
@@ -363,7 +363,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
               </div>
               <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between text-xs font-mono tabular-nums text-violet-300">
                 <span>{classSpells.length} spells</span>
-                <ChevronRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-violet-300 transition-transform group-hover:translate-x-0.5" />
+                <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-violet-300 transition-transform group-hover:translate-x-0.5" />
               </div>
             </button>
           )}
@@ -392,7 +392,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
             </div>
             <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between text-xs font-mono tabular-nums text-amber-300">
               <span>Read rules</span>
-              <ChevronRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
+              <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5" />
             </div>
           </button>
         </div>
@@ -401,7 +401,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
       {/* Quick Section Jump Bar */}
       {effectiveTab === 'content' && sectionJumps.length > 0 && (
         <div className="px-5 py-2.5 border-t border-stone-800/80 bg-stone-950/60 flex items-center gap-2 overflow-x-auto">
-          <span className="text-[11px] uppercase tracking-wider font-semibold text-stone-500 whitespace-nowrap shrink-0">
+          <span className="text-[11px] uppercase tracking-wider font-semibold text-stone-400 whitespace-nowrap shrink-0">
             Jump to:
           </span>
           <div className="flex items-center gap-1.5">

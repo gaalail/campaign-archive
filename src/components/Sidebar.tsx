@@ -137,7 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className="w-full flex items-center justify-between px-3 py-2 mb-1.5 rounded-xl text-xs font-medium bg-stone-900/90 border border-amber-900/50 hover:border-amber-500/70 text-stone-300 hover:text-amber-200 transition-all shadow-inner group cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <Search className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
+                <Search className="w-4 h-4 text-amber-400" />
                 <span>Search Codex...</span>
               </div>
               <kbd className="px-1.5 py-0.5 rounded bg-stone-950 border border-stone-700 text-[10px] font-mono text-stone-400 group-hover:text-amber-300">
@@ -407,7 +407,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       className="w-full text-left px-2.5 py-1.5 rounded-lg transition-colors truncate text-stone-400 hover:text-stone-200 hover:bg-stone-900/70 flex items-center justify-between cursor-pointer"
                     >
                       <span>{label}</span>
-                      <span className="text-[10px] text-stone-500 font-mono tabular-nums">{levelSpells.length}</span>
+                      <span className="text-[10px] text-stone-400 font-mono tabular-nums">{levelSpells.length}</span>
                     </button>
                   );
                 })}
@@ -444,7 +444,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }`}
                     >
                       <span className="truncate">{cls.title}</span>
-                      <span className="text-[10px] text-stone-500 font-mono tabular-nums">{cls.hit_die}</span>
+                      <span className="text-[10px] text-stone-400 font-mono tabular-nums">{cls.hit_die}</span>
                     </button>
                     {(() => {
                       const subclassIdx = getSubclassIndexForClass(cls.title);

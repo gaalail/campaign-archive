@@ -35,6 +35,7 @@ import {
   ForbiddenSigil,
   TaperedRule
 } from './GothicIcons';
+import { DeitySymbolCrest } from './DeitySymbolCrest';
 
 interface PantheonCatalogueProps {
   onSelectEntry: (id: string) => void;
@@ -394,18 +395,23 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
         </div>
       </div>
 
-      {/* Title, Primary Title & Summary */}
-      <div className="space-y-2">
-        <h2 className="font-fantasy text-2xl sm:text-3xl font-bold text-amber-100 leading-tight text-balance">
-          {deity.title}
-        </h2>
-        {deity.primary_title && (
-          <p className="font-serif text-base text-amber-300/90 leading-snug">
-            {deity.primary_title}
-          </p>
-        )}
+      {/* Crest, Title, Primary Title & Summary */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-4">
+          <DeitySymbolCrest deity={deity} size="md" decorative />
+          <div className="min-w-0 space-y-1">
+            <h2 className="font-fantasy text-2xl sm:text-3xl font-bold text-amber-100 leading-tight text-balance">
+              {deity.title}
+            </h2>
+            {deity.primary_title && (
+              <p className="font-serif text-base text-amber-300/90 leading-snug">
+                {deity.primary_title}
+              </p>
+            )}
+          </div>
+        </div>
         {deity.summary && (
-          <p className="font-serif text-sm text-stone-300 leading-relaxed pt-1">
+          <p className="font-serif text-sm text-stone-300 leading-relaxed">
             {deity.summary}
           </p>
         )}

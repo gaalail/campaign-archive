@@ -17,6 +17,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { GothicBat, DragonShield, CrossedSwords, SpellTome, PantheonCrest } from './GothicIcons';
+import { DeitySymbolCrest } from './DeitySymbolCrest';
 
 interface CommandPaletteModalProps {
   isOpen: boolean;
@@ -369,7 +370,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               <X className="w-4 h-4" />
             </button>
           )}
-          <span className="text-[10px] text-stone-500 font-mono px-1.5 py-0.5 rounded border border-stone-800 bg-stone-900">
+          <span className="text-[10px] text-stone-400 font-mono px-1.5 py-0.5 rounded border border-stone-800 bg-stone-900">
             ESC
           </span>
         </div>
@@ -436,7 +437,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           {results.length === 0 ? (
             <div className="text-center py-12 text-stone-400 text-sm font-serif">
               <p>No archives matched "{query}".</p>
-              <p className="text-xs text-stone-500 mt-1">Try another title, spell school, or monster name.</p>
+              <p className="text-xs text-stone-400 mt-1">Try another title, spell school, or monster name.</p>
             </div>
           ) : (
             results.map((entry, idx) => {
@@ -478,9 +479,15 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="p-1.5 rounded-lg bg-stone-950 border border-stone-800 shrink-0">
-                      {getCategoryIcon(entry.category)}
-                    </div>
+                    {entry.category === 'pantheons' &&
+                    !entry.id.endsWith('/index') &&
+                    entry.entity_type !== 'catalogue' ? (
+                      <DeitySymbolCrest deity={entry} size="xs" decorative />
+                    ) : (
+                      <div className="p-1.5 rounded-lg bg-stone-950 border border-stone-800 shrink-0">
+                        {getCategoryIcon(entry.category)}
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <div className="font-serif font-bold text-stone-100 text-sm truncate flex items-center gap-2">
                         <span>{entry.title}</span>
@@ -495,7 +502,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                         {entry.summary ? (
                           <span className="italic">{entry.summary}</span>
                         ) : (
-                          <span className="font-mono text-[10px] text-stone-500">{entry.path}</span>
+                          <span className="font-mono text-[10px] text-stone-400">{entry.path}</span>
                         )}
                       </div>
                     </div>

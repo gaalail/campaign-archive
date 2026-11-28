@@ -166,16 +166,16 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
       {/* Floating Roll Result HUD / Toast */}
       {showToast && lastRoll && (
         <div className="fixed bottom-20 right-4 z-50 max-w-sm w-80 animate-in slide-in-from-bottom-4 duration-200 print:hidden">
-          <div className={`p-4 rounded-xl border shadow-[0_12px_40px_rgba(0,0,0,0.8)] backdrop-blur-md transition-all ${
+          <div className={`p-4 rounded-xl border shadow-xl backdrop-blur-md transition-colors ${
             lastRoll.isCritSuccess
-              ? 'bg-gradient-to-br from-amber-950 via-stone-900 to-amber-900/80 border-amber-500 ring-2 ring-amber-500/50 shadow-amber-950/80'
+              ? 'bg-gradient-to-br from-amber-950 via-stone-900 to-amber-900/80 border-amber-500 ring-1 ring-amber-500/50'
               : lastRoll.isCritFail
-              ? 'bg-gradient-to-br from-rose-950 via-stone-900 to-rose-950/80 border-rose-600 ring-2 ring-rose-500/50 shadow-rose-950/80'
+              ? 'bg-gradient-to-br from-rose-950 via-stone-900 to-rose-950/80 border-rose-600 ring-1 ring-rose-500/50'
               : 'bg-stone-900/95 border-amber-900/70 text-stone-200'
           }`}>
             {/* Header bar */}
             <div className="flex items-center justify-between border-b border-stone-800 pb-2 mb-2">
-              <div className="flex items-center gap-1.5 font-serif font-bold text-xs uppercase tracking-wider">
+              <div className="flex items-center gap-1.5 font-sans font-bold text-xs uppercase tracking-wider">
                 <D20GothicIcon className={`w-4 h-4 ${lastRoll.isCritSuccess ? 'text-amber-400' : lastRoll.isCritFail ? 'text-rose-400' : 'text-amber-500'}`} />
                 <span className={lastRoll.isCritSuccess ? 'text-amber-300' : lastRoll.isCritFail ? 'text-rose-300' : 'text-stone-300'}>
                   {lastRoll.label || `Roll: ${lastRoll.formula}`}
@@ -195,12 +195,12 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 <div className="text-3xl font-fantasy font-bold text-amber-200 flex items-baseline gap-2">
                   <span>{lastRoll.total}</span>
                   {lastRoll.isCritSuccess && (
-                    <span className="text-xs font-serif font-bold tracking-widest text-amber-400 uppercase bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/40">
+                    <span className="text-xs font-sans font-bold tracking-wider text-amber-300 uppercase bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/40">
                       Natural 20!
                     </span>
                   )}
                   {lastRoll.isCritFail && (
-                    <span className="text-xs font-serif font-bold tracking-widest text-rose-400 uppercase bg-rose-500/20 px-2 py-0.5 rounded border border-rose-500/40">
+                    <span className="text-xs font-sans font-bold tracking-wider text-rose-300 uppercase bg-rose-500/20 px-2 py-0.5 rounded border border-rose-500/40">
                       Natural 1!
                     </span>
                   )}
@@ -225,7 +225,7 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
               <button
                 onClick={() => roll(lastRoll.formula, lastRoll.label, lastRoll.advantageMode)}
                 title="Reroll this formula"
-                className="p-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-300 hover:text-amber-100 border border-stone-700 transition-colors flex items-center gap-1 text-xs font-serif"
+                className="p-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-300 hover:text-amber-100 border border-stone-700 transition-colors flex items-center gap-1 text-xs font-sans whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reroll</span>
@@ -234,10 +234,10 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
             {/* d20 Quick Modifiers if applicable */}
             {lastRoll.isD20 && (
-              <div className="flex items-center gap-1.5 pt-2 border-t border-stone-800/80 text-[10px] font-serif">
+              <div className="flex items-center gap-1.5 pt-2 border-t border-stone-800/80 text-[11px] font-sans">
                 <button
                   onClick={() => roll(lastRoll.formula, lastRoll.label, 'advantage')}
-                  className={`px-2 py-1 rounded transition-colors ${
+                  className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                     lastRoll.advantageMode === 'advantage'
                       ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-500/50 font-bold'
                       : 'bg-stone-800 text-stone-400 hover:text-emerald-300'
@@ -247,7 +247,7 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 </button>
                 <button
                   onClick={() => roll(lastRoll.formula, lastRoll.label, 'disadvantage')}
-                  className={`px-2 py-1 rounded transition-colors ${
+                  className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                     lastRoll.advantageMode === 'disadvantage'
                       ? 'bg-rose-900/60 text-rose-300 border border-rose-500/50 font-bold'
                       : 'bg-stone-800 text-stone-400 hover:text-rose-300'
@@ -257,7 +257,7 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 </button>
                 <button
                   onClick={() => roll(lastRoll.formula, lastRoll.label, 'normal')}
-                  className={`px-2 py-1 rounded transition-colors ${
+                  className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                     lastRoll.advantageMode === 'normal'
                       ? 'bg-amber-900/60 text-amber-300 border border-amber-500/50 font-bold'
                       : 'bg-stone-800 text-stone-400 hover:text-stone-200'
@@ -275,7 +275,7 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
       <div className="fixed bottom-4 right-4 z-40 print:hidden">
         <button
           onClick={() => setTrayOpen(!trayOpen)}
-          className="group relative flex items-center gap-2 rounded-lg border border-amber-600/60 bg-gradient-to-r from-amber-700 via-stone-900 to-amber-900 px-4 py-2.5 text-xs font-sans font-bold text-amber-200 shadow-xl shadow-amber-950/60 hover:border-amber-400 hover:text-amber-100 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+          className="group relative flex items-center gap-2 rounded-lg border border-amber-600/60 bg-gradient-to-r from-amber-700 via-stone-900 to-amber-900 px-4 py-2.5 text-xs font-sans font-bold text-amber-200 shadow-lg hover:border-amber-400 hover:text-amber-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <D20GothicIcon className="w-5 h-5 text-amber-300 group-hover:rotate-12 transition-transform duration-300" />
           <span>Dice Tray</span>
@@ -347,7 +347,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-end sm:justify-center p-3 bg-stone-950/70 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full sm:max-w-md bg-stone-900 border border-amber-900/60 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-[85vh]">
+      <div className="w-full sm:max-w-md bg-stone-900 border border-amber-900/60 rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
         {/* Header */}
         <div className="p-4 bg-stone-950 border-b border-stone-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -356,14 +356,14 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
             </div>
             <div>
               <h3 className="font-fantasy font-bold text-amber-200 text-base">Grimoire Dice Tray</h3>
-              <p className="text-[10px] text-stone-400 font-serif">Quick tabletop rolls & history</p>
+              <p className="text-[10px] text-stone-400 font-sans">Quick tabletop rolls & history</p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setActiveTab(activeTab === 'roller' ? 'history' : 'roller')}
-              className={`p-1.5 rounded-lg text-xs font-serif flex items-center gap-1 transition-colors ${
+              className={`p-1.5 rounded-lg text-xs font-sans flex items-center gap-1 transition-colors cursor-pointer ${
                 activeTab === 'history'
                   ? 'bg-amber-600 text-stone-950 font-bold'
                   : 'bg-stone-800 text-stone-300 hover:text-white'
@@ -387,14 +387,14 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
           <div className="p-4 space-y-4 overflow-y-auto">
             {/* Advantage Mode Selector */}
             <div>
-              <label className="text-[11px] font-serif font-bold uppercase tracking-wider text-stone-400 block mb-1.5">
+              <label className="text-[11px] font-sans font-bold uppercase tracking-wider text-stone-400 block mb-1.5">
                 D20 Roll Mode
               </label>
               <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => setAdvMode('normal')}
-                  className={`py-1.5 px-2 rounded-lg text-xs font-serif font-medium border transition-colors ${
+                  className={`py-1.5 px-2 rounded-lg text-xs font-sans font-medium border transition-colors cursor-pointer ${
                     advMode === 'normal'
                       ? 'bg-amber-600 text-stone-950 border-amber-500 font-bold'
                       : 'bg-stone-950 text-stone-400 border-stone-800 hover:text-stone-200'
@@ -405,7 +405,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setAdvMode('advantage')}
-                  className={`py-1.5 px-2 rounded-lg text-xs font-serif font-medium border transition-colors ${
+                  className={`py-1.5 px-2 rounded-lg text-xs font-sans font-medium border transition-colors cursor-pointer ${
                     advMode === 'advantage'
                       ? 'bg-emerald-600 text-stone-950 border-emerald-500 font-bold'
                       : 'bg-stone-950 text-stone-400 border-stone-800 hover:text-emerald-300'
@@ -416,7 +416,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setAdvMode('disadvantage')}
-                  className={`py-1.5 px-2 rounded-lg text-xs font-serif font-medium border transition-colors ${
+                  className={`py-1.5 px-2 rounded-lg text-xs font-sans font-medium border transition-colors cursor-pointer ${
                     advMode === 'disadvantage'
                       ? 'bg-rose-600 text-stone-950 border-rose-500 font-bold'
                       : 'bg-stone-950 text-stone-400 border-stone-800 hover:text-rose-300'
@@ -429,7 +429,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
 
             {/* Modifier input */}
             <div className="flex items-center justify-between bg-stone-950 p-2.5 rounded-xl border border-stone-800">
-              <span className="text-xs font-serif text-stone-300 font-medium">Flat Modifier:</span>
+              <span className="text-xs font-sans text-stone-300 font-medium">Flat Modifier:</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -452,7 +452,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setModifier(0)}
-                    className="text-[10px] text-stone-500 hover:text-stone-300 ml-1 underline"
+                    className="text-[10px] text-stone-400 hover:text-stone-200 ml-1 underline cursor-pointer"
                   >
                     reset
                   </button>
@@ -462,7 +462,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
 
             {/* Standard Polyhedral Dice Buttons */}
             <div>
-              <label className="text-[11px] font-serif font-bold uppercase tracking-wider text-stone-400 block mb-1.5">
+              <label className="text-[11px] font-sans font-bold uppercase tracking-wider text-stone-400 block mb-1.5">
                 Polyhedral Dice
               </label>
               <div className="grid grid-cols-4 gap-2">
@@ -470,9 +470,9 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                   <button
                     key={d.label}
                     onClick={() => handlePresetRoll(d.sides)}
-                    className="flex flex-col items-center justify-center p-3 rounded-xl bg-gradient-to-b from-stone-800 to-stone-900 border border-stone-700 hover:border-amber-500/70 text-amber-200 hover:text-amber-100 hover:shadow-lg transition-all active:scale-95 group"
+                    className="flex flex-col items-center justify-center p-3 rounded-xl bg-gradient-to-b from-stone-800 to-stone-900 border border-stone-700 hover:border-amber-500/70 text-amber-200 hover:text-amber-100 transition-colors cursor-pointer"
                   >
-                    <span className="font-fantasy font-bold text-lg group-hover:scale-110 transition-transform">
+                    <span className="font-fantasy font-bold text-lg">
                       {d.label}
                     </span>
                     <span className="text-[10px] text-stone-400 font-mono">
@@ -485,7 +485,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
 
             {/* Custom Formula Expression */}
             <form onSubmit={handleCustomSubmit} className="pt-2 border-t border-stone-800">
-              <label className="text-[11px] font-serif font-bold uppercase tracking-wider text-stone-400 block mb-1.5">
+              <label className="text-[11px] font-sans font-bold uppercase tracking-wider text-stone-400 block mb-1.5">
                 Custom Expression
               </label>
               <div className="flex gap-2">
@@ -499,7 +499,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                 <button
                   type="submit"
                   disabled={!customFormula.trim()}
-                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-stone-950 font-serif font-bold text-xs transition-colors"
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-stone-950 font-sans font-bold text-xs transition-colors cursor-pointer"
                 >
                   Roll
                 </button>
@@ -510,11 +510,11 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
           /* History View */
           <div className="p-4 space-y-2 overflow-y-auto max-h-[60vh]">
             <div className="flex items-center justify-between pb-2 border-b border-stone-800">
-              <span className="text-xs font-serif text-stone-400 font-semibold">Past Rolls</span>
+              <span className="text-xs font-sans text-stone-400 font-semibold">Past Rolls</span>
               {history.length > 0 && (
                 <button
                   onClick={onClearHistory}
-                  className="text-[10px] text-rose-400 hover:text-rose-300 underline font-serif"
+                  className="text-[10px] text-rose-400 hover:text-rose-300 underline font-sans cursor-pointer"
                 >
                   Clear History
                 </button>
@@ -522,7 +522,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
             </div>
 
             {history.length === 0 ? (
-              <div className="text-center py-8 text-stone-500 text-xs font-serif">
+              <div className="text-center py-8 text-stone-400 text-xs font-sans">
                 No rolls yet in this session.
               </div>
             ) : (
@@ -533,12 +533,12 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                     className="p-2.5 rounded-lg bg-stone-950 border border-stone-800 flex items-center justify-between text-xs font-sans"
                   >
                     <div>
-                      <div className="font-serif font-bold text-stone-200 flex items-center gap-1.5">
+                      <div className="font-sans font-bold text-stone-200 flex items-center gap-1.5">
                         <span>{h.label || h.formula}</span>
                         {h.isCritSuccess && <span className="text-[9px] text-amber-400 font-mono">NAT 20</span>}
                         {h.isCritFail && <span className="text-[9px] text-rose-400 font-mono">NAT 1</span>}
                       </div>
-                      <div className="text-[10px] text-stone-500 font-mono">
+                      <div className="text-[10px] text-stone-400 font-mono">
                         {h.d20Rolls ? `[${h.d20Rolls.join(', ')}]` : `[${h.rolls.join(', ')}]`}
                         {h.modifier !== 0 && ` ${h.modifier >= 0 ? `+${h.modifier}` : `${h.modifier}`}`}
                       </div>
@@ -550,7 +550,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                       <button
                         onClick={() => onRoll(h.formula, h.label, h.advantageMode)}
                         title="Roll again"
-                        className="p-1 text-stone-500 hover:text-amber-300"
+                        className="p-1 text-stone-400 hover:text-amber-300 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>

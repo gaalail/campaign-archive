@@ -3,6 +3,7 @@ import { CharacterState, AbilityKey, ABILITY_LABELS, ALL_SKILLS } from './types'
 import { ArchiveEntry } from '../../types/archive';
 import { DerivedStats, formatModifier, getCantripDiceCount } from './builderUtils';
 import { Shield, Skull } from 'lucide-react';
+import { DeitySymbolCrest } from '../DeitySymbolCrest';
 
 interface PrintableCharacterSheetProps {
   state: CharacterState;
@@ -15,6 +16,7 @@ interface PrintableCharacterSheetProps {
   selectedClassOptions: ArchiveEntry[];
   selectedSpells: ArchiveEntry[];
   selectedDeity?: ArchiveEntry | null;
+  equippedMagicItems?: ArchiveEntry[];
   derived: DerivedStats;
   allAttacks: { name: string; type: 'melee' | 'ranged' | 'spell'; bonus: number; damageDice: string; damageType: string }[];
 }
@@ -33,6 +35,7 @@ export const PrintableCharacterSheet: React.FC<PrintableCharacterSheetProps> = (
   selectedClassOptions,
   selectedSpells,
   selectedDeity,
+  equippedMagicItems = [],
   derived,
   allAttacks,
 }) => {
@@ -98,7 +101,7 @@ export const PrintableCharacterSheet: React.FC<PrintableCharacterSheetProps> = (
   // Fill up to 5 attack rows cleanly
   const blankAttackRows = Math.max(0, 5 - allAttacks.length);
   const equipmentItems = derived.rules.effectiveEquipment || [];
-  const blankInventoryLines = Math.max(0, 9 - equipmentItems.length);
+  const blankInventoryLines = Math.max(0, 9 - equipmentItems.length - equippedMagicItems.length);
 
   return (
     <div className="hidden print:block bg-white text-black font-sans text-[10px] leading-tight">
@@ -509,10 +512,21 @@ export const PrintableCharacterSheet: React.FC<PrintableCharacterSheetProps> = (
 
             {/* Inventory & Equipment */}
             <div className="border-[1.5px] border-black rounded bg-white overflow-hidden">
-              <div className="bg-gray-200 border-b border-black text-center py-0.5 font-serif font-bold text-[8.5px] uppercase tracking-wider">
-                Inventory
+              <div className="bg-gray-200 border-b border-black text-center py-0.5 font-serif font-bold text-[8.5px] uppercase tracking-wider flex items-center justify-between px-2">
+                <span>Inventory</span>
+                {(state.attunedItemIds || []).length > 0 && (
+                  <span className="font-mono text-[7.5px]">Attuned {(state.attunedItemIds || []).length}/3</span>
+                )}
               </div>
               <div className="divide-y divide-gray-300 px-2 py-0.5">
+                {equippedMagicItems.map((relic) => {
+                  const isAttuned = (state.attunedItemIds || []).includes(relic.id);
+                  return (
+                    <div key={relic.id} className="py-1 text-[8.5px] truncate font-semibold">
+                      ★ {relic.title}{isAttuned ? ' [Attuned]' : ''}
+                    </div>
+                  );
+                })}
                 {equipmentItems.map((item, idx) => (
                   <div key={`${item}_${idx}`} className="py-1 text-[8.5px] truncate">
                     • {item}
@@ -538,11 +552,14 @@ export const PrintableCharacterSheet: React.FC<PrintableCharacterSheetProps> = (
                   </div>
                 )}
                 {selectedDeity && (
-                  <div className="pt-1 border-t border-gray-300">
-                    <strong>Patron Deity:</strong> {selectedDeity.title} ({selectedDeity.alignment || 'Unaligned'})
-                    {selectedDeity.domains && selectedDeity.domains.length > 0 && (
-                      <span> · Domains: {selectedDeity.domains.join(', ')}</span>
-                    )}
+                  <div className="pt-1 border-t border-gray-300 flex items-center gap-1.5">
+                    <DeitySymbolCrest deity={selectedDeity} size="xs" decorative />
+                    <div className="min-w-0">
+                      <strong>Patron Deity:</strong> {selectedDeity.title} ({selectedDeity.alignment || 'Unaligned'})
+                      {selectedDeity.domains && selectedDeity.domains.length > 0 && (
+                        <span> · Domains: {selectedDeity.domains.join(', ')}</span>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
