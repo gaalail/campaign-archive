@@ -401,7 +401,7 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
       {/* Spells List Container */}
       {filteredSpells.length === 0 ? (
         <div className="text-center py-16 bg-slate-900/60 rounded-2xl border border-slate-800 space-y-3">
-          <Sparkles className="w-10 h-10 text-slate-600 mx-auto" />
+          <Sparkles className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
           <h3 className="font-fantasy text-lg text-slate-300 font-bold">
             {selectedSchool === 'All Schools' &&
             selectedSourceType === 'all' &&

@@ -211,7 +211,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             >
               Archive
             </button>
-            <span className="text-stone-600 font-serif">❖</span>
+            <span className="text-stone-600 font-serif" aria-hidden="true">❖</span>
             <span className="text-amber-300 font-bold capitalize">Bestiary Codex</span>
           </div>
 
@@ -258,7 +258,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
           {breadcrumbParts.map((part, idx) => (
             <React.Fragment key={idx}>
-              <span className="text-stone-600 font-serif">❖</span>
+              <span className="text-stone-600 font-serif" aria-hidden="true">❖</span>
               <span className={`capitalize ${
                 idx === breadcrumbParts.length - 1
                   ? (isStrahd ? 'text-rose-300 font-bold' : 'text-amber-300 font-bold')

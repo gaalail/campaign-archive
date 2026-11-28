@@ -817,19 +817,81 @@ function splitEquipmentItems(rawEq: string): string[] {
   return items.map((s) => s.charAt(0).toUpperCase() + s.slice(1).replace(/\.$/, ''));
 }
 
+function parseCountWord(raw: string): number {
+  const lower = raw.toLowerCase();
+  if (/\b(?:two|2)\b/.test(lower)) return 2;
+  if (/\b(?:three|3)\b/.test(lower)) return 3;
+  if (/\b(?:four|4)\b/.test(lower)) return 4;
+  return 1;
+}
+
+function parseBackgroundSkillsProse(
+  rawSkills: string,
+  title: string
+): { fixedSkills: string[]; skillChoices: SkillChoiceSpec[] } {
+  // Strip parenthetical hints such as "(If you are raised in a temple...)" before scanning skill names
+  const cleaned = rawSkills.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+  // Pattern A: "<FixedSkills>, and either <SkillA>, <SkillB>, or <SkillC>" (e.g. A5E: "Religion, and either Medicine or Survival")
+  const eitherSplit = cleaned.match(/^(.*?)(?:,\s*and\s+|\band\s+|,\s*)?either\s+(.+)$/i);
+  if (eitherSplit) {
+    const fixedPart = eitherSplit[1] || '';
+    const choicePart = eitherSplit[2] || '';
+    const fixedSkills = fixedPart ? matchSkillNames(fixedPart) : [];
+    const choiceFrom = matchSkillNames(choicePart).filter(s => !fixedSkills.includes(s));
+    const skillChoices: SkillChoiceSpec[] = choiceFrom.length > 0
+      ? [{
+          id: `bg_${slug}_choice`,
+          count: 1,
+          from: choiceFrom,
+          label: `${title}: Choose 1 from ${choiceFrom.join(', ')}`,
+        }]
+      : [];
+    return { fixedSkills, skillChoices };
+  }
+
+  // Pattern B: "Choose two from X, Y, Z" / "Two of your choice" / "One related to ..."
+  if (/\b(?:choose|choice|either|any|related to)\b/i.test(cleaned)) {
+    const count = parseCountWord(cleaned);
+    const matched = matchSkillNames(cleaned);
+    const fromPool = matched.length > count ? matched : ALL_SKILL_NAMES;
+    return {
+      fixedSkills: [],
+      skillChoices: [{
+        id: `bg_${slug}_choice`,
+        count,
+        from: fromPool,
+        label:
+          matched.length > count
+            ? `${title}: Choose ${count} from ${matched.join(', ')}`
+            : `${title}: Choose ${count} skill${count > 1 ? 's' : ''} of your choice`,
+      }],
+    };
+  }
+
+  // Pattern C: Pure fixed skills (e.g. "Insight, Religion")
+  return {
+    fixedSkills: matchSkillNames(cleaned),
+    skillChoices: [],
+  };
+}
+
 export function getBackgroundRuleProfile(bgEntry: ArchiveEntry | null): BackgroundRuleProfile | null {
   if (!bgEntry) return null;
   const title = bgEntry.title;
   const body = bgEntry.body || '';
   const lower = title.toLowerCase();
 
-  const skillChoices = BACKGROUND_SKILL_CHOICES_BY_TITLE[lower] || [];
+  let skillChoices: SkillChoiceSpec[] = BACKGROUND_SKILL_CHOICES_BY_TITLE[lower] || [];
   let fixedSkills: string[] = [];
 
   if (skillChoices.length === 0) {
     const rawSkills = extractMarkdownField(body, /^Skill [Pp]roficiencies:\s*(.+)$/);
     if (rawSkills) {
-      fixedSkills = matchSkillNames(rawSkills);
+      const parsed = parseBackgroundSkillsProse(rawSkills, title);
+      fixedSkills = parsed.fixedSkills;
+      skillChoices = parsed.skillChoices;
     }
   }
 

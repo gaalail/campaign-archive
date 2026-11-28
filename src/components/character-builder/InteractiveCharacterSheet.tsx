@@ -1361,7 +1361,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                 placeholder="Add item, potion, focus, or coin pouch..."
                 value={newGearItem}
                 onChange={(e) => setNewGearItem(e.target.value)}
-                className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-3 py-1.5 text-xs text-stone-200 placeholder:text-stone-600 focus:outline-none focus:border-amber-500"
+                className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-3 py-1.5 text-xs text-stone-200 placeholder:text-stone-500 focus:outline-none focus:border-amber-500"
               />
               <button
                 type="submit"

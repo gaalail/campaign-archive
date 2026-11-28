@@ -416,8 +416,8 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
         {filteredEntries.length === 0 ? (
           <div className="p-12 text-center rounded-2xl border border-dashed border-stone-800 bg-stone-950/40 space-y-3">
             {activeTab === 'companions'
-              ? <Sparkles className="w-10 h-10 text-stone-600 mx-auto" />
-              : <GothicBat className="w-10 h-10 text-stone-600 mx-auto" />}
+              ? <Sparkles className="w-10 h-10 text-stone-500 mx-auto" aria-hidden="true" />
+              : <GothicBat className="w-10 h-10 text-stone-500 mx-auto" aria-hidden="true" />}
             <h3 className="font-fantasy text-lg text-stone-300">
               {activeTab === 'companions' ? 'No Familiars or Companions Match Your Search' : 'No Monsters Match Your Search'}
             </h3>
