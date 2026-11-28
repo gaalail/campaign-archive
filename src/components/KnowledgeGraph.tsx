@@ -13,12 +13,12 @@ import {
   X,
   Maximize2,
   SlidersHorizontal,
-  Layers,
   Crosshair,
   Network,
   GitBranch,
   RefreshCw
 } from 'lucide-react';
+import { HeraldicBanner } from './GothicIcons';
 
 interface KnowledgeGraphProps {
   onSelectEntry: (id: string) => void;
@@ -1262,15 +1262,15 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
   return (
     <div className="max-w-7xl mx-auto space-y-3">
       {/* Control Header */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-3.5 md:p-4 flex flex-col gap-3">
+      <div className="bg-stone-900 border border-stone-800 rounded-xl p-3.5 md:p-4 flex flex-col gap-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Identity & Telemetry */}
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="font-fantasy text-xl md:text-2xl font-bold text-slate-100 flex items-center gap-2 tracking-tight">
+            <h1 className="font-fantasy text-xl md:text-2xl font-bold text-stone-100 flex items-center gap-2 tracking-tight">
               <Network className="w-5 h-5 text-amber-400 shrink-0" />
               <span>Knowledge Graph</span>
             </h1>
-            <span className="font-mono tabular-nums text-xs text-slate-400">
+            <span className="font-mono tabular-nums text-xs text-stone-400">
               {visibleNodes.length} nodes · {visibleEdges.length} edges
               {graphMode === 'local' ? ` · ${localDepth}-hop local` : ` · ${ALL_GRAPH_NODES.length} indexed`}
             </span>
@@ -1279,13 +1279,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           {/* Primary Toolbar */}
           <div className="flex flex-wrap items-center gap-2">
             {/* Global vs Local Scope */}
-            <div className="inline-flex bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-xs">
+            <div className="inline-flex bg-stone-950 border border-stone-800 rounded-lg p-0.5 text-xs">
               <button
                 onClick={() => setGraphMode('global')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
                   graphMode === 'global'
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-amber-500 text-stone-950'
+                    : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
                 Global
@@ -1301,10 +1301,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 title={selectedNodeId ? 'Isolate local neighborhood around selected node' : 'Select a node first to open Local Graph'}
                 className={`px-2.5 py-1 rounded-md font-medium transition-colors flex items-center gap-1 ${
                   graphMode === 'local'
-                    ? 'bg-amber-500 text-slate-950'
+                    ? 'bg-amber-500 text-stone-950 cursor-pointer'
                     : selectedNodeId
-                      ? 'text-slate-300 hover:text-slate-100'
-                      : 'text-slate-600 cursor-not-allowed'
+                      ? 'text-stone-300 hover:text-stone-100 cursor-pointer'
+                      : 'text-stone-600 cursor-not-allowed'
                 }`}
               >
                 <GitBranch className="w-3 h-3" />
@@ -1314,14 +1314,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
             {/* Depth control in Local mode */}
             {graphMode === 'local' && (
-              <div className="inline-flex items-center bg-slate-950 border border-slate-800 rounded-lg px-1.5 py-0.5 text-xs font-mono tabular-nums">
-                <span className="text-slate-500 mr-1.5 text-[11px]">Depth</span>
+              <div className="inline-flex items-center bg-stone-950 border border-stone-800 rounded-lg px-1.5 py-0.5 text-xs font-mono tabular-nums">
+                <span className="text-stone-500 mr-1.5 text-[11px]">Depth</span>
                 {([1, 2, 3] as const).map(d => (
                   <button
                     key={d}
                     onClick={() => setLocalDepth(d)}
-                    className={`w-6 h-6 rounded text-center transition-colors ${
-                      localDepth === d ? 'bg-slate-800 text-amber-400 font-semibold' : 'text-slate-400 hover:text-slate-200'
+                    className={`w-6 h-6 rounded text-center transition-colors cursor-pointer ${
+                      localDepth === d ? 'bg-stone-800 text-amber-400 font-semibold' : 'text-stone-400 hover:text-stone-200'
                     }`}
                   >
                     {d}
@@ -1332,19 +1332,19 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
             {/* Search Input */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Focus or search node…"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
-                className="bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-7 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none w-44 md:w-52"
+                className="bg-stone-950 border border-stone-800 rounded-lg pl-8 pr-7 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:border-amber-500 focus:outline-none w-44 md:w-52"
               />
               {search && (
                 <button
                   onClick={() => setSearch('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-300 cursor-pointer"
                   aria-label="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1353,7 +1353,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
               {/* Quick match selector while searching */}
               {searchQuery && searchMatchedNodes.length > 0 && (
-                <div className="absolute left-0 right-0 top-full mt-1 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-30 max-h-56 overflow-y-auto divide-y divide-slate-800/80">
+                <div className="absolute left-0 right-0 top-full mt-1 bg-stone-900 border border-stone-700 rounded-lg shadow-xl z-30 max-h-56 overflow-y-auto divide-y divide-stone-800/80">
                   {searchMatchedNodes.slice(0, 8).map(match => (
                     <button
                       key={match.id}
@@ -1361,10 +1361,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                         setSelectedNodeId(match.id);
                         centerOnNode(match.id, 1.15);
                       }}
-                      className="w-full text-left px-2.5 py-1.5 hover:bg-slate-800 flex items-center justify-between gap-2 text-xs"
+                      className="w-full text-left px-2.5 py-1.5 hover:bg-stone-800 flex items-center justify-between gap-2 text-xs cursor-pointer"
                     >
-                      <span className="truncate text-slate-200 font-medium">{match.title}</span>
-                      <span className="text-[10px] text-slate-400 font-mono shrink-0 capitalize">
+                      <span className="truncate text-stone-200 font-medium">{match.title}</span>
+                      <span className="text-[10px] text-stone-400 font-mono shrink-0 capitalize">
                         {match.category.replace('-', ' ')}
                       </span>
                     </button>
@@ -1377,7 +1377,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             <select
               value={selectedCategory}
               onChange={e => setSelectedCategory(e.target.value)}
-              className="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none"
+              className="bg-stone-950 border border-stone-800 text-xs text-stone-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none cursor-pointer"
               aria-label="Filter by category"
             >
               <option value="all">All Categories</option>
@@ -1402,13 +1402,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 setShowFiltersPanel(v => !v);
                 setShowForcesPanel(false);
               }}
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors ${
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 showFiltersPanel
-                  ? 'bg-slate-800 border-amber-500/60 text-amber-300'
-                  : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                  ? 'bg-stone-800 border-amber-500/60 text-amber-300'
+                  : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
+              <HeraldicBanner className="w-3.5 h-3.5" />
               <span>Layers</span>
             </button>
 
@@ -1417,10 +1417,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 setShowForcesPanel(v => !v);
                 setShowFiltersPanel(false);
               }}
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors ${
+              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 showForcesPanel
-                  ? 'bg-slate-800 border-amber-500/60 text-amber-300'
-                  : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                  ? 'bg-stone-800 border-amber-500/60 text-amber-300'
+                  : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1428,10 +1428,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             </button>
 
             {/* Viewport Controls */}
-            <div className="flex items-center gap-0.5 bg-slate-950 p-0.5 rounded-lg border border-slate-800">
+            <div className="flex items-center gap-0.5 bg-stone-950 p-0.5 rounded-lg border border-stone-800">
               <button
                 onClick={() => zoomAtCenter(1.22)}
-                className="p-1.5 hover:bg-slate-800 rounded text-slate-400 hover:text-slate-200 transition-colors"
+                className="p-1.5 hover:bg-stone-800 rounded text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
                 title="Zoom In"
                 aria-label="Zoom In"
               >
@@ -1439,7 +1439,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               </button>
               <button
                 onClick={() => zoomAtCenter(0.82)}
-                className="p-1.5 hover:bg-slate-800 rounded text-slate-400 hover:text-slate-200 transition-colors"
+                className="p-1.5 hover:bg-stone-800 rounded text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
                 title="Zoom Out"
                 aria-label="Zoom Out"
               >
@@ -1447,7 +1447,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               </button>
               <button
                 onClick={() => fitGraphToViewport()}
-                className="p-1.5 hover:bg-slate-800 rounded text-slate-400 hover:text-slate-200 transition-colors"
+                className="p-1.5 hover:bg-stone-800 rounded text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
                 title="Fit Graph to Screen"
                 aria-label="Fit Graph to Screen"
               >
@@ -1456,7 +1456,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               {selectedNodeId && (
                 <button
                   onClick={() => centerOnNode(selectedNodeId)}
-                  className="p-1.5 hover:bg-slate-800 rounded text-amber-400 hover:text-amber-300 transition-colors"
+                  className="p-1.5 hover:bg-stone-800 rounded text-amber-400 hover:text-amber-300 transition-colors cursor-pointer"
                   title="Center Selected Node"
                   aria-label="Center Selected Node"
                 >
@@ -1465,7 +1465,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               )}
               <button
                 onClick={resetAll}
-                className="p-1.5 hover:bg-slate-800 rounded text-slate-400 hover:text-slate-200 transition-colors"
+                className="p-1.5 hover:bg-stone-800 rounded text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
                 title="Reset Graph View"
                 aria-label="Reset Graph View"
               >
@@ -1477,8 +1477,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
         {/* Relationship Layers Drawer */}
         {showFiltersPanel && (
-          <div className="pt-2.5 border-t border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-            <span className="text-[11px] uppercase tracking-wider font-mono text-slate-500">
+          <div className="pt-2.5 border-t border-stone-800 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+            <span className="text-[11px] uppercase tracking-wider font-mono text-stone-400">
               Connection Types
             </span>
             {[
@@ -1487,18 +1487,18 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               { key: 'options', label: 'Class Options', color: '#eab308' },
               { key: 'lore', label: 'Campaigns & Deities', color: '#fb7185' },
               { key: 'spells', label: 'Spell Lists (575)', color: '#a78bfa' },
-              { key: 'showOrphans', label: 'Show Unlinked Nodes', color: '#94a3b8' }
+              { key: 'showOrphans', label: 'Show Unlinked Nodes', color: '#a8a29e' }
             ].map(item => {
               const checked = layers[item.key as keyof LayerFilters];
               return (
-                <label key={item.key} className="inline-flex items-center gap-2 cursor-pointer select-none text-slate-300 hover:text-white">
+                <label key={item.key} className="inline-flex items-center gap-2 cursor-pointer select-none text-stone-300 hover:text-white">
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={e =>
                       setLayers(prev => ({ ...prev, [item.key]: e.target.checked }))
                     }
-                    className="accent-amber-500 rounded border-slate-700 bg-slate-950"
+                    className="accent-amber-500 rounded border-stone-700 bg-stone-950"
                   />
                   <span className="w-2 h-2 rounded-xs shrink-0" style={{ backgroundColor: item.color }} />
                   <span>{item.label}</span>
@@ -1510,11 +1510,11 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
         {/* Obsidian Physics Forces Drawer */}
         {showForcesPanel && (
-          <div className="pt-2.5 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs items-center">
+          <div className="pt-2.5 border-t border-stone-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs items-center">
             <div>
-              <div className="flex justify-between text-slate-400 mb-1">
+              <div className="flex justify-between text-stone-400 mb-1">
                 <span>Repel Force</span>
-                <span className="font-mono tabular-nums text-slate-300">{forces.repelStrength}</span>
+                <span className="font-mono tabular-nums text-stone-300">{forces.repelStrength}</span>
               </div>
               <input
                 type="range"
@@ -1523,14 +1523,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 step={20}
                 value={forces.repelStrength}
                 onChange={e => setForces(f => ({ ...f, repelStrength: Number(e.target.value) }))}
-                className="w-full accent-amber-500"
+                className="w-full accent-amber-500 cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-slate-400 mb-1">
+              <div className="flex justify-between text-stone-400 mb-1">
                 <span>Link Distance</span>
-                <span className="font-mono tabular-nums text-slate-300">{forces.linkDistance}px</span>
+                <span className="font-mono tabular-nums text-stone-300">{forces.linkDistance}px</span>
               </div>
               <input
                 type="range"
@@ -1539,14 +1539,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 step={10}
                 value={forces.linkDistance}
                 onChange={e => setForces(f => ({ ...f, linkDistance: Number(e.target.value) }))}
-                className="w-full accent-amber-500"
+                className="w-full accent-amber-500 cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-slate-400 mb-1">
+              <div className="flex justify-between text-stone-400 mb-1">
                 <span>Center Gravity</span>
-                <span className="font-mono tabular-nums text-slate-300">{forces.centerPull.toFixed(1)}</span>
+                <span className="font-mono tabular-nums text-stone-300">{forces.centerPull.toFixed(1)}</span>
               </div>
               <input
                 type="range"
@@ -1555,14 +1555,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 step={0.1}
                 value={forces.centerPull}
                 onChange={e => setForces(f => ({ ...f, centerPull: Number(e.target.value) }))}
-                className="w-full accent-amber-500"
+                className="w-full accent-amber-500 cursor-pointer"
               />
             </div>
 
             <div>
-              <div className="flex justify-between text-slate-400 mb-1">
+              <div className="flex justify-between text-stone-400 mb-1">
                 <span>Label Threshold</span>
-                <span className="font-mono tabular-nums text-slate-300">{forces.labelDensity.toFixed(1)}x</span>
+                <span className="font-mono tabular-nums text-stone-300">{forces.labelDensity.toFixed(1)}x</span>
               </div>
               <input
                 type="range"
@@ -1571,12 +1571,12 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 step={0.1}
                 value={forces.labelDensity}
                 onChange={e => setForces(f => ({ ...f, labelDensity: Number(e.target.value) }))}
-                className="w-full accent-amber-500"
+                className="w-full accent-amber-500 cursor-pointer"
               />
             </div>
 
             <div className="flex items-center justify-between sm:justify-end gap-3">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-slate-300">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-stone-300">
                 <input
                   type="checkbox"
                   checked={forces.showArrows}
@@ -1588,7 +1588,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
               <button
                 onClick={() => setLayoutVersion(v => v + 1)}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center gap-1.5 transition-colors"
+                className="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" />
                 <span>Re-layout</span>
@@ -1599,7 +1599,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
       </div>
 
       {/* Main Graph Viewport + Inspector Drawer */}
-      <div className="relative rounded-xl border border-slate-800 bg-[#07090e] overflow-hidden h-[680px]">
+      <div className="relative rounded-xl border border-stone-800 bg-[#0c0a09] overflow-hidden h-[680px]">
         <div ref={containerRef} className="w-full h-full">
           <canvas
             ref={canvasRef}
@@ -1616,14 +1616,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         {/* Empty state */}
         {visibleNodes.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="bg-slate-900/95 border border-slate-800 rounded-xl p-5 text-center max-w-sm pointer-events-auto space-y-2">
-              <div className="text-sm font-semibold text-slate-200">No matching nodes in current view</div>
-              <p className="text-xs text-slate-400">
+            <div className="bg-stone-900/95 border border-stone-800 rounded-xl p-5 text-center max-w-sm pointer-events-auto space-y-2">
+              <div className="text-sm font-semibold text-stone-200">No matching nodes in current view</div>
+              <p className="text-xs text-stone-400">
                 Enable Spell Lists, turn on Show Unlinked Nodes, or clear your search filter.
               </p>
               <button
                 onClick={() => setLayers(prev => ({ ...prev, spells: true, showOrphans: true }))}
-                className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-semibold text-xs hover:bg-amber-400 transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-amber-500 text-stone-950 font-semibold text-xs hover:bg-amber-400 transition-colors cursor-pointer"
               >
                 Show All Layers & Unlinked
               </button>
@@ -1632,15 +1632,15 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         )}
 
         {/* Clickable Category Legend (Desktop) */}
-        <div className="absolute top-3 left-3 bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 text-[11px] hidden md:block max-w-[230px]">
+        <div className="absolute top-3 left-3 bg-stone-900/90 border border-stone-800 rounded-lg p-2.5 text-[11px] hidden md:block max-w-[230px]">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
               Categories
             </span>
             {selectedCategory !== 'all' && (
               <button
                 onClick={() => setSelectedCategory('all')}
-                className="text-[10px] text-amber-400 hover:text-amber-300"
+                className="text-[10px] text-amber-400 hover:text-amber-300 cursor-pointer"
               >
                 Clear
               </button>
@@ -1648,14 +1648,14 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           </div>
           <div className="grid grid-cols-2 gap-x-3 gap-y-1">
             {CATEGORY_ORDER.slice(0, 12).map(cat => {
-              const col = CATEGORY_COLORS[cat] || '#94a3b8';
+              const col = CATEGORY_COLORS[cat] || '#a8a29e';
               const active = selectedCategory === cat;
               return (
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(prev => (prev === cat ? 'all' : cat))}
-                  className={`flex items-center gap-1.5 text-left capitalize transition-colors truncate ${
-                    active ? 'text-amber-300 font-semibold' : 'text-slate-300 hover:text-white'
+                  className={`flex items-center gap-1.5 text-left capitalize transition-colors truncate cursor-pointer ${
+                    active ? 'text-amber-300 font-semibold' : 'text-stone-300 hover:text-white'
                   }`}
                 >
                   <span className="w-2 h-2 rounded-xs shrink-0" style={{ backgroundColor: col }} />
@@ -1667,7 +1667,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         </div>
 
         {/* Zoom / Interaction Telemetry Readout */}
-        <div className="absolute bottom-3 right-3 pointer-events-none hidden sm:flex items-center gap-3 bg-slate-900/85 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] font-mono tabular-nums text-slate-400">
+        <div className="absolute bottom-3 right-3 pointer-events-none hidden sm:flex items-center gap-3 bg-stone-900/85 border border-stone-800 rounded-lg px-2.5 py-1 text-[11px] font-mono tabular-nums text-stone-400">
           <span>ZOOM {(zoom * 100).toFixed(0)}%</span>
           <span>·</span>
           <span>Click inspect · Drag move · Double-click open</span>
@@ -1675,14 +1675,17 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
         {/* Hover Tooltip (No selected drawer open) */}
         {hoveredNode && !selectedNodeId && (
-          <div
-            className="absolute bottom-3 left-3 bg-slate-900/95 border border-slate-700 rounded-lg px-3 py-2.5 pointer-events-none max-w-xs border-l-2"
-            style={{ borderLeftColor: CATEGORY_COLORS[hoveredNode.category] || '#94a3b8' }}
-          >
-            <div className="text-sm font-semibold text-slate-100 font-fantasy leading-snug">
-              {hoveredNode.title}
+          <div className="absolute bottom-3 left-3 bg-stone-900/95 border border-stone-700 rounded-lg px-3 py-2.5 pointer-events-none max-w-xs shadow-xl">
+            <div className="flex items-center gap-2">
+              <span
+                className="w-2 h-2 rounded-xs shrink-0"
+                style={{ backgroundColor: CATEGORY_COLORS[hoveredNode.category] || '#a8a29e' }}
+              />
+              <div className="text-sm font-semibold text-stone-100 font-fantasy leading-snug">
+                {hoveredNode.title}
+              </div>
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5 capitalize font-mono tabular-nums">
+            <div className="text-[11px] text-stone-400 mt-0.5 capitalize font-mono tabular-nums">
               {hoveredNode.category.replace('-', ' ')}
               {hoveredNode.parentClass ? ` · ${hoveredNode.parentClass}` : ''}
               {' · '}
@@ -1694,17 +1697,17 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         {/* Obsidian Node Inspector Drawer */}
         {selectedEntry && (
           <div
-            className="absolute top-3 right-3 bottom-3 w-80 sm:w-96 bg-slate-900/95 border border-slate-700 rounded-xl flex flex-col z-20 overflow-hidden"
+            className="absolute top-3 right-3 bottom-3 w-80 sm:w-96 bg-stone-900/95 border border-stone-700 rounded-xl flex flex-col z-20 overflow-hidden shadow-2xl"
             style={{ borderTop: `2px solid ${CATEGORY_COLORS[selectedEntry.category] || '#f59e0b'}` }}
           >
             {/* Header */}
-            <div className="p-3.5 border-b border-slate-800 flex items-start justify-between gap-2 bg-slate-950/70">
+            <div className="p-3.5 border-b border-stone-800 flex items-start justify-between gap-2 bg-stone-950/70">
               <div className="min-w-0">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-amber-400 truncate">
                   {selectedEntry.category.replace('-', ' ')}
                   {selectedEntry.parentClass ? ` · ${selectedEntry.parentClass}` : ''}
                 </div>
-                <h3 className="font-fantasy text-lg font-bold text-slate-100 leading-tight mt-0.5 truncate">
+                <h3 className="font-fantasy text-lg font-bold text-stone-100 leading-tight mt-0.5 truncate">
                   {selectedEntry.title}
                 </h3>
               </div>
@@ -1713,7 +1716,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                   setSelectedNodeId(null);
                   setGraphMode('global');
                 }}
-                className="p-1 rounded-md hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors shrink-0"
+                className="p-1 rounded-md hover:bg-stone-800 text-stone-400 hover:text-stone-200 transition-colors shrink-0 cursor-pointer"
                 aria-label="Close inspector"
               >
                 <X className="w-4 h-4" />
@@ -1721,7 +1724,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             </div>
 
             {/* Scope Action Strip */}
-            <div className="px-3.5 py-2 border-b border-slate-800/80 bg-slate-950/40 flex items-center justify-between gap-2 text-xs">
+            <div className="px-3.5 py-2 border-b border-stone-800/80 bg-stone-950/40 flex items-center justify-between gap-2 text-xs">
               <button
                 onClick={() => {
                   if (graphMode === 'local') {
@@ -1731,7 +1734,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                     setLayers(prev => ({ ...prev, spells: true }));
                   }
                 }}
-                className="px-2.5 py-1 rounded-md border border-slate-700 hover:border-amber-500/60 bg-slate-900 text-slate-200 hover:text-amber-300 flex items-center gap-1.5 font-medium transition-colors"
+                className="px-2.5 py-1 rounded-md border border-stone-700 hover:border-amber-500/60 bg-stone-900 text-stone-200 hover:text-amber-300 flex items-center gap-1.5 font-medium transition-colors cursor-pointer"
               >
                 <GitBranch className="w-3.5 h-3.5" />
                 <span>{graphMode === 'local' ? 'Back to Global Graph' : 'Focus Local Graph'}</span>
@@ -1739,7 +1742,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
               <button
                 onClick={() => centerOnNode(selectedEntry.id, Math.max(1.15, zoomRef.current))}
-                className="px-2 py-1 rounded-md text-slate-400 hover:text-slate-200 hover:bg-slate-800 flex items-center gap-1 transition-colors"
+                className="px-2 py-1 rounded-md text-stone-400 hover:text-stone-200 hover:bg-stone-800 flex items-center gap-1 transition-colors cursor-pointer"
                 title="Center viewport on node"
               >
                 <Crosshair className="w-3.5 h-3.5" />
@@ -1750,22 +1753,22 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             {/* Scrollable Body */}
             <div className="p-3.5 space-y-4 overflow-y-auto flex-1 text-xs">
               {selectedEntry.flavor ? (
-                <div className="italic text-slate-300 leading-relaxed border-l-2 border-slate-700 pl-2.5">
+                <div className="font-serif italic text-stone-300 leading-relaxed rounded-lg border border-stone-800 bg-stone-950/60 px-3 py-2">
                   <InlineContent text={cleanFlavorText(selectedEntry.flavor)} onNavigate={onSelectEntry} />
                 </div>
               ) : selectedEntry.summary ? (
-                <div className="text-slate-300 leading-relaxed">
+                <div className="text-stone-300 leading-relaxed">
                   <InlineContent text={cleanFlavorText(selectedEntry.summary)} onNavigate={onSelectEntry} />
                 </div>
               ) : null}
 
               {/* Crisp Typographic Metadata (Zero Pills) */}
               {(selectedEntry.source || selectedEntry.hit_die || (selectedEntry.level !== null && selectedEntry.level !== undefined)) && (
-                <div className="text-[11px] font-mono text-slate-400 flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-800/80 pt-2.5">
-                  {selectedEntry.source && <span>Source: <strong className="text-slate-200 font-medium">{selectedEntry.source}</strong></span>}
-                  {selectedEntry.hit_die && <span>Hit Die: <strong className="text-slate-200 font-medium">{selectedEntry.hit_die}</strong></span>}
+                <div className="text-[11px] font-mono text-stone-400 flex flex-wrap gap-x-3 gap-y-1 border-t border-stone-800/80 pt-2.5">
+                  {selectedEntry.source && <span>Source: <strong className="text-stone-200 font-medium">{selectedEntry.source}</strong></span>}
+                  {selectedEntry.hit_die && <span>Hit Die: <strong className="text-stone-200 font-medium">{selectedEntry.hit_die}</strong></span>}
                   {selectedEntry.level !== null && selectedEntry.level !== undefined && (
-                    <span>Level: <strong className="text-slate-200 font-medium">{selectedEntry.level === 0 ? 'Cantrip' : selectedEntry.level}</strong></span>
+                    <span>Level: <strong className="text-stone-200 font-medium">{selectedEntry.level === 0 ? 'Cantrip' : selectedEntry.level}</strong></span>
                   )}
                 </div>
               )}
@@ -1776,7 +1779,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                   <span className="font-mono tabular-nums">{selectedConnections.hiddenSpellCount} spell-list links hidden</span>
                   <button
                     onClick={() => setLayers(prev => ({ ...prev, spells: true }))}
-                    className="text-violet-300 hover:text-white font-semibold underline underline-offset-2"
+                    className="text-violet-300 hover:text-white font-semibold underline underline-offset-2 cursor-pointer"
                   >
                     Show Spells
                   </button>
@@ -1784,10 +1787,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               )}
 
               {/* Grouped Obsidian Connections */}
-              <div className="space-y-3 pt-1 border-t border-slate-800">
+              <div className="space-y-3 pt-1 border-t border-stone-800">
                 {selectedConnections.structural.length > 0 && (
                   <div className="space-y-1">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
                       Structural Relationships ({selectedConnections.structural.length})
                     </div>
                     <div className="space-y-1 max-h-44 overflow-y-auto pr-1">
@@ -1795,19 +1798,19 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                         <button
                           key={`${conn.node.id}-${idx}`}
                           onClick={() => setSelectedNodeId(conn.node.id)}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-950/70 hover:bg-slate-800 border border-slate-800/90 hover:border-amber-500/40 transition-colors flex items-center justify-between gap-2 group"
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-stone-950/70 hover:bg-stone-800 border border-stone-800/90 hover:border-amber-500/40 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
                         >
                           <div className="min-w-0">
-                            <div className="font-medium text-slate-200 group-hover:text-amber-300 truncate">
+                            <div className="font-medium text-stone-200 group-hover:text-amber-300 truncate">
                               {conn.node.title}
                             </div>
-                            <div className="text-[10px] text-slate-400 flex items-center gap-1.5">
+                            <div className="text-[10px] text-stone-400 flex items-center gap-1.5">
                               <span style={{ color: EDGE_TYPE_META[conn.edgeType]?.color }}>{conn.label}</span>
                               <span>·</span>
                               <span className="capitalize">{conn.node.category.replace('-', ' ')}</span>
                             </div>
                           </div>
-                          <ArrowRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-amber-300 shrink-0" />
+                          <ArrowRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 shrink-0" />
                         </button>
                       ))}
                     </div>
@@ -1816,7 +1819,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
                 {selectedConnections.outgoing.length > 0 && (
                   <div className="space-y-1">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
                       Outgoing Links ({selectedConnections.outgoing.length})
                     </div>
                     <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
@@ -1824,18 +1827,18 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                         <button
                           key={conn.node.id}
                           onClick={() => setSelectedNodeId(conn.node.id)}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-950/70 hover:bg-slate-800 border border-slate-800/90 hover:border-sky-500/40 transition-colors flex items-center justify-between gap-2 group"
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-stone-950/70 hover:bg-stone-800 border border-stone-800/90 hover:border-sky-500/40 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
                         >
                           <div className="min-w-0">
-                            <div className="font-medium text-slate-200 group-hover:text-sky-300 truncate">
+                            <div className="font-medium text-stone-200 group-hover:text-sky-300 truncate">
                               {conn.node.title}
                             </div>
-                            <div className="text-[10px] text-slate-400 capitalize">
+                            <div className="text-[10px] text-stone-400 capitalize">
                               {conn.mutual ? 'Mutual link · ' : ''}
                               {conn.node.category.replace('-', ' ')}
                             </div>
                           </div>
-                          <ArrowRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-sky-300 shrink-0" />
+                          <ArrowRight className="w-3.5 h-3.5 text-stone-500 group-hover:text-sky-300 shrink-0" />
                         </button>
                       ))}
                     </div>
@@ -1844,7 +1847,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
                 {selectedConnections.incoming.length > 0 && (
                   <div className="space-y-1">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
                       Linked Backlinks ({selectedConnections.incoming.length})
                     </div>
                     <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
@@ -1852,17 +1855,17 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                         <button
                           key={conn.node.id}
                           onClick={() => setSelectedNodeId(conn.node.id)}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-950/70 hover:bg-slate-800 border border-slate-800/90 hover:border-amber-500/40 transition-colors flex items-center justify-between gap-2 group"
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-stone-950/70 hover:bg-stone-800 border border-stone-800/90 hover:border-amber-500/40 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
                         >
                           <div className="min-w-0">
-                            <div className="font-medium text-slate-200 group-hover:text-amber-300 truncate">
+                            <div className="font-medium text-stone-200 group-hover:text-amber-300 truncate">
                               {conn.node.title}
                             </div>
-                            <div className="text-[10px] text-slate-400 capitalize">
+                            <div className="text-[10px] text-stone-400 capitalize">
                               {conn.node.category.replace('-', ' ')}
                             </div>
                           </div>
-                          <ArrowLeft className="w-3.5 h-3.5 text-slate-500 group-hover:text-amber-300 shrink-0" />
+                          <ArrowLeft className="w-3.5 h-3.5 text-stone-500 group-hover:text-amber-300 shrink-0" />
                         </button>
                       ))}
                     </div>
@@ -1872,7 +1875,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 {selectedConnections.structural.length === 0 &&
                   selectedConnections.outgoing.length === 0 &&
                   selectedConnections.incoming.length === 0 && (
-                    <div className="text-slate-500 italic text-[11px]">
+                    <div className="text-stone-400 italic text-[11px]">
                       No direct cross-references recorded for this entry.
                     </div>
                   )}
@@ -1880,10 +1883,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             </div>
 
             {/* Footer Action */}
-            <div className="p-3 border-t border-slate-800 bg-slate-950/80">
+            <div className="p-3 border-t border-stone-800 bg-stone-950/80">
               <button
                 onClick={() => onSelectEntry(selectedEntry.id)}
-                className="w-full py-2 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                className="w-full py-2 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <span>Open Compendium Entry</span>
                 <ExternalLink className="w-3.5 h-3.5" />

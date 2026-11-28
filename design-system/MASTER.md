@@ -27,16 +27,18 @@
 
 ## 2. Typography Hierarchy
 1. **Display & Section Headers (`font-fantasy`)**: Uses `"Cinzel"`, reserved for `h1`–`h3` page/section titles, card headings (`text-sm`+), and primary uppercase archival banners (`tracking-wider`).
-2. **UI Copy, Controls & Body Prose (`font-sans`)**: Uses `Inter` (system fallback). All buttons, filter tabs, small captions (`text-xs`, `text-[11px]`), and Markdown body paragraphs MUST remain `font-sans` for crisp legibility.
-   - **Anti-Pattern:** Do **not** apply `font-serif` (currently aliased to `Cinzel`) to `10px–12px` body hints, input controls, or dense multi-line text.
-3. **Numeric & Rule Values (`font-mono tabular-nums`)**: Apply `font-mono tabular-nums` to every level badge (`Lv 2`), count, hit die, AC/HP/DC/modifier, CR, and progression table value so columns and counts align cleanly.
+2. **Literary Book Serif (`font-serif`)**: Uses `"Crimson Pro"` for flavor quotes, read-aloud callouts, lore summaries, and `h3`/`h4` prose subheadings—giving narrative text authentic 5e sourcebook cadence without tiny engraved-cap clutter.
+3. **UI Copy & Controls (`font-sans`)**: Uses `Inter` (system fallback). All buttons, filter tabs, compact captions (`text-xs`, `text-[11px]`), and dense rule mechanics MUST remain `font-sans` for crisp legibility.
+4. **Numeric & Rule Values (`font-mono tabular-nums`)**: Apply `font-mono tabular-nums` to every level badge (`Lv 2`), count, hit die, AC/HP/DC/modifier, CR, and progression table value so columns and counts align cleanly.
 
 ---
 
 ## 3. Layout & Component Grammar
+- **Domain-Native 5e Iconography (`GothicIcons.tsx`)**: Never use generic SaaS `Sparkles` or `Layers` icons for fantasy concepts. Use bespoke 5e tabletop SVGs (`SpellTome`, `ArcaneSigil`, `QuillScroll`, `LanternIcon`, `HeraldicBanner`, `CrossedSwords`, `DragonShield`, `D20GothicIcon`, `GothicBat`, `GothicRaven`, `GothicChalice`) paired with crisp `TaperedRule` PHB section dividers.
 - **Archival Definition Lists (`<dl>`) & Hairline Grids**: Group dense stats (Hit Die, Saving Throws, Proficiencies, Customization Axes) inside shared outer `border border-stone-800 rounded-xl` containers separated by `divide-x` / `divide-y divide-stone-800/80`, rather than scattering disconnected floating boxes.
+- **No Thick Left Accent Borders**: Separate blockquotes and callouts with subtle all-around hairline borders, inset surface contrast, and `TaperedRule` accents rather than `border-l-4`/`border-l-2` stripes.
 - **No Pill-in-Pill Nesting**: Avoid putting rounded pill chips inside bordered pill buttons or tiny cards; render compact metadata as flat inline text (`font-mono text-xs`) or table cells.
-- **No Decorative Status Dots**: Never use empty `rounded-full` colored dots (`w-1.5 h-1.5` / `w-2 h-2`) next to headings or list items. Use crisp typography, icons (`lucide-react`), or subtle border states instead.
+- **No Decorative Status Dots**: Never use empty `rounded-full` colored dots (`w-1.5 h-1.5` / `w-2 h-2`) next to headings or list items. Use crisp typography, icons, or subtle border states instead.
 - **Single Primary Action per Context**: Avoid duplicate primary CTA buttons (e.g., repeating `"Open in Builder"` in both a page header and an overview sub-header).
 - **Resilient Button & Label Wrapping**: Add `whitespace-nowrap shrink-0` to action buttons, filter tabs, and segmented controls so multi-word labels never awkwardly stack vertically.
 

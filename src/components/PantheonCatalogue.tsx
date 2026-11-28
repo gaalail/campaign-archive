@@ -13,14 +13,13 @@ import {
   BookOpen,
   ChevronRight,
   ChevronLeft,
-  Sparkles,
   Flame,
   AlertTriangle,
   LayoutList,
   Table2,
   X
 } from 'lucide-react';
-import { GothicRaven, CrossedSwords } from './GothicIcons';
+import { GothicRaven, CrossedSwords, LanternIcon, ArcaneSigil } from './GothicIcons';
 
 interface PantheonCatalogueProps {
   onSelectEntry: (id: string) => void;
@@ -58,7 +57,7 @@ function getRealmIcon(campaignId?: string | null) {
     case 'curse-of-strahd':
       return <GothicRaven className="w-4 h-4 text-rose-400 shrink-0" />;
     case 'ra-golvek':
-      return <Sparkles className="w-4 h-4 text-cyan-400 shrink-0" />;
+      return <LanternIcon className="w-4 h-4 text-cyan-400 shrink-0" />;
     case 'vyrun':
       return <Flame className="w-4 h-4 text-emerald-400 shrink-0" />;
     default:
@@ -292,7 +291,7 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
             onClick={() => onSelectEntry(builderUrl)}
             className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-serif font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <ArcaneSigil className="w-3.5 h-3.5" />
             <span>Adopt Patron Deity</span>
           </button>
         )}

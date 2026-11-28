@@ -9,7 +9,6 @@ import { RuleInspectorDrawer } from './character-builder/RuleInspectorDrawer';
 import { AbilityScorePicker } from './character-builder/AbilityScorePicker';
 import { InteractiveCharacterSheet } from './character-builder/InteractiveCharacterSheet';
 import {
-  Sparkles,
   ArrowRight,
   Check,
   BookOpen,
@@ -25,6 +24,7 @@ import {
   Upload,
   Wand2
 } from 'lucide-react';
+import { QuillScroll, ArcaneSigil } from './GothicIcons';
 import confetti from 'canvas-confetti';
 
 const LOCAL_STORAGE_KEY = 'gothic_codex_character_builder_state_v2';
@@ -554,7 +554,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-800 pb-4">
           <div>
             <div className="text-xs uppercase tracking-wider text-amber-400 font-semibold flex items-center gap-1.5 font-serif">
-              <Sparkles className="w-3.5 h-3.5" />
+              <QuillScroll className="w-3.5 h-3.5" />
               <span>Gothic Compendium Character Builder</span>
             </div>
             <h1 className="font-serif text-2xl md:text-3xl font-bold text-stone-100">
@@ -1687,7 +1687,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="font-serif text-sm font-bold text-cyan-200 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-cyan-400" />
+                    <ArcaneSigil className="w-4 h-4 text-cyan-400" />
                     <span>
                       {selectedClass?.title} {derived.classOptionsLabel || 'Class Options'} (
                       {selectedClassOptions.length}
@@ -2002,7 +2002,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               className="px-6 py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-stone-950 hover:bg-amber-400 shadow-lg flex items-center gap-2 cursor-pointer"
             >
               <span>Generate Interactive Character Sheet</span>
-              <Sparkles className="w-4 h-4" />
+              <QuillScroll className="w-4 h-4" />
             </button>
           </div>
         </div>

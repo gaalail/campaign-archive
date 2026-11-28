@@ -3,7 +3,8 @@ import { CharacterState, AbilityKey, AbilityMode, ABILITY_LABELS, STANDARD_ARRAY
 import { ArchiveEntry } from '../../types/archive';
 import { DerivedStats, formatModifier, getAbilityModifier } from './builderUtils';
 import { checkFeatPrerequisite, getFeatMetadata } from './rulesEngine';
-import { Sparkles, Plus, Minus, RotateCcw, BookOpen, Search, Check, Flame, AlertTriangle } from 'lucide-react';
+import { Plus, Minus, RotateCcw, BookOpen, Search, Check, Flame, AlertTriangle } from 'lucide-react';
+import { ArcaneSigil } from '../GothicIcons';
 
 interface AbilityScorePickerProps {
   state: CharacterState;
@@ -336,7 +337,7 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
       <div className="p-4 rounded-xl bg-stone-950 border border-stone-800 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+            <ArcaneSigil className="w-4 h-4 text-amber-400 shrink-0" />
             <div>
               <h3 className="font-serif text-sm font-bold text-stone-100">
                 Ancestry Ability Increases ({selectedRace?.title || 'No Race Selected'})

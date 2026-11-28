@@ -3,7 +3,7 @@ import { resolveWikilink, getSourceBadgeInfo } from '../utils/archiveUtils';
 import { AlertTriangle, Info, Lightbulb, ShieldAlert, ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
 import { SpellCatalogue } from './SpellCatalogue';
 import { CompendiumEmbed } from './CompendiumEmbed';
-import { DndFleuronDivider, D20GothicIcon, CrossedSwords, GothicChalice } from './GothicIcons';
+import { DndFleuronDivider, D20GothicIcon, CrossedSwords, GothicChalice, TaperedRule } from './GothicIcons';
 import { WikilinkHoverCard } from './WikilinkHoverCard';
 import { useOptionalDice } from './DiceRoller';
 
@@ -22,7 +22,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, currentEntr
       : elements;
 
   return (
-    <div className="prose prose-invert max-w-none space-y-4 text-slate-300 leading-relaxed text-sm md:text-base">
+    <div className="prose prose-invert max-w-none space-y-4 text-stone-300 leading-relaxed text-sm md:text-base">
       {renderedElements.map((el, idx) => (
         <BlockRenderer key={`${currentEntryId || 'doc'}-${idx}-${el.type}`} block={el} currentEntryId={currentEntryId} onNavigate={onNavigate} />
       ))}
@@ -349,16 +349,22 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
     const isStrahd = currentEntryId?.includes('curse-of-strahd');
     if (block.level === 1) {
       return (
-        <h1 id={slug} className={`font-fantasy text-2xl md:text-3xl font-bold tracking-wide scroll-mt-20 ${isStrahd ? 'text-rose-200 border-b border-rose-900/60' : 'text-amber-200 border-b border-amber-900/40'} pb-2 mt-7 mb-4`}>
-          <InlineContent text={text} onNavigate={onNavigate} />
-        </h1>
+        <div className="mt-7 mb-4">
+          <h1 id={slug} className={`font-fantasy text-2xl md:text-3xl font-bold tracking-wide scroll-mt-20 ${isStrahd ? 'text-rose-200' : 'text-amber-200'}`}>
+            <InlineContent text={text} onNavigate={onNavigate} />
+          </h1>
+          <TaperedRule variant={isStrahd ? 'crimson' : 'amber'} className="mt-2" />
+        </div>
       );
     }
     if (block.level === 2) {
       return (
-        <h2 id={slug} className={`font-fantasy text-xl md:text-2xl font-bold tracking-wide scroll-mt-20 ${isStrahd ? 'text-rose-100 border-b border-rose-950' : 'text-stone-100 border-b border-stone-800'} pb-1.5 mt-6 mb-3`}>
-          <InlineContent text={text} onNavigate={onNavigate} />
-        </h2>
+        <div className="mt-6 mb-3">
+          <h2 id={slug} className={`font-fantasy text-xl md:text-2xl font-bold tracking-wide scroll-mt-20 ${isStrahd ? 'text-rose-100' : 'text-stone-100'}`}>
+            <InlineContent text={text} onNavigate={onNavigate} />
+          </h2>
+          <TaperedRule variant={isStrahd ? 'crimson' : 'stone'} className="mt-1.5 opacity-80" />
+        </div>
       );
     }
     if (block.level === 3) {
@@ -378,12 +384,14 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
   if (block.type === 'blockquote') {
     const isStrahd = currentEntryId?.includes('curse-of-strahd');
     return (
-      <blockquote className={`my-4 border-l-4 py-3 px-4 rounded-r-lg font-serif italic text-stone-200 space-y-2 shadow-sm ${
+      <blockquote className={`my-4 rounded-xl border py-3.5 px-4 font-serif italic space-y-2 shadow-sm ${
         isStrahd
-          ? 'border-rose-700/80 bg-rose-950/20 text-rose-100'
-          : 'border-amber-600/70 bg-stone-900/60 text-amber-100/90'
+          ? 'border-rose-800/50 bg-rose-950/20 text-rose-100'
+          : 'border-amber-800/40 bg-stone-950/75 text-amber-100/90'
       }`}>
+        <TaperedRule variant={isStrahd ? 'crimson' : 'amber'} className="opacity-70" />
         <MarkdownView content={block.rawText || ''} currentEntryId={currentEntryId} onNavigate={onNavigate} />
+        <TaperedRule variant={isStrahd ? 'crimson' : 'amber'} className="opacity-70" />
       </blockquote>
     );
   }
@@ -429,12 +437,12 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
             )}
           </div>
 
-          <button className="text-slate-400 hover:text-slate-200 p-1">
+          <button className="text-stone-400 hover:text-stone-200 p-1 cursor-pointer">
             {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </button>
         </div>
         {isOpen && (
-          <div className="mt-2.5 pt-2 border-t border-slate-800/80 text-slate-300 text-sm leading-relaxed space-y-2">
+          <div className="mt-2.5 pt-2 border-t border-stone-800/80 text-stone-300 text-sm leading-relaxed space-y-2">
             <MarkdownView content={block.rawText || ''} currentEntryId={currentEntryId} onNavigate={onNavigate} />
           </div>
         )}
@@ -444,9 +452,9 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
 
   if (block.type === 'table' && block.headers) {
     return (
-      <div className="my-4 overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60 shadow-inner">
+      <div className="my-4 overflow-x-auto rounded-xl border border-stone-800 bg-stone-900/60 shadow-inner">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-800/80 text-amber-200 border-b border-slate-700/80 font-medium">
+          <thead className="bg-stone-800/80 text-amber-200 border-b border-stone-700/80 font-sans font-semibold text-xs uppercase tracking-wider">
             <tr>
               {block.headers.map((h, i) => (
                 <th key={i} className="px-3.5 py-2.5 whitespace-nowrap">
@@ -455,11 +463,11 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/60">
+          <tbody className="divide-y divide-stone-800/60">
             {block.rows?.map((row, rIdx) => (
-              <tr key={rIdx} className="hover:bg-slate-800/40 transition-colors">
+              <tr key={rIdx} className="hover:bg-stone-800/40 transition-colors">
                 {row.map((cell, cIdx) => (
-                  <td key={cIdx} className="px-3.5 py-2 text-slate-300">
+                  <td key={cIdx} className="px-3.5 py-2 text-stone-300">
                     <InlineContent text={cell} onNavigate={onNavigate} />
                   </td>
                 ))}
@@ -473,7 +481,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
 
   if (block.type === 'ordered-list' && block.items) {
     return (
-      <ol className="list-decimal list-outside space-y-1.5 my-2.5 pl-6 text-slate-300">
+      <ol className="list-decimal list-outside space-y-1.5 my-2.5 pl-6 text-stone-300">
         {block.items.map((item, idx) => (
           <li key={idx} className="leading-relaxed">
             <InlineContent text={item} onNavigate={onNavigate} />
@@ -486,7 +494,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
   if (block.type === 'list' && (block.listItems || block.items)) {
     const normalized = block.listItems || (block.items || []).map(text => ({ text, depth: 0 }));
     return (
-      <ul className="list-disc list-outside space-y-1 my-2 pl-5 text-slate-300">
+      <ul className="list-disc list-outside space-y-1 my-2 pl-5 text-stone-300">
         {normalized.map((item, idx) => (
           <li
             key={idx}
@@ -504,7 +512,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
       return <StatblockRenderer rawYaml={block.rawText || ''} />;
     }
     return (
-      <pre className="p-3.5 my-3 rounded-lg bg-slate-900 border border-slate-800 font-mono text-xs md:text-sm text-amber-200 overflow-x-auto">
+      <pre className="p-3.5 my-3 rounded-lg bg-stone-900 border border-stone-800 font-mono text-xs md:text-sm text-amber-200 overflow-x-auto">
         <code>{block.rawText}</code>
       </pre>
     );
@@ -515,7 +523,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
   if (raw.includes('\n')) {
     const lines = raw.split('\n');
     return (
-      <div className="my-2 space-y-1 text-slate-300 leading-relaxed">
+      <div className="my-2 space-y-1 text-stone-300 leading-relaxed">
         {lines.map((ln, idx) => (
           <div key={idx}>
             <InlineContent text={ln} onNavigate={onNavigate} />
@@ -526,7 +534,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
   }
 
   return (
-    <p className="my-2 text-slate-300 leading-relaxed">
+    <p className="my-2 text-stone-300 leading-relaxed">
       <InlineContent text={raw} onNavigate={onNavigate} />
     </p>
   );
@@ -555,7 +563,7 @@ function expandSentinelsAndDice(
           return (
             <code
               key={`${keyPrefix}-code-${idx}`}
-              className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-mono text-xs border border-slate-700"
+              className="px-1.5 py-0.5 rounded bg-stone-800 text-amber-300 font-mono text-xs border border-stone-700"
             >
               {codeTokens[tokenIdx]}
             </code>
@@ -585,28 +593,28 @@ function renderFormattingWithSentinels(
     if (!token) return null;
     if ((token.startsWith('***') && token.endsWith('***')) || (token.startsWith('___') && token.endsWith('___'))) {
       return (
-        <strong key={`${keyPrefix}-bi-${i}`} className="font-semibold text-slate-100">
+        <strong key={`${keyPrefix}-bi-${i}`} className="font-semibold text-stone-100">
           <em className="italic">{expandSentinelsAndDice(token.slice(3, -3), codeTokens, linkNodes, `${keyPrefix}-bi-${i}`)}</em>
         </strong>
       );
     }
     if ((token.startsWith('**') && token.endsWith('**')) || (token.startsWith('__') && token.endsWith('__'))) {
       return (
-        <strong key={`${keyPrefix}-b-${i}`} className="font-semibold text-slate-100">
+        <strong key={`${keyPrefix}-b-${i}`} className="font-semibold text-stone-100">
           {expandSentinelsAndDice(token.slice(2, -2), codeTokens, linkNodes, `${keyPrefix}-b-${i}`)}
         </strong>
       );
     }
     if (token.startsWith('~~') && token.endsWith('~~')) {
       return (
-        <del key={`${keyPrefix}-del-${i}`} className="line-through text-slate-500">
+        <del key={`${keyPrefix}-del-${i}`} className="line-through text-stone-500">
           {expandSentinelsAndDice(token.slice(2, -2), codeTokens, linkNodes, `${keyPrefix}-del-${i}`)}
         </del>
       );
     }
     if ((token.startsWith('*') && token.endsWith('*')) || (token.startsWith('_') && token.endsWith('_'))) {
       return (
-        <em key={`${keyPrefix}-i-${i}`} className="italic text-slate-200">
+        <em key={`${keyPrefix}-i-${i}`} className="italic text-stone-200">
           {expandSentinelsAndDice(token.slice(1, -1), codeTokens, linkNodes, `${keyPrefix}-i-${i}`)}
         </em>
       );
@@ -893,34 +901,30 @@ const StatblockRenderer: React.FC<{ rawYaml: string }> = ({ rawYaml }) => {
   const statLabels = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
 
   return (
-    <div className="my-6 rounded-lg border-y-4 border-amber-800/80 bg-gradient-to-b from-[#1c1815] via-[#161311] to-[#120f0d] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.6)] space-y-3.5 max-w-2xl not-prose font-serif">
+    <div className="my-6 rounded-lg border-y-2 border-amber-800/80 bg-gradient-to-b from-[#1c1815] via-[#161311] to-[#120f0d] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.6)] space-y-3.5 max-w-2xl not-prose font-serif">
       {/* Title & Type */}
-      <div className="border-b-2 border-amber-900/60 pb-2">
+      <div className="pb-1">
         <h3 className="font-fantasy text-2xl font-bold text-amber-300 tracking-wider uppercase">{name}</h3>
         {sizeType && <div className="text-xs text-stone-400 italic capitalize font-serif">{sizeType}</div>}
       </div>
 
-      {/* Decorative filigree rule */}
-      <div className="text-[10px] text-amber-700/60 flex items-center justify-center gap-2 select-none">
-        <span>❖</span>
-        <span className="w-16 h-px bg-amber-800/40"></span>
-        <span>⚔</span>
-        <span className="w-16 h-px bg-amber-800/40"></span>
-        <span>❖</span>
-      </div>
+      {/* 5e Tapered Divider */}
+      <TaperedRule variant="amber" />
 
       {/* AC, HP, Speed Bar */}
-      <div className="space-y-1 text-xs border-b border-amber-900/40 pb-3">
+      <div className="space-y-1 text-xs pb-1">
         {parsed.ac && (
-          <div><strong className="text-amber-400 font-bold uppercase tracking-wider text-[11px]">Armor Class:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.ac}</span></div>
+          <div><strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Armor Class:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.ac}</span></div>
         )}
         {parsed.hp && (
-          <div><strong className="text-amber-400 font-bold uppercase tracking-wider text-[11px]">Hit Points:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.hp}</span></div>
+          <div><strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Hit Points:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.hp}</span></div>
         )}
         {parsed.speed && (
-          <div><strong className="text-amber-400 font-bold uppercase tracking-wider text-[11px]">Speed:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.speed}</span></div>
+          <div><strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Speed:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.speed}</span></div>
         )}
       </div>
+
+      <TaperedRule variant="amber" className="opacity-70" />
 
       {/* Ability Scores Table */}
       <div className="grid grid-cols-6 gap-2 text-center bg-stone-900/70 p-2.5 rounded-lg border border-amber-900/30">
@@ -928,28 +932,30 @@ const StatblockRenderer: React.FC<{ rawYaml: string }> = ({ rawYaml }) => {
           const val = stats[idx] || 10;
           return (
             <div key={lbl} className="space-y-0.5">
-              <div className="text-[10px] font-bold text-amber-400 tracking-wider">{lbl}</div>
-              <div className="text-xs font-semibold text-stone-100 font-sans">{val}</div>
-              <div className="text-[10px] font-mono text-stone-400">({calcMod(val)})</div>
+              <div className="text-[10px] font-sans font-bold text-amber-400 tracking-wider">{lbl}</div>
+              <div className="text-xs font-semibold text-stone-100 font-mono tabular-nums">{val}</div>
+              <div className="text-[10px] font-mono tabular-nums text-stone-400">({calcMod(val)})</div>
             </div>
           );
         })}
       </div>
 
+      <TaperedRule variant="amber" className="opacity-70" />
+
       {/* Defenses, Senses, Languages */}
-      <div className="space-y-1 text-xs border-b border-amber-900/40 pb-3 text-stone-300">
-        {parsed.skills && <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Skills:</strong> <span className="font-sans ml-1">{parsed.skills}</span></div>}
-        {parsed.damage_vulnerabilities && <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Damage Vulnerabilities:</strong> <span className="font-sans ml-1">{parsed.damage_vulnerabilities}</span></div>}
-        {parsed.damage_resistances && <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Damage Resistances:</strong> <span className="font-sans ml-1">{parsed.damage_resistances}</span></div>}
-        {parsed.damage_immunities && <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Damage Immunities:</strong> <span className="font-sans ml-1">{parsed.damage_immunities}</span></div>}
-        {parsed.condition_immunities && <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Condition Immunities:</strong> <span className="font-sans ml-1">{parsed.condition_immunities}</span></div>}
-        {parsed.senses && <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Senses:</strong> <span className="font-sans ml-1">{parsed.senses}</span></div>}
-        {parsed.languages && <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Languages:</strong> <span className="font-sans ml-1">{parsed.languages}</span></div>}
+      <div className="space-y-1 text-xs pb-1 text-stone-300">
+        {parsed.skills && <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Skills:</strong> <span className="font-sans ml-1">{parsed.skills}</span></div>}
+        {parsed.damage_vulnerabilities && <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Damage Vulnerabilities:</strong> <span className="font-sans ml-1">{parsed.damage_vulnerabilities}</span></div>}
+        {parsed.damage_resistances && <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Damage Resistances:</strong> <span className="font-sans ml-1">{parsed.damage_resistances}</span></div>}
+        {parsed.damage_immunities && <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Damage Immunities:</strong> <span className="font-sans ml-1">{parsed.damage_immunities}</span></div>}
+        {parsed.condition_immunities && <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Condition Immunities:</strong> <span className="font-sans ml-1">{parsed.condition_immunities}</span></div>}
+        {parsed.senses && <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Senses:</strong> <span className="font-sans ml-1">{parsed.senses}</span></div>}
+        {parsed.languages && <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Languages:</strong> <span className="font-sans ml-1">{parsed.languages}</span></div>}
       </div>
 
       {/* Traits */}
       {parsed.traits && parsed.traits.length > 0 && (
-        <div className="space-y-2 border-b border-amber-900/40 pb-3">
+        <div className="space-y-2 border-t border-amber-900/40 pt-3">
           {parsed.traits.map((t: any, idx: number) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 italic mr-1 font-bold">{t.name}.</strong>
@@ -961,10 +967,11 @@ const StatblockRenderer: React.FC<{ rawYaml: string }> = ({ rawYaml }) => {
 
       {/* Actions */}
       {parsed.actions && parsed.actions.length > 0 && (
-        <div className="space-y-2.5">
-          <h4 className="font-fantasy text-sm font-bold text-amber-400 uppercase tracking-widest border-b border-amber-900/40 pb-1 flex items-center gap-1.5">
+        <div className="space-y-2.5 pt-1">
+          <h4 className="font-fantasy text-sm font-bold text-amber-400 uppercase tracking-widest flex items-center gap-1.5">
             <span>Actions</span>
           </h4>
+          <TaperedRule variant="amber" className="opacity-70" />
           {parsed.actions.map((a: any, idx: number) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 italic mr-1 font-bold">{a.name}.</strong>

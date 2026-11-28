@@ -10,7 +10,10 @@ import {
   GothicBat,
   GothicRaven,
   CrossedSwords,
-  WaxSeal
+  WaxSeal,
+  ArcaneSigil,
+  LanternIcon,
+  QuillScroll
 } from './GothicIcons';
 import {
   Search,
@@ -19,7 +22,7 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  Sparkles,
+  Flame,
   Link2,
   X
 } from 'lucide-react';
@@ -162,7 +165,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
     const isStrahd = m.campaign_id === 'curse-of-strahd' || m.id.includes('strahd');
     if (isStrahd) return <GothicBat className="w-5 h-5 text-rose-400" />;
     if (m.creature_role === 'familiar' || m.creature_role === 'companion' || m.creature_role === 'summon') {
-      return <Sparkles className="w-5 h-5 text-violet-400" />;
+      return <ArcaneSigil className="w-5 h-5 text-violet-400" />;
     }
     if (t.includes('undead')) return <GothicBat className="w-5 h-5 text-rose-400" />;
     if (t.includes('construct') || t.includes('beast')) return <GothicRaven className="w-5 h-5 text-amber-400" />;
@@ -217,7 +220,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                   : 'bg-amber-950/60 border-amber-800/60 text-amber-400'
               }`}>
                 {activeTab === 'companions'
-                  ? <Sparkles className="w-7 h-7 text-violet-300" />
+                  ? <ArcaneSigil className="w-7 h-7 text-violet-300" />
                   : <GothicBat className="w-7 h-7 text-rose-400" />}
               </div>
               <div>
@@ -243,7 +246,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-stone-900/80 border border-stone-800 text-xs font-serif">
+            <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-stone-900/80 border border-stone-800 text-xs font-mono tabular-nums">
               <WaxSeal label="5e" className="w-5 h-5 text-[9px]" />
               <span className="text-stone-300 font-semibold">
                 {filteredEntries.length} of {activePool.length} {activeTab === 'companions' ? 'Forms' : 'Creatures'}
@@ -257,27 +260,27 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
           <button
             type="button"
             onClick={() => handleSwitchTab('monsters')}
-            className={`px-4 py-2 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-sans font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'monsters'
                 ? 'bg-amber-600 text-stone-950 shadow-md'
                 : 'bg-stone-900/80 border border-stone-800 text-stone-300 hover:text-amber-200 hover:border-amber-800/60'
             }`}
           >
             <GothicBat className={`w-4 h-4 ${activeTab === 'monsters' ? 'text-stone-950' : 'text-rose-400'}`} />
-            <span>Monsters ({monsters.length})</span>
+            <span>Monsters (<span className="font-mono tabular-nums">{monsters.length}</span>)</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleSwitchTab('companions')}
-            className={`px-4 py-2 rounded-xl text-xs font-serif font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-sans font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'companions'
                 ? 'bg-violet-600 text-white shadow-md'
                 : 'bg-stone-900/80 border border-stone-800 text-stone-300 hover:text-violet-200 hover:border-violet-800/60'
             }`}
           >
-            <Sparkles className={`w-4 h-4 ${activeTab === 'companions' ? 'text-white' : 'text-violet-400'}`} />
-            <span>Familiars & Companions ({companions.length})</span>
+            <ArcaneSigil className={`w-4 h-4 ${activeTab === 'companions' ? 'text-white' : 'text-violet-400'}`} />
+            <span>Familiars & Companions (<span className="font-mono tabular-nums">{companions.length}</span>)</span>
           </button>
         </div>
       </div>
@@ -311,24 +314,24 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
         {/* Realm / Source Filters */}
         {activeTab === 'monsters' ? (
           <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-stone-800/60">
-            <span className="text-[10px] uppercase font-bold tracking-widest text-stone-500 font-serif mr-1">Realm:</span>
+            <span className="text-[10px] uppercase font-bold tracking-widest text-stone-400 font-sans mr-1">Realm:</span>
             {[
-              { id: 'all', label: 'All Realms' },
-              { id: 'curse-of-strahd', label: 'Curse of Strahd', icon: '🦇' },
-              { id: 'ra-golvek', label: "Ra Gol'vek", icon: '⏳' },
-              { id: 'vyrun', label: 'Vyrun', icon: '🌲' },
-              { id: 'srd', label: 'SRD Core', icon: '📜' }
+              { id: 'all', label: 'All Realms', icon: null },
+              { id: 'curse-of-strahd', label: 'Curse of Strahd', icon: <GothicBat className="w-3.5 h-3.5" /> },
+              { id: 'ra-golvek', label: "Ra Gol'vek", icon: <LanternIcon className="w-3.5 h-3.5" /> },
+              { id: 'vyrun', label: 'Vyrun', icon: <Flame className="w-3.5 h-3.5" /> },
+              { id: 'srd', label: 'SRD Core', icon: <QuillScroll className="w-3.5 h-3.5" /> }
             ].map(realm => (
               <button
                 key={realm.id}
                 onClick={() => setSelectedCampaign(realm.id)}
-                className={`px-3 py-1 rounded-lg text-xs font-serif font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-sans font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedCampaign === realm.id
                     ? 'bg-amber-600 text-stone-950 shadow-md font-bold'
                     : 'bg-stone-950/60 border border-stone-800 text-stone-300 hover:text-amber-300 hover:border-amber-800/60'
                 }`}
               >
-                {realm.icon && <span>{realm.icon}</span>}
+                {realm.icon}
                 <span>{realm.label}</span>
               </button>
             ))}
@@ -416,12 +419,12 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
         {filteredEntries.length === 0 ? (
           <div className="p-12 text-center rounded-2xl border border-dashed border-stone-800 bg-stone-950/40 space-y-3">
             {activeTab === 'companions'
-              ? <Sparkles className="w-10 h-10 text-stone-500 mx-auto" aria-hidden="true" />
+              ? <ArcaneSigil className="w-10 h-10 text-stone-500 mx-auto" aria-hidden="true" />
               : <GothicBat className="w-10 h-10 text-stone-500 mx-auto" aria-hidden="true" />}
             <h3 className="font-fantasy text-lg text-stone-300">
               {activeTab === 'companions' ? 'No Familiars or Companions Match Your Search' : 'No Monsters Match Your Search'}
             </h3>
-            <p className="text-xs text-stone-500 font-serif">
+            <p className="text-xs text-stone-400 font-serif">
               Try adjusting your creature type, source, or search filters.
             </p>
           </div>
@@ -474,7 +477,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                         </button>
 
                         {cr !== null && cr !== undefined && cr !== '' ? (
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold font-serif tracking-widest uppercase border ${
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono tabular-nums tracking-widest uppercase border ${
                             isStrahd
                               ? 'bg-rose-950/80 text-rose-300 border-rose-900/70'
                               : isCompanion
@@ -484,13 +487,13 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                             CR {cr}
                           </span>
                         ) : isCompanion ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold font-serif tracking-widest uppercase border bg-violet-950/80 text-violet-300 border-violet-900/70">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono tabular-nums tracking-widest uppercase border bg-violet-950/80 text-violet-300 border-violet-900/70">
                             {creature.min_level ? `Lv ${creature.min_level}+ Familiar` : (creature.creature_role || 'Familiar')}
                           </span>
                         ) : null}
 
                         {isStrahd && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold font-serif tracking-widest uppercase border bg-stone-900 text-rose-400 border-rose-950">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold font-sans tracking-widest uppercase border bg-stone-900 text-rose-400 border-rose-950">
                             Barovia
                           </span>
                         )}
@@ -508,7 +511,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
 
                       {grantors.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <span className="text-[10px] uppercase tracking-wider font-bold text-stone-500">Granted by:</span>
+                          <span className="text-[10px] uppercase tracking-wider font-bold text-stone-400">Granted by:</span>
                           {grantors.map((gb, idx) => (
                             gb.id ? (
                               <button
@@ -532,7 +535,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                   {/* Vitals & Action Buttons */}
                   <div className="flex flex-wrap items-center gap-3 shrink-0 self-end md:self-center">
                     {/* Quick Vitals */}
-                    <div className="hidden sm:flex items-center gap-2 text-xs font-serif">
+                    <div className="hidden sm:flex items-center gap-2 text-xs font-mono tabular-nums">
                       <div className="px-2.5 py-1 rounded bg-stone-900 border border-stone-800 text-stone-300 flex items-center gap-1.5" title="Armor Class">
                         <Shield className="w-3.5 h-3.5 text-blue-400" />
                         <span>AC {ac}</span>

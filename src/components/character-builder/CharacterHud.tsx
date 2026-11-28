@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { CharacterState, AbilityKey, ABILITY_LABELS } from './types';
 import { ArchiveEntry } from '../../types/archive';
 import { DerivedStats, formatModifier } from './builderUtils';
-import { Shield, Heart, Zap, Eye, Wind, ChevronDown, ChevronUp, Sparkles, BookOpen, Award } from 'lucide-react';
-import { DragonShield } from '../GothicIcons';
+import { Shield, Heart, Zap, Eye, Wind, ChevronDown, ChevronUp, BookOpen, Award } from 'lucide-react';
+import { DragonShield, ArcaneSigil } from '../GothicIcons';
 
 interface CharacterHudProps {
   state: CharacterState;
@@ -97,7 +97,7 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
             {/* Collapse / Expand Toggle */}
             <button
               onClick={() => setIsCollapsed(!isCollapsed)}
-              className="p-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800 transition-colors"
+              className="p-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800 transition-colors cursor-pointer"
               title={isCollapsed ? 'Expand Live Stats HUD' : 'Collapse HUD'}
             >
               {isCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
@@ -171,7 +171,7 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
 
               <div className="p-2 rounded-xl bg-stone-950/70 border border-stone-800 flex items-center justify-between">
                 <span className="text-stone-400 flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                  <ArcaneSigil className="w-3.5 h-3.5 text-violet-400" />
                   <span>Spell Save DC:</span>
                 </span>
                 <span className="font-mono font-semibold text-violet-300">

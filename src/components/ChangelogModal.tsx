@@ -1,6 +1,6 @@
 import React from 'react';
-import { X, Sparkles, Sword, BookOpen, Shield, Flame, Network, CheckCircle2, Search } from 'lucide-react';
-import { WaxSeal, CrossedSwords, GothicBat, DragonShield, DndFleuronDivider, D20GothicIcon } from './GothicIcons';
+import { X, CheckCircle2, Search } from 'lucide-react';
+import { WaxSeal, CrossedSwords, GothicBat, DragonShield, D20GothicIcon, QuillScroll } from './GothicIcons';
 
 interface ChangelogModalProps {
   isOpen: boolean;
@@ -29,7 +29,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800 transition-colors"
+            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -71,7 +71,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
                 </div>
               </li>
               <li className="flex items-start gap-2">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                <QuillScroll className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                 <div>
                   <strong className="text-amber-300">Wikilink Hover Cards: </strong>
                   <span>Hover over any <code>[[wikilink]]</code> to inspect its source badge, key attributes (CR, AC/HP, Spell School & Level, Item Rarity), and narrative excerpt without leaving your reading place.</span>
@@ -225,7 +225,7 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
           <span>Campaign Archive • 5e Codex & Grimoire</span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold transition-colors"
+            className="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold transition-colors cursor-pointer"
           >
             Close
           </button>

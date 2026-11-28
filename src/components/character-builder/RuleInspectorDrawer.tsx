@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { ArchiveEntry } from '../../types/archive';
 import { MarkdownView } from '../MarkdownView';
-import { X, Check, BookOpen, ExternalLink, Sparkles } from 'lucide-react';
+import { X, Check, BookOpen, ExternalLink } from 'lucide-react';
+import { QuillScroll } from '../GothicIcons';
 import { getSourceBadgeInfo } from '../../utils/archiveUtils';
 
 interface RuleInspectorDrawerProps {
@@ -128,12 +129,12 @@ export const RuleInspectorDrawer: React.FC<RuleInspectorDrawerProps> = ({
           {/* Footer */}
           <div className="p-4 border-t border-stone-800 bg-stone-950/80 flex items-center justify-between text-xs text-stone-400">
             <div className="flex items-center gap-1.5 text-stone-400">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <QuillScroll className="w-3.5 h-3.5 text-amber-500" />
               <span>Full rules loaded directly from local archive data</span>
             </div>
             <button
               onClick={onClose}
-              className="px-4 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-medium transition-colors"
+              className="px-4 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 text-xs font-medium transition-colors cursor-pointer"
             >
               Done Reading
             </button>

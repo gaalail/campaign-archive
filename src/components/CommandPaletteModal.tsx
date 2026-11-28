@@ -11,14 +11,13 @@ import { ArchiveEntry } from '../types/archive';
 import {
   Search,
   X,
-  Sparkles,
   BookOpen,
   Shield,
   Flame,
   Sun,
   ArrowRight
 } from 'lucide-react';
-import { GothicBat, DragonShield, CrossedSwords } from './GothicIcons';
+import { GothicBat, DragonShield, CrossedSwords, SpellTome } from './GothicIcons';
 
 interface CommandPaletteModalProps {
   isOpen: boolean;
@@ -320,7 +319,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   const getCategoryIcon = (category: string) => {
     switch (category) {
       case 'spells':
-        return <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />;
+        return <SpellTome className="w-4 h-4 text-violet-400 shrink-0" />;
       case 'monsters':
         return <GothicBat className="w-4 h-4 text-rose-400 shrink-0" />;
       case 'items':
@@ -376,8 +375,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           </span>
         </div>
 
-        {/* Category Filters Pill Row */}
-        <div className="px-3.5 py-2 bg-stone-950/60 border-b border-stone-800/80 flex items-center gap-1.5 overflow-x-auto text-[11px] font-serif">
+        {/* Category Filters Row */}
+        <div className="px-3.5 py-2 bg-stone-950/60 border-b border-stone-800/80 flex items-center gap-1.5 overflow-x-auto text-[11px] font-sans">
           {[
             { id: 'all', label: `All (${counts.total})` },
             { id: 'spells', label: `Spells (${counts.spells})` },
@@ -393,7 +392,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             <button
               key={cat.id}
               onClick={() => setCategoryFilter(cat.id as FilterCategory)}
-              className={`px-2.5 py-1 rounded-full whitespace-nowrap transition-colors ${
+              className={`px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 categoryFilter === cat.id
                   ? 'bg-amber-600 text-stone-950 font-bold'
                   : 'bg-stone-800/70 text-stone-300 hover:bg-stone-800 hover:text-white'
@@ -407,12 +406,12 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         {/* Quick Launch Suggestions when query is empty */}
         {!query && (
           <div className="px-3.5 py-2.5 bg-stone-950/40 border-b border-stone-800/60">
-            <div className="text-[10px] uppercase tracking-wider font-serif font-bold text-stone-400 mb-1.5">
+            <div className="text-[10px] uppercase tracking-wider font-sans font-bold text-stone-400 mb-1.5">
               Quick Portals
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {[
-                { id: 'spells', label: 'Grimoire (Spells)', icon: <Sparkles className="w-3.5 h-3.5 text-violet-400" /> },
+                { id: 'spells', label: 'Grimoire (Spells)', icon: <SpellTome className="w-3.5 h-3.5 text-violet-400" /> },
                 { id: 'monsters', label: 'Bestiary (Monsters)', icon: <GothicBat className="w-3.5 h-3.5 text-rose-400" /> },
                 { id: 'items', label: 'Armory & Relics', icon: <DragonShield className="w-3.5 h-3.5 text-amber-400" /> },
                 { id: 'builder', label: 'Character Builder', icon: <CrossedSwords className="w-3.5 h-3.5 text-amber-400" /> }
@@ -423,7 +422,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                     onNavigate(portal.id);
                     onClose();
                   }}
-                  className="p-2 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-700/60 hover:bg-stone-800/80 text-left flex items-center gap-2 text-xs font-serif text-stone-300 hover:text-amber-200 transition-colors"
+                  className="p-2 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-700/60 hover:bg-stone-800/80 text-left flex items-center gap-2 text-xs font-sans text-stone-300 hover:text-amber-200 transition-colors cursor-pointer"
                 >
                   {portal.icon}
                   <span className="truncate">{portal.label}</span>
@@ -508,7 +507,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                       {badge.label}
                     </span>
                     {isSelected && (
-                      <ArrowRight className="w-4 h-4 text-amber-400 animate-pulse" />
+                      <ArrowRight className="w-4 h-4 text-amber-400" />
                     )}
                   </div>
                 </div>

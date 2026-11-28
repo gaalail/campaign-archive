@@ -124,3 +124,60 @@ export const D20GothicIcon: React.FC<{ className?: string }> = ({ className = 'w
     <polygon points="12 11 3 17 3 7" />
   </svg>
 );
+
+export const ArcaneSigil: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <circle cx="12" cy="12" r="9" fill="currentColor" fillOpacity="0.1" />
+    <path d="M12 3l2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6L12 3z" fill="currentColor" fillOpacity="0.18" />
+    <circle cx="12" cy="12" r="2" />
+  </svg>
+);
+
+export const QuillScroll: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M6 4h11a2 2 0 0 1 2 2v11a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="currentColor" fillOpacity="0.12" />
+    <path d="M8 8h7M8 12h6M8 16h3" />
+    <path d="M19.5 3.5c-2.5.5-5 3-6.5 6.5l-.5 2.5 2.5-.5c3.5-1.5 6-4 6.5-6.5a1.5 1.5 0 0 0-2-2z" fill="currentColor" fillOpacity="0.2" />
+  </svg>
+);
+
+export const LanternIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M10 3h4M12 3v2" />
+    <path d="M8 7h8l-1 10H9L8 7z" fill="currentColor" fillOpacity="0.14" />
+    <path d="M7 7h10M8 17h8M9 20h6" />
+    <path d="M12 10.5c1 1.3 1.4 2.2 1.4 3a1.4 1.4 0 0 1-2.8 0c0-.8.4-1.7 1.4-3z" fill="currentColor" fillOpacity="0.45" />
+  </svg>
+);
+
+export const HeraldicBanner: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M5 4h14v13l-7 4-7-4V4z" fill="currentColor" fillOpacity="0.14" />
+    <path d="M4 4h16" />
+    <path d="M12 8v6M9.5 10.5h5" />
+  </svg>
+);
+
+export const TaperedRule: React.FC<{ variant?: 'amber' | 'crimson' | 'violet' | 'stone'; className?: string }> = ({
+  variant = 'amber',
+  className = ''
+}) => {
+  const fillClass = {
+    amber: 'text-amber-600/70',
+    crimson: 'text-rose-800/80',
+    violet: 'text-violet-600/60',
+    stone: 'text-stone-700/80'
+  }[variant];
+
+  return (
+    <svg
+      viewBox="0 0 400 6"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className={`w-full h-1.5 block ${fillClass} ${className}`}
+    >
+      <polygon points="0,3 140,0.4 400,3 140,5.6" fill="currentColor" />
+    </svg>
+  );
+};
+

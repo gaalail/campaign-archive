@@ -437,7 +437,7 @@ export function getSourceBadgeInfo(sourceType?: SourceType, sourceName?: string)
 export function getRarityColor(rarity?: string | null): { bg: string; text: string; border: string } {
   const r = (rarity || '').toLowerCase();
   if (r.includes('common') && !r.includes('uncommon')) {
-    return { bg: 'bg-slate-800', text: 'text-slate-300', border: 'border-slate-600' };
+    return { bg: 'bg-stone-800', text: 'text-stone-300', border: 'border-stone-600' };
   }
   if (r.includes('uncommon')) {
     return { bg: 'bg-emerald-950/60', text: 'text-emerald-400', border: 'border-emerald-500/50' };
@@ -451,7 +451,7 @@ export function getRarityColor(rarity?: string | null): { bg: string; text: stri
   if (r.includes('legendary') || r.includes('artifact')) {
     return { bg: 'bg-amber-950/60', text: 'text-amber-400', border: 'border-amber-500/50' };
   }
-  return { bg: 'bg-slate-800', text: 'text-slate-400', border: 'border-slate-700' };
+  return { bg: 'bg-stone-800', text: 'text-stone-400', border: 'border-stone-700' };
 }
 
 export function calculateModifier(score: number): number {

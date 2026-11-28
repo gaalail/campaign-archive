@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 import { ArchiveEntry } from '../types/archive';
-import { WaxSeal } from './GothicIcons';
+import { WaxSeal, LanternIcon, TaperedRule } from './GothicIcons';
 import { InlineContent } from './MarkdownView';
 import { useOptionalDice } from './DiceRoller';
 import { getEntryById, isCompanionEntry } from '../utils/archiveUtils';
-import { Sparkles, Link2 } from 'lucide-react';
+import { Link2 } from 'lucide-react';
 
 interface MonsterStatblockProps {
   entry: ArchiveEntry;
@@ -371,7 +371,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
         </div>
 
         {badgeText && (
-          <div className={`px-3 py-1 rounded text-xs font-bold font-serif tracking-widest uppercase border ${
+          <div className={`px-3 py-1 rounded text-xs font-bold font-sans tracking-wider uppercase border ${
             isStrahd
               ? 'bg-rose-950/70 text-rose-300 border-rose-900/80'
               : isCompanion
@@ -386,8 +386,8 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
       {/* Summoned / Granted By Provenance Bar */}
       {grantedByEntries.length > 0 && (
         <div className="mt-3 px-3 py-2 rounded-lg bg-stone-950/70 border border-violet-900/40 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[10px] uppercase tracking-widest font-bold text-violet-300 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+          <span className="text-[10px] uppercase tracking-widest font-sans font-bold text-violet-300 flex items-center gap-1.5">
+            <LanternIcon className="w-3.5 h-3.5 text-violet-400" />
             <span>Summoned / Granted By:</span>
           </span>
           {grantedByEntries.map((gb, idx) => (
@@ -413,30 +413,26 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
         </div>
       )}
 
-      {/* Decorative Fleuron */}
-      <div className="my-2 text-[10px] flex items-center justify-center gap-2 select-none opacity-60">
-        <span className={isStrahd ? 'text-rose-500' : 'text-amber-600'}>❖</span>
-        <span className={`w-20 h-px ${isStrahd ? 'bg-rose-900/60' : 'bg-amber-800/40'}`}></span>
-        <span>⚔</span>
-        <span className={`w-20 h-px ${isStrahd ? 'bg-rose-900/60' : 'bg-amber-800/40'}`}></span>
-        <span className={isStrahd ? 'text-rose-500' : 'text-amber-600'}>❖</span>
-      </div>
+      {/* 5e Tapered Rule */}
+      <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className="my-3" />
 
       {/* AC, HP, Speed Vitals */}
-      <div className="space-y-1.5 text-xs border-b border-amber-900/30 pb-3 text-stone-300">
+      <div className="space-y-1.5 text-xs pb-1 text-stone-300">
         <div className="flex flex-wrap items-baseline gap-1.5">
-          <strong className="text-amber-400 font-bold uppercase tracking-wider text-[11px]">Armor Class:</strong>
+          <strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Armor Class:</strong>
           <span className="text-stone-200 font-sans font-medium">{data.ac}</span>
         </div>
         <div className="flex flex-wrap items-baseline gap-1.5">
-          <strong className="text-amber-400 font-bold uppercase tracking-wider text-[11px]">Hit Points:</strong>
+          <strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Hit Points:</strong>
           <span className="text-stone-200 font-sans font-medium">{data.hp}</span>
         </div>
         <div className="flex flex-wrap items-baseline gap-1.5">
-          <strong className="text-amber-400 font-bold uppercase tracking-wider text-[11px]">Speed:</strong>
+          <strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Speed:</strong>
           <span className="text-stone-200 font-sans font-medium">{data.speed}</span>
         </div>
       </div>
+
+      <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className="mt-2.5 opacity-70" />
 
       {/* 6 Ability Scores Grid */}
       <div className="my-3.5 grid grid-cols-3 sm:grid-cols-6 gap-2 text-center bg-stone-900/70 p-2.5 rounded-lg border border-amber-900/30">
@@ -452,38 +448,40 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
             title={`Click to roll ${st.label} check (1d20${st.mod})`}
             className="space-y-0.5 p-1 rounded-lg hover:bg-stone-800/80 hover:border-amber-500/40 border border-transparent transition-all group/stat cursor-pointer text-center"
           >
-            <div className="text-[10px] font-bold text-amber-400 tracking-wider group-hover/stat:text-amber-300">{st.label}</div>
-            <div className="text-sm font-semibold text-stone-100 font-sans">{st.score}</div>
-            <div className="text-[11px] font-mono text-stone-400 group-hover/stat:text-amber-300">({st.mod})</div>
+            <div className="text-[10px] font-sans font-bold text-amber-400 tracking-wider group-hover/stat:text-amber-300">{st.label}</div>
+            <div className="text-sm font-semibold text-stone-100 font-mono tabular-nums">{st.score}</div>
+            <div className="text-[11px] font-mono tabular-nums text-stone-400 group-hover/stat:text-amber-300">({st.mod})</div>
           </button>
         ))}
       </div>
 
+      <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className="mb-3 opacity-70" />
+
       {/* Defenses, Senses & Languages */}
       <div className="space-y-1 text-xs border-b border-amber-900/30 pb-3 text-stone-300">
         {data.savingThrows && (
-          <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Saving Throws:</strong> <span className="font-sans ml-1">{data.savingThrows}</span></div>
+          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Saving Throws:</strong> <span className="font-sans ml-1">{data.savingThrows}</span></div>
         )}
         {data.skills && (
-          <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Skills:</strong> <span className="font-sans ml-1">{data.skills}</span></div>
+          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Skills:</strong> <span className="font-sans ml-1">{data.skills}</span></div>
         )}
         {data.damageVulnerabilities && (
-          <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Damage Vulnerabilities:</strong> <span className="font-sans ml-1">{data.damageVulnerabilities}</span></div>
+          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Damage Vulnerabilities:</strong> <span className="font-sans ml-1">{data.damageVulnerabilities}</span></div>
         )}
         {data.damageResistances && (
-          <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Damage Resistances:</strong> <span className="font-sans ml-1">{data.damageResistances}</span></div>
+          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Damage Resistances:</strong> <span className="font-sans ml-1">{data.damageResistances}</span></div>
         )}
         {data.damageImmunities && (
-          <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Damage Immunities:</strong> <span className="font-sans ml-1">{data.damageImmunities}</span></div>
+          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Damage Immunities:</strong> <span className="font-sans ml-1">{data.damageImmunities}</span></div>
         )}
         {data.conditionImmunities && (
-          <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Condition Immunities:</strong> <span className="font-sans ml-1">{data.conditionImmunities}</span></div>
+          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Condition Immunities:</strong> <span className="font-sans ml-1">{data.conditionImmunities}</span></div>
         )}
         {data.senses && (
-          <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Senses:</strong> <span className="font-sans ml-1">{data.senses}</span></div>
+          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Senses:</strong> <span className="font-sans ml-1">{data.senses}</span></div>
         )}
         {data.languages && (
-          <div><strong className="text-amber-400 uppercase tracking-wider text-[11px] font-bold">Languages:</strong> <span className="font-sans ml-1">{data.languages}</span></div>
+          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Languages:</strong> <span className="font-sans ml-1">{data.languages}</span></div>
         )}
       </div>
 
@@ -504,11 +502,14 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
       {/* Actions */}
       {data.actions.length > 0 && (
         <div className="my-3 space-y-2.5">
-          <h3 className={`font-fantasy text-sm font-bold uppercase tracking-widest border-b pb-1 flex items-center gap-1.5 ${
-            isStrahd ? 'text-rose-400 border-rose-950' : 'text-amber-400 border-amber-950'
-          }`}>
-            <span>Actions</span>
-          </h3>
+          <div>
+            <h3 className={`font-fantasy text-sm font-bold uppercase tracking-widest pb-1 flex items-center gap-1.5 ${
+              isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-300' : 'text-amber-400'
+            }`}>
+              <span>Actions</span>
+            </h3>
+            <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className="opacity-70" />
+          </div>
           {data.actions.map((act, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-bold italic mr-1 text-[13px]">{act.name}.</strong>
@@ -522,10 +523,15 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
 
       {/* Bonus Actions */}
       {data.bonusActions.length > 0 && (
-        <div className="my-3 space-y-2.5 border-t border-amber-900/30 pt-3">
-          <h3 className="font-fantasy text-sm font-bold text-amber-400 uppercase tracking-widest border-b border-amber-950 pb-1">
-            Bonus Actions
-          </h3>
+        <div className="my-3 space-y-2.5 pt-2">
+          <div>
+            <h3 className={`font-fantasy text-sm font-bold uppercase tracking-widest pb-1 ${
+              isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-300' : 'text-amber-400'
+            }`}>
+              Bonus Actions
+            </h3>
+            <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className="opacity-70" />
+          </div>
           {data.bonusActions.map((ba, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-bold italic mr-1 text-[13px]">{ba.name}.</strong>
@@ -539,12 +545,15 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
 
       {/* Legendary Actions */}
       {data.legendaryActions.length > 0 && (
-        <div className="my-3 space-y-2.5 border-t border-amber-900/40 pt-3">
-          <h3 className={`font-fantasy text-sm font-bold uppercase tracking-widest border-b pb-1 ${
-            isStrahd ? 'text-rose-400 border-rose-950' : 'text-amber-400 border-amber-950'
-          }`}>
-            Legendary Actions
-          </h3>
+        <div className="my-3 space-y-2.5 pt-2">
+          <div>
+            <h3 className={`font-fantasy text-sm font-bold uppercase tracking-widest pb-1 ${
+              isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-300' : 'text-amber-400'
+            }`}>
+              Legendary Actions
+            </h3>
+            <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className="opacity-70" />
+          </div>
           {data.legendaryIntro && (
             <p className="text-xs italic text-stone-400 leading-relaxed font-sans">
               {data.legendaryIntro}

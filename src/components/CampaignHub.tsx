@@ -9,9 +9,10 @@ import {
   DragonShield,
   RavenloftCrest,
   WaxSeal,
-  DndFleuronDivider
+  DndFleuronDivider,
+  LanternIcon
 } from './GothicIcons';
-import { Compass, BookOpen, MapPin, Skull, ChevronRight, Sparkles, Network, Flame, ShieldAlert, Sun } from 'lucide-react';
+import { BookOpen, MapPin, ChevronRight, Network, Flame, Sun } from 'lucide-react';
 
 interface CampaignHubProps {
   onNavigate: (id: string) => void;
@@ -59,21 +60,21 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               onClick={onOpenCharacterBuilder}
-              className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-stone-950 hover:from-amber-500 hover:to-amber-400 font-fantasy font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-amber-950/60 border border-amber-400/40"
+              className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-stone-950 hover:from-amber-500 hover:to-amber-400 font-fantasy font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-amber-950/60 border border-amber-400/40 cursor-pointer"
             >
               <CrossedSwords className="w-4 h-4" />
               <span>Forge a Hero</span>
             </button>
             <button
               onClick={() => onNavigate('pantheons')}
-              className="px-4 py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-amber-800/60 text-amber-200 text-xs font-serif uppercase tracking-wider transition-all flex items-center gap-2 shadow cursor-pointer"
+              className="px-4 py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-amber-800/60 text-amber-200 text-xs font-sans uppercase tracking-wider transition-all flex items-center gap-2 shadow cursor-pointer"
             >
               <Sun className="w-4 h-4 text-amber-400" />
               <span>Pantheons</span>
             </button>
             <button
               onClick={onOpenGraph}
-              className="px-4 py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-200 text-xs font-serif uppercase tracking-wider transition-all flex items-center gap-2 shadow"
+              className="px-4 py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-200 text-xs font-sans uppercase tracking-wider transition-all flex items-center gap-2 shadow cursor-pointer"
             >
               <Network className="w-4 h-4 text-amber-400" />
               <span>Living Map</span>
@@ -138,7 +139,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           <div className="pt-4 border-t border-rose-900/50 space-y-2 relative z-10">
             <button
               onClick={() => onNavigate('campaigns/curse-of-strahd/index')}
-              className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 hover:from-rose-900 hover:to-rose-800 border border-rose-700/80 text-xs font-fantasy font-bold uppercase tracking-wider text-rose-100 transition-all flex items-center justify-between shadow-md"
+              className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 hover:from-rose-900 hover:to-rose-800 border border-rose-700/80 text-xs font-fantasy font-bold uppercase tracking-wider text-rose-100 transition-all flex items-center justify-between shadow-md cursor-pointer"
             >
               <span className="flex items-center gap-2">
                 <GothicRaven className="w-4 h-4 text-rose-400" />
@@ -149,7 +150,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
 
             <button
               onClick={() => onNavigate('campaigns/curse-of-strahd/rules/alterations-to-magic')}
-              className="w-full py-1.5 px-3 rounded-lg hover:bg-rose-950/50 text-[11px] font-serif text-rose-400/90 hover:text-rose-200 transition-colors flex items-center justify-between"
+              className="w-full py-1.5 px-3 rounded-lg hover:bg-rose-950/50 text-[11px] font-serif text-rose-400/90 hover:text-rose-200 transition-colors flex items-center justify-between cursor-pointer"
             >
               <span>Alterations to Magic in Ravenloft</span>
               <span className="text-[10px] uppercase tracking-wider">Gothic Laws →</span>
@@ -202,7 +203,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
 
             <div className="grid grid-cols-2 gap-2 text-[11px] font-serif pt-1">
               <div className="bg-cyan-950/50 border border-cyan-900/40 rounded p-2 text-cyan-200 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                <LanternIcon className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                 <span>Deitric Realms</span>
               </div>
               <div className="bg-cyan-950/50 border border-cyan-900/40 rounded p-2 text-cyan-200 flex items-center gap-1.5">
@@ -289,7 +290,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           <div className="pt-4 border-t border-emerald-900/50 space-y-2 relative z-10">
             <button
               onClick={() => onNavigate('campaigns/vyrun/index')}
-              className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 hover:from-emerald-900 hover:to-emerald-800 border border-emerald-700/80 text-xs font-fantasy font-bold uppercase tracking-wider text-emerald-100 transition-all flex items-center justify-between shadow-md"
+              className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 hover:from-emerald-900 hover:to-emerald-800 border border-emerald-700/80 text-xs font-fantasy font-bold uppercase tracking-wider text-emerald-100 transition-all flex items-center justify-between shadow-md cursor-pointer"
             >
               <span>Venture into Vyrun</span>
               <ChevronRight className="w-4 h-4 text-emerald-400" />
@@ -297,7 +298,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
 
             <button
               onClick={() => onNavigate('campaigns/vyrun/rules/index')}
-              className="w-full py-1.5 px-3 rounded-lg hover:bg-emerald-950/50 text-[11px] font-serif text-emerald-400/90 hover:text-emerald-200 transition-colors flex items-center justify-between"
+              className="w-full py-1.5 px-3 rounded-lg hover:bg-emerald-950/50 text-[11px] font-serif text-emerald-400/90 hover:text-emerald-200 transition-colors flex items-center justify-between cursor-pointer"
             >
               <span>Wilderness Survival Rules</span>
               <span className="text-[10px] uppercase tracking-wider">Manual →</span>
@@ -342,7 +343,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setSelectedFilter(tab.id as typeof selectedFilter)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-serif transition-colors ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-sans transition-colors cursor-pointer ${
                   selectedFilter === tab.id
                     ? 'bg-amber-600 text-stone-950 font-bold shadow'
                     : 'text-stone-400 hover:text-stone-200'
@@ -362,7 +363,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               <button
                 key={entry.id}
                 onClick={() => onNavigate(entry.id)}
-                className={`p-3.5 rounded-xl border text-left transition-all space-y-1.5 group ${
+                className={`p-3.5 rounded-xl border text-left transition-all space-y-1.5 group cursor-pointer ${
                   isStrahdEntry
                     ? 'bg-stone-950/80 border-rose-950/60 hover:border-rose-600 hover:bg-rose-950/20'
                     : 'bg-stone-950/80 border-stone-800/80 hover:border-amber-500/50 hover:bg-stone-900'

@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { archiveDb, getRarityColor, cleanFlavorText, CLASS_OPTION_POOL_META, getSubclassTerminology } from '../utils/archiveUtils';
 import { ArchiveEntry } from '../types/archive';
-import { Search, ChevronRight, Zap, ArrowUpDown } from 'lucide-react';
+import { Search, ChevronRight, ArrowUpDown } from 'lucide-react';
+import { ArcaneSigil, TaperedRule } from './GothicIcons';
 import { InlineContent } from './MarkdownView';
 
 interface CompendiumEmbedProps {
@@ -239,92 +240,95 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
 
   if (entries.length === 0) {
     return (
-      <div className="my-6 not-prose rounded-xl border border-slate-800 bg-slate-900/50 p-5 text-center space-y-1">
-        <h3 className="font-fantasy text-base font-bold text-slate-300">{title}</h3>
-        <p className="text-xs text-slate-500">No entries have been added to this compendium section yet.</p>
+      <div className="my-6 not-prose rounded-xl border border-stone-800 bg-stone-900/50 p-5 text-center space-y-1">
+        <h3 className="font-fantasy text-base font-bold text-stone-300">{title}</h3>
+        <p className="text-xs text-stone-400">No entries have been added to this compendium section yet.</p>
       </div>
     );
   }
 
   return (
-    <div className="my-6 not-prose rounded-xl border border-slate-800 bg-slate-900/70 p-4 md:p-5 shadow-inner space-y-4">
+    <div className="my-6 not-prose rounded-xl border border-stone-800 bg-stone-900/70 p-4 md:p-5 shadow-inner space-y-4">
       {/* Header & Filter Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
-        <div>
-          <h3 className="font-fantasy text-lg font-bold text-slate-100 flex items-center gap-2">
-            <span>{title}</span>
-            <span className="text-xs font-mono tabular-nums font-normal text-slate-400">
-              ({displayedEntries.length} {displayedEntries.length === 1 ? 'entry' : 'entries'})
-            </span>
-          </h3>
-        </div>
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 className="font-fantasy text-lg font-bold text-stone-100 flex items-center gap-2">
+              <span>{title}</span>
+              <span className="text-xs font-mono tabular-nums font-normal text-stone-400">
+                ({displayedEntries.length} {displayedEntries.length === 1 ? 'entry' : 'entries'})
+              </span>
+            </h3>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {hasLevels && (
-            <button
-              type="button"
-              onClick={() => setSortBy(prev => (prev === 'level' ? 'alpha' : 'level'))}
-              className="inline-flex items-center gap-1.5 bg-slate-950 border border-slate-800 hover:border-amber-500/50 text-xs text-slate-200 hover:text-amber-300 rounded-lg px-2.5 py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Toggle sort order between Minimum Level and Alphabetical"
-            >
-              <ArrowUpDown className="w-3.5 h-3.5 text-amber-400" />
-              <span>{sortBy === 'level' ? 'Sort: Level' : 'Sort: A–Z'}</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {hasLevels && (
+              <button
+                type="button"
+                onClick={() => setSortBy(prev => (prev === 'level' ? 'alpha' : 'level'))}
+                className="inline-flex items-center gap-1.5 bg-stone-950 border border-stone-800 hover:border-amber-500/50 text-xs text-stone-200 hover:text-amber-300 rounded-lg px-2.5 py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                title="Toggle sort order between Minimum Level and Alphabetical"
+              >
+                <ArrowUpDown className="w-3.5 h-3.5 text-amber-400" />
+                <span>{sortBy === 'level' ? 'Sort: Level' : 'Sort: A–Z'}</span>
+              </button>
+            )}
 
-          {availableLevels.length > 1 && (
-            <select
-              value={maxLevel}
-              onChange={(e) => setMaxLevel(e.target.value)}
-              aria-label="Filter by character level"
-              className="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none"
-            >
-              <option value="all">All Levels</option>
-              {availableLevels.map(lvl => (
-                <option key={lvl} value={String(lvl)}>
-                  Up to Lv {lvl}
-                </option>
-              ))}
-            </select>
-          )}
+            {availableLevels.length > 1 && (
+              <select
+                value={maxLevel}
+                onChange={(e) => setMaxLevel(e.target.value)}
+                aria-label="Filter by character level"
+                className="bg-stone-950 border border-stone-800 text-xs text-stone-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none cursor-pointer"
+              >
+                <option value="all">All Levels</option>
+                {availableLevels.map(lvl => (
+                  <option key={lvl} value={String(lvl)}>
+                    Up to Lv {lvl}
+                  </option>
+                ))}
+              </select>
+            )}
 
-          {subcategories.length > 1 && !isClassOptionsOf && (
-            <select
-              value={selectedSubtype}
-              onChange={(e) => setSelectedSubtype(e.target.value)}
-              aria-label="Filter by type"
-              className="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none"
-            >
-              <option value="all">All Types</option>
-              {subcategories.map(s => (
-                <option key={s} value={s}>{formatSubtypeLabel(s)}</option>
-              ))}
-            </select>
-          )}
+            {subcategories.length > 1 && !isClassOptionsOf && (
+              <select
+                value={selectedSubtype}
+                onChange={(e) => setSelectedSubtype(e.target.value)}
+                aria-label="Filter by type"
+                className="bg-stone-950 border border-stone-800 text-xs text-stone-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none cursor-pointer"
+              >
+                <option value="all">All Types</option>
+                {subcategories.map(s => (
+                  <option key={s} value={s}>{formatSubtypeLabel(s)}</option>
+                ))}
+              </select>
+            )}
 
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:border-amber-500 focus:outline-none w-36 sm:w-48"
-            />
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="bg-stone-950 border border-stone-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:border-amber-500 focus:outline-none w-36 sm:w-48"
+              />
+            </div>
           </div>
         </div>
+        <TaperedRule variant="stone" className="opacity-70" />
       </div>
 
       {/* Segmented Pool Filter Tabs for Class Options Embed */}
       {isClassOptionsOf && subcategories.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-800/80 pb-3">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-800/80 pb-3">
           <button
             type="button"
             onClick={() => setSelectedSubtype('all')}
             className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               selectedSubtype === 'all'
                 ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
-                : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                : 'bg-stone-950 border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
             }`}
           >
             All (<span className="font-mono tabular-nums">{entries.length}</span>)
@@ -337,7 +341,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
               className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 selectedSubtype === s
                   ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                  : 'bg-stone-950 border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
               }`}
             >
               {formatSubtypeLabel(s)} (<span className="font-mono tabular-nums">{subtypeCounts.get(s) || 0}</span>)
@@ -348,7 +352,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
 
       {/* Grid or Table layout depending on quantity */}
       {displayedEntries.length === 0 ? (
-        <div className="py-6 text-center text-xs text-slate-400">
+        <div className="py-6 text-center text-xs text-stone-400">
           No entries match the current level or search filter.
         </div>
       ) : (
@@ -361,15 +365,15 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
               return (
                 <div
                   key={entry.id}
-                  className="rounded-xl border border-slate-800 bg-slate-950/80 p-4 text-left hover:border-amber-500/50 hover:bg-slate-900/60 transition-all flex flex-col justify-between group space-y-3"
+                  className="rounded-xl border border-stone-800 bg-stone-950/80 p-4 text-left hover:border-amber-500/50 hover:bg-stone-900/60 transition-all flex flex-col justify-between group space-y-3"
                 >
                   <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-2">
+                    <div className="flex items-start justify-between gap-2 border-b border-stone-800/80 pb-2">
                       <div>
-                        <h4 className="font-fantasy font-bold text-slate-100 group-hover:text-amber-300 text-base transition-colors">
+                        <h4 className="font-fantasy font-bold text-stone-100 group-hover:text-amber-300 text-base transition-colors">
                           {entry.title}
                         </h4>
-                        <div className="text-[11px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                        <div className="text-[11px] text-stone-400 flex items-center gap-1.5 mt-0.5">
                           {entry.parentClass && (
                             <span className="text-amber-400 font-medium">
                               {getSubclassTerminology(entry.parentClass).singular}
@@ -382,22 +386,22 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                     </div>
 
                     {(entry.flavor || entry.summary) && (
-                      <div className="text-xs text-slate-300 italic line-clamp-2 leading-relaxed">
+                      <div className="text-xs font-serif text-stone-300 italic line-clamp-2 leading-relaxed">
                         <InlineContent text={cleanFlavorText(entry.flavor || entry.summary)} onNavigate={onNavigate} />
                       </div>
                     )}
 
                     {features.length > 0 && (
-                      <div className="space-y-1.5 pt-1 border-t border-slate-800/60">
+                      <div className="space-y-1.5 pt-1 border-t border-stone-800/60">
                         <div className="text-[10px] uppercase font-semibold text-amber-400 flex items-center gap-1">
-                          <Zap className="w-3 h-3 text-amber-400" />
-                          <span>Core Features ({features.length})</span>
+                          <ArcaneSigil className="w-3 h-3 text-amber-400" />
+                          <span>Core Features (<span className="font-mono tabular-nums">{features.length}</span>)</span>
                         </div>
                         <div className="space-y-1">
                           {features.slice(0, 2).map((feat, fIdx) => (
-                            <div key={fIdx} className="bg-slate-900/80 rounded p-1.5 text-xs border border-slate-800/60">
+                            <div key={fIdx} className="bg-stone-900/80 rounded p-1.5 text-xs border border-stone-800/60">
                               <div className="flex items-center justify-between gap-1">
-                                <span className="font-medium text-slate-200 text-[11px]">{feat.name}</span>
+                                <span className="font-medium text-stone-200 text-[11px]">{feat.name}</span>
                                 {feat.level && (
                                   <span className="text-[10px] font-mono tabular-nums text-amber-300">
                                     {formatFeatureLevel(feat.level)}
@@ -405,7 +409,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                                 )}
                               </div>
                               {feat.description && (
-                                <div className="text-[10px] text-slate-400 line-clamp-2 mt-0.5 leading-snug">
+                                <div className="text-[10px] text-stone-400 line-clamp-2 mt-0.5 leading-snug">
                                   <InlineContent text={feat.description} onNavigate={onNavigate} />
                                 </div>
                               )}
@@ -416,8 +420,8 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                     )}
                   </div>
 
-                  <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between">
-                    <span className="text-[10px] text-slate-500">
+                  <div className="pt-2 border-t border-stone-800/60 flex items-center justify-between">
+                    <span className="text-[10px] text-stone-500">
                       {features.length > 2 ? `+${features.length - 2} more features` : 'Complete mechanics'}
                     </span>
                     <button
@@ -443,11 +447,11 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
               <button
                 key={entry.id}
                 onClick={() => onNavigate(entry.id)}
-                className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-3 text-left hover:border-amber-500/50 hover:bg-slate-900 transition-all flex flex-col justify-between group space-y-1.5 cursor-pointer"
+                className="rounded-lg border border-stone-800/90 bg-stone-950/70 p-3 text-left hover:border-amber-500/50 hover:bg-stone-900 transition-all flex flex-col justify-between group space-y-1.5 cursor-pointer"
               >
                 <div className="w-full">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h4 className="font-medium text-slate-200 group-hover:text-amber-300 text-sm transition-colors">
+                    <h4 className="font-medium text-stone-200 group-hover:text-amber-300 text-sm transition-colors">
                       {entry.title}
                     </h4>
                     {typeof entry.min_level === 'number' ? (
@@ -468,13 +472,13 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                   )}
 
                   {(entry.flavor || entry.summary) && (
-                    <div className="text-xs text-slate-400 line-clamp-2 mt-1 leading-normal">
+                    <div className="text-xs text-stone-400 line-clamp-2 mt-1 leading-normal">
                       <InlineContent text={cleanFlavorText(entry.flavor || entry.summary)} onNavigate={onNavigate} />
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1.5 border-t border-slate-800/60 w-full gap-2">
+                <div className="flex items-center justify-between text-[10px] text-stone-500 pt-1.5 border-t border-stone-800/60 w-full gap-2">
                   <span className="truncate">
                     {entry.subcategory ? formatSubtypeLabel(entry.subcategory) : entry.category}
                   </span>

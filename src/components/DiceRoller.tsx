@@ -1,7 +1,7 @@
 import React, { useState, createContext, useContext, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
-import { X, RotateCcw, History, Sparkles, ChevronUp, ChevronDown } from 'lucide-react';
-import { D20GothicIcon, CrossedSwords } from './GothicIcons';
+import { X, RotateCcw, History, ChevronUp, ChevronDown } from 'lucide-react';
+import { D20GothicIcon } from './GothicIcons';
 
 export interface DiceRollResult {
   id: string;
@@ -275,12 +275,14 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
       <div className="fixed bottom-4 right-4 z-40 print:hidden">
         <button
           onClick={() => setTrayOpen(!trayOpen)}
-          className="group relative flex items-center gap-2 rounded-full border border-amber-600/60 bg-gradient-to-r from-amber-700 via-stone-900 to-amber-900 px-4 py-2.5 text-xs font-serif font-bold text-amber-200 shadow-xl shadow-amber-950/60 hover:border-amber-400 hover:text-amber-100 transition-all hover:scale-105 active:scale-95"
+          className="group relative flex items-center gap-2 rounded-lg border border-amber-600/60 bg-gradient-to-r from-amber-700 via-stone-900 to-amber-900 px-4 py-2.5 text-xs font-sans font-bold text-amber-200 shadow-xl shadow-amber-950/60 hover:border-amber-400 hover:text-amber-100 transition-all hover:scale-105 active:scale-95 cursor-pointer"
         >
           <D20GothicIcon className="w-5 h-5 text-amber-300 group-hover:rotate-12 transition-transform duration-300" />
           <span>Dice Tray</span>
           {history.length > 0 && (
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              {history.length}
+            </span>
           )}
         </button>
       </div>

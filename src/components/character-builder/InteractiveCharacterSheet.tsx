@@ -13,7 +13,6 @@ import {
   Share2,
   Download,
   RotateCcw,
-  Sparkles,
   Plus,
   Minus,
   Trash2,
@@ -28,7 +27,7 @@ import {
   Backpack,
   BookmarkPlus
 } from 'lucide-react';
-import { D20GothicIcon, CrossedSwords, DragonShield } from '../GothicIcons';
+import { D20GothicIcon, CrossedSwords, DragonShield, ArcaneSigil, SpellTome } from '../GothicIcons';
 import { PrintableCharacterSheet } from './PrintableCharacterSheet';
 
 interface InteractiveCharacterSheetProps {
@@ -891,7 +890,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
           <div className="rounded-2xl border border-stone-800 bg-stone-900/80 p-4 space-y-3 print-card">
             <div className="flex items-center justify-between">
               <h3 className="font-serif text-sm font-bold text-stone-200 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" />
+                <ArcaneSigil className="w-4 h-4 text-amber-400" />
                 <span>
                   Skills ({derived.rules.effectiveSkills.length} Prof
                   {derived.rules.effectiveExpertSkills.length > 0 ? ` · ${derived.rules.effectiveExpertSkills.length} Exp` : ''})
@@ -974,7 +973,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
             <div className="rounded-2xl border border-violet-900/50 bg-stone-900/80 p-4 space-y-4 print-card">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-3">
                 <h3 className="font-serif text-sm font-bold text-violet-200 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-violet-400" />
+                  <SpellTome className="w-4 h-4 text-violet-400" />
                   <span>Spellcasting & Grimoire</span>
                 </h3>
 

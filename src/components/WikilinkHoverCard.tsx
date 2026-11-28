@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ArchiveEntry } from '../types/archive';
 import { getSourceBadgeInfo, getRarityColor, cleanFlavorText, getSpellLevelLabel } from '../utils/archiveUtils';
-import { BookOpen, Sparkles, Sword, Shield, ExternalLink, Flame, Sun } from 'lucide-react';
-import { GothicBat, DragonShield } from './GothicIcons';
+import { BookOpen, Sword, Shield, ExternalLink, Flame, Sun } from 'lucide-react';
+import { GothicBat, DragonShield, SpellTome } from './GothicIcons';
 
 interface WikilinkHoverCardProps {
   entry: ArchiveEntry;
@@ -53,7 +53,7 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
   const getCategoryIcon = () => {
     switch (entry.category) {
       case 'spells':
-        return <Sparkles className="w-3.5 h-3.5 text-violet-400" />;
+        return <SpellTome className="w-3.5 h-3.5 text-violet-400" />;
       case 'monsters':
         return <GothicBat className="w-3.5 h-3.5 text-rose-400" />;
       case 'items':

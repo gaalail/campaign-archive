@@ -12,7 +12,8 @@ import { PantheonCatalogue } from './components/PantheonCatalogue';
 import { ChangelogModal } from './components/ChangelogModal';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { DiceProvider } from './components/DiceRoller';
-import { Sparkles, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { QuillScroll } from './components/GothicIcons';
 
 export type AppView = 'reader' | 'builder' | 'graph' | 'items' | 'campaigns' | 'pantheons' | 'spells' | 'monsters' | 'companions';
 
@@ -184,19 +185,19 @@ export default function App() {
 
   return (
     <DiceProvider>
-      <div className="min-h-screen bg-slate-950 text-slate-100 print:bg-white print:text-black">
+      <div className="min-h-screen bg-stone-950 text-stone-100 print:bg-white print:text-black">
         {/* Mobile top bar */}
         <div className="fixed top-3 left-3 right-3 z-50 flex items-center justify-between pointer-events-none md:hidden print:hidden">
           <div className="flex items-center gap-2">
             <button
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 pointer-events-auto text-xs font-serif font-semibold text-stone-200 shadow-lg cursor-pointer"
+              className="rounded-lg border border-stone-700 bg-stone-900 px-3 py-2 pointer-events-auto text-xs font-sans font-semibold text-stone-200 shadow-lg cursor-pointer whitespace-nowrap shrink-0"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation"
             >
               Menu
             </button>
             <button
-              className="rounded-lg border border-amber-900/60 bg-slate-900 px-3 py-2 pointer-events-auto text-xs font-serif font-semibold text-amber-300 shadow-lg flex items-center gap-1.5 cursor-pointer"
+              className="rounded-lg border border-amber-900/60 bg-stone-900 px-3 py-2 pointer-events-auto text-xs font-sans font-semibold text-amber-300 shadow-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               onClick={() => setCommandPaletteOpen(true)}
               aria-label="Quick search"
             >
@@ -205,10 +206,10 @@ export default function App() {
             </button>
           </div>
           <button
-            className="rounded-lg border border-amber-900/60 bg-stone-900 px-3 py-2 pointer-events-auto text-xs font-serif font-semibold text-amber-300 shadow-lg flex items-center gap-1.5 cursor-pointer"
+            className="rounded-lg border border-amber-900/60 bg-stone-900 px-3 py-2 pointer-events-auto text-xs font-sans font-semibold text-amber-300 shadow-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             onClick={() => setChangelogOpen(true)}
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+            <QuillScroll className="w-3.5 h-3.5 text-amber-400" />
             <span>What's New</span>
           </button>
         </div>

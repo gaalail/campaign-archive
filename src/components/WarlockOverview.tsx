@@ -1,5 +1,6 @@
 import React from 'react';
-import { ChevronRight, Layers, ScrollText, Sparkles, Wand2 } from 'lucide-react';
+import { ChevronRight, ScrollText, Wand2 } from 'lucide-react';
+import { HeraldicBanner, LanternIcon } from './GothicIcons';
 import { ArchiveEntry } from '../types/archive';
 
 interface WarlockOverviewProps {
@@ -69,7 +70,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
               onClick={() => onNavigate(subclassIndex.id)}
               className="px-2.5 py-1.5 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/50 text-xs font-medium text-amber-300 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Layers className="w-3.5 h-3.5 text-amber-400" />
+              <HeraldicBanner className="w-3.5 h-3.5 text-amber-400" />
               <span>Patrons Catalogue</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -79,7 +80,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
             onClick={() => onNavigate('companions')}
             className="px-2.5 py-1.5 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/50 text-xs font-medium text-stone-200 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+            <LanternIcon className="w-3.5 h-3.5 text-violet-400" />
             <span>Familiars &amp; Companions</span>
           </button>
         </div>
