@@ -73,6 +73,35 @@ export function getCreatureXp(entry: ArchiveEntry): number {
   return 0;
 }
 
+export function getCreatureInitiativeMod(entry: ArchiveEntry): number {
+  const body = entry.body || '';
+  const inlineMatch = body.match(/\bDex\s+(\d+)(?:\s*\(([+-]?\d+)\))?/i);
+  if (inlineMatch) {
+    if (inlineMatch[2]) return parseInt(inlineMatch[2], 10) || 0;
+    const score = parseInt(inlineMatch[1], 10);
+    if (!isNaN(score)) return Math.floor((score - 10) / 2);
+  }
+  const tableLines = body.split(/\r?\n/);
+  for (let i = 0; i < tableLines.length; i++) {
+    if (tableLines[i].includes('| STR |') || tableLines[i].includes('|STR|')) {
+      for (let j = i + 1; j < tableLines.length && j < i + 4; j++) {
+        const row = tableLines[j].trim();
+        if (row.startsWith('|') && !row.includes('---') && !row.includes('STR')) {
+          const cells = row.split('|').map(c => c.trim()).filter(Boolean);
+          if (cells.length >= 2) {
+            const modMatch = cells[1].match(/\(([+-]?\d+)\)/);
+            if (modMatch) return parseInt(modMatch[1], 10) || 0;
+            const scoreMatch = cells[1].match(/(\d+)/);
+            if (scoreMatch) return Math.floor((parseInt(scoreMatch[1], 10) - 10) / 2);
+          }
+        }
+      }
+      break;
+    }
+  }
+  return 0;
+}
+
 const MULTIPLIER_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
 
 export function getEncounterMultiplier(monsterCount: number, partySize: number): number {
@@ -106,6 +135,7 @@ export interface EncounterSummary {
     deadly: number;
   };
   difficulty: EncounterDifficulty;
+  progressPct: number;
 }
 
 export function evaluateEncounter(
@@ -138,13 +168,19 @@ export function evaluateEncounter(
     else difficulty = 'Trivial';
   }
 
+  const progressPct =
+    thresholds.deadly > 0
+      ? Math.max(0, Math.min(100, Math.round((adjustedXp / thresholds.deadly) * 100)))
+      : 0;
+
   return {
     totalMonsters,
     rawXp,
     multiplier,
     adjustedXp,
     thresholds,
-    difficulty
+    difficulty,
+    progressPct
   };
 }
 
@@ -155,6 +191,7 @@ export interface StoredEncounterState {
 }
 
 const ENCOUNTER_STORAGE_KEY = 'codex_encounter_roster';
+const ENCOUNTER_EVENT = 'codex-encounter-changed';
 
 const DEFAULT_ENCOUNTER_STATE: StoredEncounterState = {
   partySize: 4,
@@ -187,25 +224,49 @@ function readStoredEncounter(): StoredEncounterState {
   }
 }
 
+function writeStoredEncounter(next: StoredEncounterState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ENCOUNTER_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent(ENCOUNTER_EVENT));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function useEncounterBuilder() {
   const [state, setState] = useState<StoredEncounterState>(() => readStoredEncounter());
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(ENCOUNTER_STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [state]);
+    const sync = () => {
+      const latest = readStoredEncounter();
+      setState(prev =>
+        JSON.stringify(prev) === JSON.stringify(latest) ? prev : latest
+      );
+    };
+    window.addEventListener(ENCOUNTER_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(ENCOUNTER_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
+
+  const updateEncounter = (updater: (prev: StoredEncounterState) => StoredEncounterState) => {
+    const current = readStoredEncounter();
+    const next = updater(current);
+    setState(next);
+    writeStoredEncounter(next);
+  };
 
   const setPartySize = (partySize: number) =>
-    setState(prev => ({ ...prev, partySize: Math.max(1, Math.min(12, partySize)) }));
+    updateEncounter(prev => ({ ...prev, partySize: Math.max(1, Math.min(12, partySize)) }));
 
   const setPartyLevel = (partyLevel: number) =>
-    setState(prev => ({ ...prev, partyLevel: Math.max(1, Math.min(20, partyLevel)) }));
+    updateEncounter(prev => ({ ...prev, partyLevel: Math.max(1, Math.min(20, partyLevel)) }));
 
   const addMonster = (id: string) => {
-    setState(prev => {
+    updateEncounter(prev => {
       const existing = prev.items.find(i => i.id === id);
       if (existing) {
         return {
@@ -218,9 +279,13 @@ export function useEncounterBuilder() {
   };
 
   const setMonsterCount = (id: string, count: number) => {
-    setState(prev => {
+    updateEncounter(prev => {
       if (count <= 0) {
         return { ...prev, items: prev.items.filter(i => i.id !== id) };
+      }
+      const existing = prev.items.find(i => i.id === id);
+      if (!existing) {
+        return { ...prev, items: [...prev.items, { id, count: Math.min(20, count) }] };
       }
       return {
         ...prev,
@@ -229,7 +294,7 @@ export function useEncounterBuilder() {
     });
   };
 
-  const clearEncounter = () => setState(prev => ({ ...prev, items: [] }));
+  const clearEncounter = () => updateEncounter(prev => ({ ...prev, items: [] }));
 
   return {
     partySize: state.partySize,

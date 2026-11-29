@@ -362,14 +362,22 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanLabel = label.trim() || formula.trim();
     const cleanFormula = formula.trim();
     if (!cleanFormula) return;
-    setMacros(prev => [
-      {
-        id: `macro-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        label: cleanLabel,
-        formula: cleanFormula
-      },
-      ...prev
-    ]);
+    setMacros(prev => {
+      const duplicate = prev.some(
+        m =>
+          m.formula.trim().toLowerCase() === cleanFormula.toLowerCase() &&
+          m.label.trim().toLowerCase() === cleanLabel.toLowerCase()
+      );
+      if (duplicate) return prev;
+      return [
+        {
+          id: `macro-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          label: cleanLabel,
+          formula: cleanFormula
+        },
+        ...prev
+      ];
+    });
   };
 
   const deleteMacro = (id: string) => {
@@ -395,8 +403,8 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
     >
       {children}
 
-      {/* Floating Roll Result HUD / Toast */}
-      {showToast && lastRoll && (
+      {/* Floating Roll Result HUD / Toast (hidden while Dice Tray modal is open so rolls render inside the tray instead of behind backdrop) */}
+      {!trayOpen && showToast && lastRoll && (
         <div className="fixed bottom-20 right-4 z-50 max-w-sm w-80 animate-in slide-in-from-bottom-4 duration-200 print:hidden">
           <div className={`p-4 rounded-xl border shadow-xl backdrop-blur-md transition-colors ${
             lastRoll.isCritSuccess
@@ -536,6 +544,7 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
           isOpen={trayOpen}
           onClose={() => setTrayOpen(false)}
           onRoll={(f, l, a) => roll(f, l, a)}
+          lastRoll={lastRoll}
           history={history}
           macros={macros}
           onSaveMacro={saveMacro}
@@ -551,6 +560,7 @@ interface DiceTrayModalProps {
   isOpen: boolean;
   onClose: () => void;
   onRoll: (formula: string, label?: string, adv?: 'normal' | 'advantage' | 'disadvantage') => void;
+  lastRoll: DiceRollResult | null;
   history: DiceRollResult[];
   macros: SavedRollMacro[];
   onSaveMacro: (label: string, formula: string) => void;
@@ -562,6 +572,7 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
   isOpen,
   onClose,
   onRoll,
+  lastRoll,
   history,
   macros,
   onSaveMacro,
@@ -573,6 +584,14 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
   const [modifier, setModifier] = useState<number>(0);
   const [advMode, setAdvMode] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
   const [activeTab, setActiveTab] = useState<'roller' | 'macros' | 'history'>('roller');
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const showSavedFeedback = (msg: string) => {
+    setSavedNotice(msg);
+    window.setTimeout(() => {
+      setSavedNotice(prev => (prev === msg ? null : prev));
+    }, 2200);
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -608,16 +627,18 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
     e.preventDefault();
     if (!customFormula.trim()) return;
     onRoll(customFormula.trim(), macroLabel.trim() || customFormula.trim(), advMode);
-    setCustomFormula('');
-    setMacroLabel('');
   };
 
   const handleSaveCurrentMacro = () => {
     if (!customFormula.trim()) return;
-    onSaveMacro(macroLabel.trim() || customFormula.trim(), customFormula.trim());
-    setCustomFormula('');
-    setMacroLabel('');
-    setActiveTab('macros');
+    const label = macroLabel.trim() || customFormula.trim();
+    const alreadyExists = macros.some(
+      m =>
+        m.formula.trim().toLowerCase() === customFormula.trim().toLowerCase() &&
+        m.label.trim().toLowerCase() === label.toLowerCase()
+    );
+    onSaveMacro(label, customFormula.trim());
+    showSavedFeedback(alreadyExists ? 'Macro already saved' : `Saved "${label}"`);
   };
 
   return (
@@ -694,6 +715,79 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Live Roll Result Banner inside Tray */}
+        {lastRoll && (
+          <div
+            className={`px-4 py-2.5 border-b flex items-center justify-between gap-3 transition-colors ${
+              lastRoll.isCritSuccess
+                ? 'bg-amber-950/50 border-amber-600/60'
+                : lastRoll.isCritFail
+                ? 'bg-rose-950/50 border-rose-700/60'
+                : 'bg-stone-950/90 border-stone-800'
+            }`}
+          >
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-2">
+                <span className="font-fantasy font-bold text-2xl text-amber-200 tabular-nums">
+                  {lastRoll.total}
+                </span>
+                <span className="text-xs font-sans font-semibold text-stone-200 truncate">
+                  {lastRoll.label || lastRoll.formula}
+                </span>
+                {lastRoll.isCritSuccess && (
+                  <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/40 shrink-0">
+                    Nat 20
+                  </span>
+                )}
+                {lastRoll.isCritFail && (
+                  <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-rose-300 bg-rose-500/20 px-1.5 py-0.5 rounded border border-rose-500/40 shrink-0">
+                    Nat 1
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] font-mono text-stone-400 truncate">
+                {lastRoll.d20Rolls
+                  ? `[${lastRoll.d20Rolls[0]}, ${lastRoll.d20Rolls[1]}] (${lastRoll.advantageMode})${
+                      lastRoll.modifier !== 0
+                        ? ` ${lastRoll.modifier >= 0 ? `+ ${lastRoll.modifier}` : `- ${Math.abs(lastRoll.modifier)}`}`
+                        : ''
+                    }`
+                  : lastRoll.breakdownText || `[${lastRoll.rolls.join(' + ')}]`}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const lbl = lastRoll.label || lastRoll.formula;
+                  onSaveMacro(lbl, lastRoll.formula);
+                  showSavedFeedback(`Saved "${lbl}"`);
+                }}
+                title="Save roll as macro"
+                aria-label="Save roll as macro"
+                className="p-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-stone-300 hover:text-amber-300 border border-stone-800 transition-colors cursor-pointer"
+              >
+                <BookmarkPlus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onRoll(lastRoll.formula, lastRoll.label, lastRoll.advantageMode)}
+                className="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-300 border border-stone-700 text-xs font-sans font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reroll</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {savedNotice && (
+          <div className="px-4 py-1.5 bg-emerald-950/60 border-b border-emerald-800/50 text-[11px] font-sans text-emerald-300 font-medium">
+            {savedNotice}
+          </div>
+        )}
 
         {/* Content Body */}
         {activeTab === 'roller' ? (
@@ -842,9 +936,28 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
           </div>
         ) : activeTab === 'macros' ? (
           <div className="p-4 space-y-3 overflow-y-auto max-h-[60vh]">
-            <div className="flex items-center justify-between pb-2 border-b border-stone-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-800">
               <span className="text-xs font-sans text-stone-300 font-semibold">Saved Roll Macros</span>
-              <span className="text-[11px] text-stone-400 font-sans">1-click compound rolls</span>
+              <div className="flex items-center gap-1 bg-stone-950 p-0.5 rounded-lg border border-stone-800 text-[10px] font-sans">
+                {(['normal', 'advantage', 'disadvantage'] as const).map(m => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setAdvMode(m)}
+                    className={`px-2 py-0.5 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      advMode === m
+                        ? m === 'advantage'
+                          ? 'bg-emerald-600 text-stone-950 font-bold'
+                          : m === 'disadvantage'
+                          ? 'bg-rose-600 text-stone-950 font-bold'
+                          : 'bg-amber-600 text-stone-950 font-bold'
+                        : 'text-stone-400 hover:text-stone-200'
+                    }`}
+                  >
+                    {m === 'normal' ? 'Norm' : m === 'advantage' ? 'Adv' : 'Dis'}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {macros.length === 0 ? (
@@ -938,7 +1051,11 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                       </span>
                       <button
                         type="button"
-                        onClick={() => onSaveMacro(h.label || h.formula, h.formula)}
+                        onClick={() => {
+                          const lbl = h.label || h.formula;
+                          onSaveMacro(lbl, h.formula);
+                          showSavedFeedback(`Saved "${lbl}"`);
+                        }}
                         title="Save roll as macro"
                         aria-label={`Save ${h.formula} as macro`}
                         className="p-1 text-stone-400 hover:text-amber-300 cursor-pointer"

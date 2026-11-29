@@ -290,6 +290,7 @@ export default function App() {
               onSelectMonster={navigate}
               initialTab={view === 'companions' ? 'companions' : 'monsters'}
               initialCampaign={routeParams.campaign || 'all'}
+              initialWorkbenchOpen={routeParams.workbench === '1'}
             />
           )}
           {view === 'builder' && (

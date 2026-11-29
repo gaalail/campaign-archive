@@ -65,8 +65,15 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
         closePopover(0);
       }
     };
+    const onDismiss = () => closePopover(0);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onDismiss, true);
+    window.addEventListener('resize', onDismiss);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onDismiss, true);
+      window.removeEventListener('resize', onDismiss);
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -239,6 +246,7 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
       onMouseLeave={handleMouseLeave}
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
+      onClickCapture={() => closePopover(0)}
       className="inline"
     >
       {children}

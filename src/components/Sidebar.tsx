@@ -16,6 +16,7 @@ import {
   User,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Flame,
   Network,
   X,
@@ -68,7 +69,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     classOptions: false
   });
 
-  const { pinnedEntries, unpin, clearPins } = usePinnedEntries();
+  const { pinnedEntries, unpin, movePin, clearPins } = usePinnedEntries();
 
   const toggleSection = (section: string) => {
     setOpenSections(prev => ({ ...prev, [section]: !prev[section] }));
@@ -341,7 +342,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     Pin spells, monsters, items, deities, or rules from any page for instant mid-session access.
                   </p>
                 ) : (
-                  pinnedEntries.map(pe => (
+                  pinnedEntries.map((pe, idx) => (
                     <div
                       key={pe.id}
                       className={`group flex items-center justify-between gap-1 rounded-lg px-2 py-1 transition-colors ${
@@ -363,15 +364,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           {pe.category.replace(/-/g, ' ')}
                         </div>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => unpin(pe.id)}
-                        aria-label={`Unpin ${pe.title}`}
-                        title="Unpin"
-                        className="p-1 text-stone-400 hover:text-rose-300 rounded cursor-pointer shrink-0"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
+                      <div className="flex items-center shrink-0">
+                        {pinnedEntries.length > 1 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => movePin(pe.id, 'up')}
+                              disabled={idx === 0}
+                              aria-label={`Move ${pe.title} up`}
+                              title="Move up"
+                              className="p-0.5 text-stone-400 hover:text-amber-300 disabled:opacity-30 disabled:cursor-not-allowed rounded cursor-pointer"
+                            >
+                              <ChevronUp className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => movePin(pe.id, 'down')}
+                              disabled={idx === pinnedEntries.length - 1}
+                              aria-label={`Move ${pe.title} down`}
+                              title="Move down"
+                              className="p-0.5 text-stone-400 hover:text-amber-300 disabled:opacity-30 disabled:cursor-not-allowed rounded cursor-pointer"
+                            >
+                              <ChevronDown className="w-3 h-3" />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => unpin(pe.id)}
+                          aria-label={`Unpin ${pe.title}`}
+                          title="Unpin"
+                          className="p-1 text-stone-400 hover:text-rose-300 rounded cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}

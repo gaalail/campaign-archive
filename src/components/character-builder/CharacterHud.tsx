@@ -14,7 +14,7 @@ interface CharacterHudProps {
   selectedBackground: ArchiveEntry | null;
   selectedDeity?: ArchiveEntry | null;
   derived: DerivedStats;
-  onJumpToStep: (step: number) => void;
+  onJumpToStep: (step: number, sectionId?: string) => void;
 }
 
 export const CharacterHud: React.FC<CharacterHudProps> = ({
@@ -96,7 +96,7 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
                     <span aria-hidden="true" className="text-stone-400 hidden md:inline">·</span>
                     <button
                       type="button"
-                      onClick={() => onJumpToStep(2)}
+                      onClick={() => onJumpToStep(2, 'builder-section-deity')}
                       title="Jump to Step 2: Patron Deity"
                       className="text-amber-300/90 hover:text-amber-200 hover:underline underline-offset-4 hidden md:inline cursor-pointer"
                     >

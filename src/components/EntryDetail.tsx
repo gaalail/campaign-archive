@@ -47,7 +47,10 @@ import {
   Network,
   User,
   ArrowUpDown,
-  List
+  List,
+  Plus,
+  Minus,
+  Users
 } from 'lucide-react';
 import {
   GothicRaven,
@@ -69,6 +72,7 @@ import {
 import { DeitySymbolCrest } from './DeitySymbolCrest';
 import { SpellUpcastBar } from './SpellUpcastBar';
 import { PinToggleButton } from './PinToggleButton';
+import { useEncounterBuilder } from '../utils/encounterUtils';
 
 function stripDuplicateDivineProfile(body: string): string {
   return body
@@ -99,6 +103,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   const [optionSearch, setOptionSearch] = useState<string>('');
   const [activeHeadingSlug, setActiveHeadingSlug] = useState<string>('');
   const [mobileOutlineOpen, setMobileOutlineOpen] = useState<boolean>(false);
+  const encounter = useEncounterBuilder();
 
   // Whenever entry changes, reset activeTab to 'content' and handle anchor jump
   useEffect(() => {
@@ -193,6 +198,10 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
   const isMonster = hasCreatureStatblock(entry);
   const isCompanion = isCompanionEntry(entry);
+  const stagedEncounterCount = isMonster && !isCompanion
+    ? (encounter.items.find(i => i.id === entry.id)?.count || 0)
+    : 0;
+  const totalEncounterMonsters = encounter.items.reduce((sum, item) => sum + item.count, 0);
   const isMonsterIndex = entry.id === 'monsters/index' || entry.id === 'monsters' || (entry.category === 'monsters' && entry.id.endsWith('/index'));
   const isRace = entry.category === 'races' && !entry.id.endsWith('/index');
   const isBackground = entry.category === 'backgrounds' && !entry.id.endsWith('/index');
@@ -585,9 +594,55 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 </button>
               )}
 
-              {/* Synergistic Connector: Knowledge Graph Focus & Session Prep Pin */}
+              {/* Synergistic Connector: Encounter Workbench, Knowledge Graph Focus & Session Prep Pin */}
               {!isHome && (
                 <>
+                  {isMonster && !isCompanion && (
+                    <>
+                      {stagedEncounterCount > 0 ? (
+                        <div className="inline-flex items-center gap-1 rounded-lg bg-amber-950/40 border border-amber-700/60 px-2 py-1 text-xs font-sans">
+                          <button
+                            type="button"
+                            onClick={() => encounter.setMonsterCount(entry.id, stagedEncounterCount - 1)}
+                            aria-label={`Remove one ${entry.title} from encounter`}
+                            className="p-0.5 rounded hover:bg-stone-800 text-amber-200 cursor-pointer"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="font-mono tabular-nums font-bold text-amber-300 px-1 whitespace-nowrap">
+                            {stagedEncounterCount} in Encounter
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => encounter.addMonster(entry.id)}
+                            aria-label={`Add one more ${entry.title} to encounter`}
+                            className="p-0.5 rounded hover:bg-stone-800 text-amber-200 cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => encounter.addMonster(entry.id)}
+                          className="px-3 py-1.5 rounded-lg bg-stone-950 hover:bg-amber-500/20 border border-stone-800 hover:border-amber-500/60 text-xs font-sans font-semibold text-amber-300 hover:text-amber-200 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add to Encounter</span>
+                        </button>
+                      )}
+                      {totalEncounterMonsters > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('monsters?workbench=1')}
+                          className="px-3 py-1.5 rounded-lg bg-stone-950 hover:bg-stone-800 border border-amber-900/50 hover:border-amber-500/60 text-xs font-sans font-medium text-amber-200 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <Users className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Workbench ({totalEncounterMonsters})</span>
+                        </button>
+                      )}
+                    </>
+                  )}
                   <PinToggleButton entryId={entry.id} entryTitle={entry.title} />
                   <button
                     onClick={() => onNavigate(`graph?focus=${encodeURIComponent(entry.id)}`)}

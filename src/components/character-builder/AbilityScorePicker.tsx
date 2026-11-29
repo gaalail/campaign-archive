@@ -137,7 +137,7 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
   }, [selectedFeatEntries]);
 
   return (
-    <div className="space-y-6">
+    <div id="builder-section-abilities" className="scroll-mt-20 space-y-6">
       {/* Header & Mode Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-800 pb-4">
         <div>
@@ -334,7 +334,7 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
       </div>
 
       {/* Racial / Ancestry Modifiers Panel */}
-      <div className="p-4 rounded-xl bg-stone-950 border border-stone-800 space-y-3">
+      <div id="builder-section-ancestry-asi" className="scroll-mt-20 p-4 rounded-xl bg-stone-950 border border-stone-800 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ArcaneSigil className="w-4 h-4 text-amber-400 shrink-0" />
@@ -469,7 +469,7 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
       </div>
 
       {/* Multi-Feat Selection Section */}
-      <div className="p-4 rounded-xl bg-stone-950 border border-stone-800 space-y-4">
+      <div id="builder-section-feats" className="scroll-mt-20 p-4 rounded-xl bg-stone-950 border border-stone-800 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-900 pb-3">
           <div>
             <h3 className="font-serif text-sm font-bold text-stone-100 flex items-center gap-2">

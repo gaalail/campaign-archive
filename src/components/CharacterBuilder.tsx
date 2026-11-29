@@ -2,8 +2,9 @@ import React, { useReducer, useState, useMemo, useEffect, useRef } from 'react';
 import { archiveDb, getSubclassesForClass, getEntryById, getAllDeities, getDeitiesForCampaign, getCampaignDisplayName, CLASS_OPTION_POOL_META, getSubclassTerminology, isSubclassAlignedWithDeity, resolveDeityOathEntry } from '../utils/archiveUtils';
 import { ArchiveEntry } from '../types/archive';
 import { characterReducer } from './character-builder/characterReducer';
-import { INITIAL_CHARACTER_STATE, CharacterState, AbilityKey, SavedCharacterRecord } from './character-builder/types';
+import { INITIAL_CHARACTER_STATE, CharacterState, AbilityKey, SavedCharacterRecord, POINT_BUY_COSTS } from './character-builder/types';
 import { calculateDerivedStats } from './character-builder/builderUtils';
+import { getFeatMetadata } from './character-builder/rulesEngine';
 import { CharacterHud } from './character-builder/CharacterHud';
 import { RuleInspectorDrawer } from './character-builder/RuleInspectorDrawer';
 import { AbilityScorePicker } from './character-builder/AbilityScorePicker';
@@ -509,7 +510,30 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
     setTimeout(() => setRosterMessage(null), 2600);
   };
 
+  const clearSearchFilters = () => {
+    setRaceSearch('');
+    setClassSearch('');
+    setSubclassSearch('');
+    setStyleSearch('');
+    setBackgroundSearch('');
+    setClassOptSearch('');
+    setClassOptPoolFilter('all');
+    setDeitySearch('');
+    setSpellSearch('');
+    setSpellLevelFilter('all');
+  };
+
+  const jumpToStep = (step: number, sectionId?: string) => {
+    dispatch({ type: 'SET_STEP', payload: step });
+    if (sectionId) {
+      window.setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  };
+
   const loadFromRoster = (record: SavedCharacterRecord) => {
+    clearSearchFilters();
     dispatch({ type: 'LOAD_STATE', payload: { ...record.state, id: record.id, step: 6 } });
     setShowRoster(false);
   };
@@ -519,6 +543,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
   };
 
   const startNewCharacter = () => {
+    clearSearchFilters();
     dispatch({ type: 'RESET' });
     setShowRoster(false);
   };
@@ -531,8 +556,15 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
         if (parsed && typeof parsed === 'object') {
-          dispatch({ type: 'LOAD_STATE', payload: { ...parsed, step: 6 } });
+          const cleanId =
+            typeof parsed.id === 'string' && parsed.id.trim()
+              ? parsed.id
+              : `hero_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          clearSearchFilters();
+          dispatch({ type: 'LOAD_STATE', payload: { ...parsed, id: cleanId, step: 6 } });
           setShowRoster(false);
+          setRosterMessage(`Imported "${parsed.name || 'Hero'}" to interactive sheet.`);
+          setTimeout(() => setRosterMessage(null), 2600);
         }
       } catch {
         setRosterMessage('Could not parse JSON character file.');
@@ -556,7 +588,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
   };
 
   const readinessIssues = useMemo(() => {
-    const issues: Array<{ id: string; label: string; detail: string; step: number }> = [];
+    const issues: Array<{ id: string; label: string; detail: string; step: number; sectionId?: string }> = [];
     if (!selectedRace) {
       issues.push({ id: 'race', label: 'Ancestry Unset', detail: 'Choose a player race in Step 1.', step: 1 });
     }
@@ -572,7 +604,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           id: 'class-skills',
           label: `${neededClassSkills - pickedClassSkills} Class Skill${neededClassSkills - pickedClassSkills > 1 ? 's' : ''} Remaining`,
           detail: `${pickedClassSkills}/${neededClassSkills} selected in Step 2.`,
-          step: 2
+          step: 2,
+          sectionId: 'builder-section-class-skills'
         });
       }
 
@@ -597,7 +630,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           id: 'fighting-style',
           label: 'Fighting Style Unselected',
           detail: 'Choose a combat style in Step 3.',
-          step: 3
+          step: 3,
+          sectionId: 'builder-section-fighting-style'
         });
       }
     }
@@ -612,7 +646,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           id: 'bg-skills',
           label: `${totalBgMax - pickedBg} Background Skill${totalBgMax - pickedBg > 1 ? 's' : ''} Remaining`,
           detail: `${pickedBg}/${totalBgMax} selected in Step 4.`,
-          step: 4
+          step: 4,
+          sectionId: 'builder-section-bg-skills'
         });
       }
     }
@@ -623,7 +658,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
         id: 'class-opts',
         label: `${rem} ${derived.classOptionsLabel || 'Class Option'}${rem > 1 ? 's' : ''} Remaining`,
         detail: `${selectedClassOptions.length}/${derived.classOptionsKnown} selected in Step 4.`,
-        step: 4
+        step: 4,
+        sectionId: 'builder-section-class-options'
       });
     }
 
@@ -635,7 +671,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           id: 'cantrips',
           label: `${derived.cantripsKnown - pickedCantrips} Cantrip${derived.cantripsKnown - pickedCantrips > 1 ? 's' : ''} Remaining`,
           detail: `${pickedCantrips}/${derived.cantripsKnown} chosen in Step 4.`,
-          step: 4
+          step: 4,
+          sectionId: 'builder-section-spells'
         });
       }
       const spellTarget = derived.spellsKnown ?? derived.preparedSpellLimit;
@@ -644,7 +681,50 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           id: 'spells',
           label: `${spellTarget - pickedLeveled} Spell${spellTarget - pickedLeveled > 1 ? 's' : ''} Unselected`,
           detail: `${pickedLeveled}/${spellTarget} chosen in Step 4.`,
-          step: 4
+          step: 4,
+          sectionId: 'builder-section-spells'
+        });
+      }
+    }
+
+    if (state.abilityMode === 'pointbuy') {
+      const abilities: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+      const spent = abilities.reduce((sum, key) => sum + (POINT_BUY_COSTS[state.baseAbilities[key] || 8] ?? 0), 0);
+      const remaining = 27 - spent;
+      if (remaining > 0) {
+        issues.push({
+          id: 'point-buy',
+          label: `${remaining} Point Buy Point${remaining > 1 ? 's' : ''} Unspent`,
+          detail: `${spent}/27 points allocated in Step 5.`,
+          step: 5,
+          sectionId: 'builder-section-abilities'
+        });
+      }
+    }
+
+    if (state.asiSystem === 'racial' && derived.rules.raceProfile.asiChoice) {
+      const spec = derived.rules.raceProfile.asiChoice;
+      const pickedCount = (state.racialChoiceAbilities || []).filter(k => spec.allowed.includes(k)).length;
+      if (pickedCount < spec.count) {
+        issues.push({
+          id: 'racial-asi',
+          label: `${spec.count - pickedCount} Ancestry Ability Choice${spec.count - pickedCount > 1 ? 's' : ''} Remaining`,
+          detail: `${pickedCount}/${spec.count} selected in Step 5.`,
+          step: 5,
+          sectionId: 'builder-section-ancestry-asi'
+        });
+      }
+    }
+
+    for (const feat of selectedFeats) {
+      const meta = getFeatMetadata(feat);
+      if (meta.asiChoice && !state.featAbilityChoices?.[feat.id]) {
+        issues.push({
+          id: `feat-asi-${feat.id}`,
+          label: `${feat.title}: +1 Ability Unset`,
+          detail: 'Pick an ability increase for this feat in Step 5.',
+          step: 5,
+          sectionId: 'builder-section-feats'
         });
       }
     }
@@ -658,10 +738,16 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
     selectedBackground,
     selectedClassOptions.length,
     selectedSpells,
+    selectedFeats,
     subclasses.length,
     derived,
     state.classSkillChoices,
-    state.backgroundSkillChoices
+    state.backgroundSkillChoices,
+    state.abilityMode,
+    state.baseAbilities,
+    state.asiSystem,
+    state.racialChoiceAbilities,
+    state.featAbilityChoices
   ]);
 
   const openInspector = (entry: ArchiveEntry) => {
@@ -893,7 +979,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           selectedBackground={selectedBackground}
           selectedDeity={selectedDeity}
           derived={derived}
-          onJumpToStep={(s) => dispatch({ type: 'SET_STEP', payload: s })}
+          onJumpToStep={jumpToStep}
         />
       )}
 
@@ -1228,7 +1314,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               </div>
 
               {/* Class Starting Skill Picker */}
-              <div className="space-y-2">
+              <div id="builder-section-class-skills" className="scroll-mt-20 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-serif font-semibold text-stone-200">
                     {derived.rules.classProg.skillChoice.label}
@@ -1297,7 +1383,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           )}
 
           {/* Optional Campaign & Patron Deity Selector */}
-          <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-4 space-y-3.5">
+          <div id="builder-section-deity" className="scroll-mt-20 rounded-xl border border-stone-800 bg-stone-950/80 p-4 space-y-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <PantheonCrest className="w-4 h-4 text-amber-400 shrink-0" />
@@ -1625,7 +1711,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           )}
 
           {/* Fighting Styles Picker (30 archive styles) */}
-          <div className="rounded-xl border border-stone-800 bg-stone-950/80 p-4 space-y-3">
+          <div id="builder-section-fighting-style" className="scroll-mt-20 rounded-xl border border-stone-800 bg-stone-950/80 p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Swords className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -1800,7 +1886,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             </div>
             {/* Automated Background Benefits & Choices */}
             {derived.rules.bgProfile && (
-              <div className="rounded-xl border border-amber-900/40 bg-stone-950/90 p-4 space-y-3">
+              <div id="builder-section-bg-skills" className="scroll-mt-20 rounded-xl border border-amber-900/40 bg-stone-950/90 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-900 pb-2">
                   <div>
                     <h3 className="font-serif text-sm font-bold text-amber-200">
@@ -1889,7 +1975,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
           {/* Class Options Pool (Invocations, Maneuvers, Metamagic, Disciplines, etc.) */}
           {classOptionsForClass.length > 0 && (
-            <div className="rounded-xl border border-cyan-900/40 bg-stone-950/80 p-4 space-y-3">
+            <div id="builder-section-class-options" className="scroll-mt-20 rounded-xl border border-cyan-900/40 bg-stone-950/80 p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="font-serif text-sm font-bold text-cyan-200 flex items-center gap-2">
@@ -2008,7 +2094,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           )}
 
           {/* Spellbook Picker */}
-          <div className="rounded-xl border border-violet-900/40 bg-stone-950/80 p-4 space-y-3">
+          <div id="builder-section-spells" className="scroll-mt-20 rounded-xl border border-violet-900/40 bg-stone-950/80 p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="font-serif text-sm font-bold text-violet-200 flex items-center gap-2">
@@ -2227,7 +2313,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   <button
                     key={issue.id}
                     type="button"
-                    onClick={() => dispatch({ type: 'SET_STEP', payload: issue.step })}
+                    onClick={() => jumpToStep(issue.step, issue.sectionId)}
                     className="p-2.5 rounded-lg border border-stone-800 bg-stone-900/80 hover:border-amber-500/60 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer group"
                   >
                     <div className="min-w-0">

@@ -927,8 +927,22 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
     );
   };
 
+  const clearUrlCampaignParam = () => {
+    if (typeof window === 'undefined' || hideCampaignSelector) return;
+    const h = window.location.hash;
+    if (h.includes('campaign=')) {
+      const cleaned = h
+        .replace(/([?&])campaign=[^&]*&?/g, (_, sep) => sep)
+        .replace(/[?&]$/, '');
+      window.history.replaceState(null, '', cleaned || '#pantheons');
+    }
+  };
+
   const resetFilters = () => {
-    if (!hideCampaignSelector) setSelectedCampaign('all');
+    if (!hideCampaignSelector) {
+      setSelectedCampaign('all');
+      clearUrlCampaignParam();
+    }
     setSelectedPantheon('all');
     setSelectedDomain('all');
     setSelectedTier('all');
@@ -1057,6 +1071,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                   type="button"
                   onClick={() => {
                     setSelectedCampaign(tab.id);
+                    if (tab.id === 'all') clearUrlCampaignParam();
                     setSelectedPantheon('all');
                     setSelectedDomain('all');
                     setSelectedTier('all');

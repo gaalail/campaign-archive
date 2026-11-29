@@ -13,6 +13,7 @@ import {
   LanternIcon,
   PantheonCrest
 } from './GothicIcons';
+import { DeitySymbolCrest } from './DeitySymbolCrest';
 import { BookOpen, MapPin, ChevronRight, Network, Flame } from 'lucide-react';
 
 interface CampaignHubProps {
@@ -38,6 +39,14 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
 }) => {
   const [selectedFilter, setSelectedFilter] = useState<RealmId>('all');
   const [activeDirectoryTab, setActiveDirectoryTab] = useState<CodexSectionTab>('chronicles');
+
+  const jumpToDirectory = (realm: RealmId, tab: CodexSectionTab) => {
+    setSelectedFilter(realm);
+    setActiveDirectoryTab(tab);
+    window.setTimeout(() => {
+      document.getElementById('campaign-directory')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 40);
+  };
 
   const allMonsters = useMemo(() => getAllMonsters(), []);
 
@@ -185,11 +194,29 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             </p>
 
             <div className="text-[11px] font-sans text-stone-300 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span><strong className="font-mono tabular-nums text-rose-200">{realmCounts.strahd.chronicles}</strong> chronicles</span>
+              <button
+                type="button"
+                onClick={() => jumpToDirectory('curse-of-strahd', 'chronicles')}
+                className="hover:text-rose-100 underline-offset-4 hover:underline cursor-pointer"
+              >
+                <strong className="font-mono tabular-nums text-rose-200">{realmCounts.strahd.chronicles}</strong> chronicles
+              </button>
               <span className="text-stone-400" aria-hidden="true">·</span>
-              <span><strong className="font-mono tabular-nums text-rose-200">{realmCounts.strahd.deities}</strong> powers</span>
+              <button
+                type="button"
+                onClick={() => jumpToDirectory('curse-of-strahd', 'deities')}
+                className="hover:text-rose-100 underline-offset-4 hover:underline cursor-pointer"
+              >
+                <strong className="font-mono tabular-nums text-rose-200">{realmCounts.strahd.deities}</strong> powers
+              </button>
               <span className="text-stone-400" aria-hidden="true">·</span>
-              <span><strong className="font-mono tabular-nums text-rose-200">{realmCounts.strahd.monsters}</strong> monsters</span>
+              <button
+                type="button"
+                onClick={() => jumpToDirectory('curse-of-strahd', 'monsters')}
+                className="hover:text-rose-100 underline-offset-4 hover:underline cursor-pointer"
+              >
+                <strong className="font-mono tabular-nums text-rose-200">{realmCounts.strahd.monsters}</strong> monsters
+              </button>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px] font-sans pt-1">
@@ -278,11 +305,29 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             </p>
 
             <div className="text-[11px] font-sans text-stone-300 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span><strong className="font-mono tabular-nums text-cyan-200">{realmCounts.raGolvek.chronicles}</strong> chronicles</span>
+              <button
+                type="button"
+                onClick={() => jumpToDirectory('ra-golvek', 'chronicles')}
+                className="hover:text-cyan-100 underline-offset-4 hover:underline cursor-pointer"
+              >
+                <strong className="font-mono tabular-nums text-cyan-200">{realmCounts.raGolvek.chronicles}</strong> chronicles
+              </button>
               <span className="text-stone-400" aria-hidden="true">·</span>
-              <span><strong className="font-mono tabular-nums text-cyan-200">{realmCounts.raGolvek.deities}</strong> powers</span>
+              <button
+                type="button"
+                onClick={() => jumpToDirectory('ra-golvek', 'deities')}
+                className="hover:text-cyan-100 underline-offset-4 hover:underline cursor-pointer"
+              >
+                <strong className="font-mono tabular-nums text-cyan-200">{realmCounts.raGolvek.deities}</strong> powers
+              </button>
               <span className="text-stone-400" aria-hidden="true">·</span>
-              <span><strong className="font-mono tabular-nums text-cyan-200">{realmCounts.raGolvek.monsters}</strong> monsters</span>
+              <button
+                type="button"
+                onClick={() => jumpToDirectory('ra-golvek', 'monsters')}
+                className="hover:text-cyan-100 underline-offset-4 hover:underline cursor-pointer"
+              >
+                <strong className="font-mono tabular-nums text-cyan-200">{realmCounts.raGolvek.monsters}</strong> monsters
+              </button>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px] font-sans pt-1">
@@ -368,11 +413,29 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             </p>
 
             <div className="text-[11px] font-sans text-stone-300 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span><strong className="font-mono tabular-nums text-emerald-200">{realmCounts.vyrun.chronicles}</strong> chronicles</span>
+              <button
+                type="button"
+                onClick={() => jumpToDirectory('vyrun', 'chronicles')}
+                className="hover:text-emerald-100 underline-offset-4 hover:underline cursor-pointer"
+              >
+                <strong className="font-mono tabular-nums text-emerald-200">{realmCounts.vyrun.chronicles}</strong> chronicles
+              </button>
               <span className="text-stone-400" aria-hidden="true">·</span>
-              <span><strong className="font-mono tabular-nums text-emerald-200">{realmCounts.vyrun.deities}</strong> powers</span>
+              <button
+                type="button"
+                onClick={() => jumpToDirectory('vyrun', 'deities')}
+                className="hover:text-emerald-100 underline-offset-4 hover:underline cursor-pointer"
+              >
+                <strong className="font-mono tabular-nums text-emerald-200">{realmCounts.vyrun.deities}</strong> powers
+              </button>
               <span className="text-stone-400" aria-hidden="true">·</span>
-              <span><strong className="font-mono tabular-nums text-emerald-200">{realmCounts.vyrun.monsters}</strong> monsters</span>
+              <button
+                type="button"
+                onClick={() => jumpToDirectory('vyrun', 'monsters')}
+                className="hover:text-emerald-100 underline-offset-4 hover:underline cursor-pointer"
+              >
+                <strong className="font-mono tabular-nums text-emerald-200">{realmCounts.vyrun.monsters}</strong> monsters
+              </button>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px] font-sans pt-1">
@@ -430,7 +493,10 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
       <DndFleuronDivider variant="amber" />
 
       {/* Categorized Campaign Archives Directory */}
-      <div className="rounded-2xl border border-stone-800 bg-stone-900/80 p-6 md:p-8 space-y-5">
+      <div
+        id="campaign-directory"
+        className="scroll-mt-20 rounded-2xl border border-stone-800 bg-stone-900/80 p-6 md:p-8 space-y-5"
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-800 pb-4">
           <div className="flex items-center gap-3">
             <BookOpen className="w-5 h-5 text-amber-500" />
@@ -528,18 +594,30 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-serif font-bold text-stone-200 group-hover:text-amber-300 text-sm transition-colors truncate">
-                      {entry.title}
-                    </h4>
-                    {isStrahdEntry ? (
-                      <span className="text-[10px] font-sans uppercase tracking-wider text-rose-400 shrink-0">
-                        Barovia
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-sans uppercase tracking-wider text-amber-400/90 shrink-0">
-                        {entry.pantheon || entry.campaign_id?.replace(/-/g, ' ') || 'Chronicle'}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2 min-w-0">
+                      {activeDirectoryTab === 'deities' && (
+                        <DeitySymbolCrest deity={entry} size="xs" decorative />
+                      )}
+                      <h4 className="font-serif font-bold text-stone-200 group-hover:text-amber-300 text-sm transition-colors truncate">
+                        {entry.title}
+                      </h4>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {activeDirectoryTab === 'monsters' && entry.cr !== undefined && entry.cr !== null && entry.cr !== '' && (
+                        <span className="text-[10px] font-mono tabular-nums text-stone-300 px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800">
+                          CR {entry.cr}
+                        </span>
+                      )}
+                      {isStrahdEntry ? (
+                        <span className="text-[10px] font-sans uppercase tracking-wider text-rose-400">
+                          Barovia
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-sans uppercase tracking-wider text-amber-400/90">
+                          {entry.pantheon || entry.campaign_id?.replace(/-/g, ' ') || 'Chronicle'}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   {entry.summary && (
                     <p className="text-xs text-stone-400 line-clamp-2 leading-relaxed">
