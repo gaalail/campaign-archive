@@ -69,6 +69,7 @@ export interface CharacterState {
   tempHp: number;
   hitDiceSpent: number;
   usedSpellSlots: Record<number, number>;
+  usedResources: Record<string, number>;
   equipment: string[];
   equippedMagicItemIds: string[];
   attunedItemIds: string[];
@@ -181,6 +182,7 @@ export const INITIAL_CHARACTER_STATE: CharacterState = {
   tempHp: 0,
   hitDiceSpent: 0,
   usedSpellSlots: {},
+  usedResources: {},
   equipment: ["Explorer's Pack", 'Signet Ring'],
   equippedMagicItemIds: [],
   attunedItemIds: [],

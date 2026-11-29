@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   getAllMonsters,
   getAllFamiliarsAndCompanions,
@@ -7,9 +7,11 @@ import {
 import {
   evaluateEncounter,
   getCreatureXp,
+  getCreatureDefaultHp,
   getCreatureInitiativeMod,
   useEncounterBuilder
 } from '../utils/encounterUtils';
+import { readViewState, writeViewState, scrollActiveListItemIntoView } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { MonsterStatblock } from './MonsterStatblock';
 import { PinToggleButton } from './PinToggleButton';
@@ -39,6 +41,8 @@ import {
   Minus,
   Trash2,
   Users,
+  RotateCcw,
+  ArrowUpDown,
   X
 } from 'lucide-react';
 
@@ -69,6 +73,32 @@ const DIFFICULTY_BAR_STYLES: Record<string, string> = {
   Deadly: 'bg-rose-500'
 };
 
+const WORKBENCH_QUICK_CONDITIONS = ['Concentrating', 'Prone', 'Frightened', 'Stunned', 'Paralyzed'] as const;
+
+interface BestiarySavedState {
+  activeTab: BestiaryTab;
+  searchQuery: string;
+  selectedCampaign: string;
+  selectedOrigin: string;
+  selectedType: string;
+  selectedCr: string;
+  sortBy: 'name' | 'cr_asc' | 'cr_desc' | 'ac_desc' | 'hp_desc';
+  selectedCreatureId: string | null;
+  workbenchOpen: boolean;
+}
+
+const DEFAULT_BESTIARY_STATE: BestiarySavedState = {
+  activeTab: 'monsters',
+  searchQuery: '',
+  selectedCampaign: 'all',
+  selectedOrigin: 'all',
+  selectedType: 'all',
+  selectedCr: 'all',
+  sortBy: 'name',
+  selectedCreatureId: null,
+  workbenchOpen: false
+};
+
 export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
   onSelectMonster,
   initialTab = 'monsters',
@@ -78,33 +108,87 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
   const monsters = useMemo(() => getAllMonsters(), []);
   const companions = useMemo(() => getAllFamiliarsAndCompanions(), []);
 
-  const [activeTab, setActiveTab] = useState<BestiaryTab>(initialTab);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCampaign, setSelectedCampaign] = useState<string>(initialCampaign || 'all');
-  const [selectedOrigin, setSelectedOrigin] = useState<string>('all');
-  const [selectedType, setSelectedType] = useState<string>('all');
-  const [selectedCr, setSelectedCr] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'name' | 'cr_asc' | 'cr_desc' | 'ac_desc' | 'hp_desc'>('name');
+  const initialSnapshot = useMemo(() => {
+    const saved = readViewState<BestiarySavedState>('bestiary_standalone', DEFAULT_BESTIARY_STATE);
+    const hasExplicitTab = initialTab !== 'monsters';
+    const hasExplicitCampaign = Boolean(initialCampaign && initialCampaign !== 'all');
+    return {
+      activeTab: hasExplicitTab ? initialTab : saved.activeTab,
+      searchQuery: hasExplicitTab ? '' : saved.searchQuery,
+      selectedCampaign: hasExplicitCampaign ? initialCampaign : saved.selectedCampaign,
+      selectedOrigin: saved.selectedOrigin,
+      selectedType: hasExplicitTab ? 'all' : saved.selectedType,
+      selectedCr: hasExplicitTab ? 'all' : saved.selectedCr,
+      sortBy: saved.sortBy,
+      selectedCreatureId: hasExplicitTab || hasExplicitCampaign ? null : saved.selectedCreatureId,
+      workbenchOpen: initialWorkbenchOpen ? true : saved.workbenchOpen
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const [selectedCreatureId, setSelectedCreatureId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<BestiaryTab>(initialSnapshot.activeTab);
+  const [searchQuery, setSearchQuery] = useState(initialSnapshot.searchQuery);
+  const [selectedCampaign, setSelectedCampaign] = useState<string>(initialSnapshot.selectedCampaign);
+  const [selectedOrigin, setSelectedOrigin] = useState<string>(initialSnapshot.selectedOrigin);
+  const [selectedType, setSelectedType] = useState<string>(initialSnapshot.selectedType);
+  const [selectedCr, setSelectedCr] = useState<string>(initialSnapshot.selectedCr);
+  const [sortBy, setSortBy] = useState<'name' | 'cr_asc' | 'cr_desc' | 'ac_desc' | 'hp_desc'>(initialSnapshot.sortBy);
+
+  const [selectedCreatureId, setSelectedCreatureId] = useState<string | null>(initialSnapshot.selectedCreatureId);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
-  const [workbenchOpen, setWorkbenchOpen] = useState(Boolean(initialWorkbenchOpen));
-  const [initiativeResults, setInitiativeResults] = useState<Record<string, number>>({});
+  const [workbenchOpen, setWorkbenchOpen] = useState(initialSnapshot.workbenchOpen);
+  const [workbenchInView, setWorkbenchInView] = useState(true);
+  const [wbInstanceMap, setWbInstanceMap] = useState<Record<string, number>>({});
+
+  const listContainerRef = useRef<HTMLDivElement>(null);
+  const workbenchRef = useRef<HTMLElement>(null);
+  const prevInitialTabRef = useRef<BestiaryTab>(initialTab);
+  const prevInitialCampaignRef = useRef<string>(initialCampaign);
 
   const encounter = useEncounterBuilder();
   const dice = useOptionalDice();
 
   useEffect(() => {
-    setActiveTab(initialTab);
-    setSelectedType('all');
-    setSelectedCr('all');
-    setSelectedCreatureId(null);
-    setMobileInspectorOpen(false);
+    writeViewState<BestiarySavedState>('bestiary_standalone', {
+      activeTab,
+      searchQuery,
+      selectedCampaign,
+      selectedOrigin,
+      selectedType,
+      selectedCr,
+      sortBy,
+      selectedCreatureId,
+      workbenchOpen
+    });
+  }, [
+    activeTab,
+    searchQuery,
+    selectedCampaign,
+    selectedOrigin,
+    selectedType,
+    selectedCr,
+    sortBy,
+    selectedCreatureId,
+    workbenchOpen
+  ]);
+
+  useEffect(() => {
+    if (prevInitialTabRef.current !== initialTab) {
+      prevInitialTabRef.current = initialTab;
+      setActiveTab(initialTab);
+      setSelectedType('all');
+      setSelectedCr('all');
+      setSelectedCreatureId(null);
+      setMobileInspectorOpen(false);
+    }
   }, [initialTab]);
 
   useEffect(() => {
-    if (initialCampaign) {
-      setSelectedCampaign(initialCampaign);
+    if (prevInitialCampaignRef.current !== initialCampaign) {
+      prevInitialCampaignRef.current = initialCampaign;
+      if (initialCampaign) {
+        setSelectedCampaign(initialCampaign);
+      }
     }
   }, [initialCampaign]);
 
@@ -113,6 +197,23 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
       setWorkbenchOpen(true);
     }
   }, [initialWorkbenchOpen]);
+
+  useEffect(() => {
+    if (!workbenchOpen || !workbenchRef.current || typeof IntersectionObserver === 'undefined') {
+      setWorkbenchInView(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries[0]) {
+          setWorkbenchInView(entries[0].isIntersecting);
+        }
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(workbenchRef.current);
+    return () => observer.disconnect();
+  }, [workbenchOpen]);
 
   const activePool = activeTab === 'monsters' ? monsters : companions;
 
@@ -248,13 +349,17 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
 
   const goPrevCreature = useCallback(() => {
     if (activeIndex > 0) {
-      setSelectedCreatureId(filteredEntries[activeIndex - 1].id);
+      const prevId = filteredEntries[activeIndex - 1].id;
+      setSelectedCreatureId(prevId);
+      scrollActiveListItemIntoView(listContainerRef.current, prevId);
     }
   }, [activeIndex, filteredEntries]);
 
   const goNextCreature = useCallback(() => {
     if (activeIndex >= 0 && activeIndex < filteredEntries.length - 1) {
-      setSelectedCreatureId(filteredEntries[activeIndex + 1].id);
+      const nextId = filteredEntries[activeIndex + 1].id;
+      setSelectedCreatureId(nextId);
+      scrollActiveListItemIntoView(listContainerRef.current, nextId);
     }
   }, [activeIndex, filteredEntries]);
 
@@ -326,6 +431,9 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
       setSearchQuery('');
     }
     setSelectedCreatureId(monsterId);
+    window.setTimeout(() => {
+      scrollActiveListItemIntoView(listContainerRef.current, monsterId);
+    }, 30);
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setMobileInspectorOpen(true);
     }
@@ -335,10 +443,29 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
     return encounter.items
       .map(item => {
         const entry = getEntryById(item.id);
-        return entry ? { entry, count: item.count } : null;
+        return entry
+          ? { entry, count: item.count, initiative: item.initiative ?? null }
+          : null;
       })
-      .filter((x): x is { entry: ArchiveEntry; count: number } => Boolean(x));
+      .filter(
+        (x): x is { entry: ArchiveEntry; count: number; initiative: number | null } => Boolean(x)
+      );
   }, [encounter.items]);
+
+  const sortedEncounterRoster = useMemo(() => {
+    if (!encounter.sortByInitiative) return encounterRosterResolved;
+    return [...encounterRosterResolved].sort((a, b) => {
+      const initA = a.initiative ?? -999;
+      const initB = b.initiative ?? -999;
+      if (initB !== initA) return initB - initA;
+      return a.entry.title.localeCompare(b.entry.title);
+    });
+  }, [encounterRosterResolved, encounter.sortByInitiative]);
+
+  const orderedTurnIds = useMemo(
+    () => sortedEncounterRoster.map(r => r.entry.id),
+    [sortedEncounterRoster]
+  );
 
   const encounterSummary = useMemo(
     () => evaluateEncounter(encounterRosterResolved, encounter.partySize, encounter.partyLevel),
@@ -350,19 +477,88 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
     const mod = getCreatureInitiativeMod(entry);
     const formula = `1d20${mod >= 0 ? `+${mod}` : mod}`;
     const res = dice.roll(formula, `${entry.title} Initiative`);
-    setInitiativeResults(prev => ({ ...prev, [entry.id]: res.total }));
+    encounter.setCreatureInitiative(entry.id, res.total);
   };
 
   const rollAllInitiative = () => {
     if (!dice || encounterRosterResolved.length === 0) return;
-    const nextResults: Record<string, number> = {};
-    for (const { entry } of encounterRosterResolved) {
+    const requests = encounterRosterResolved.map(({ entry }) => {
       const mod = getCreatureInitiativeMod(entry);
       const formula = `1d20${mod >= 0 ? `+${mod}` : mod}`;
-      const res = dice.roll(formula, `${entry.title} Initiative`);
-      nextResults[entry.id] = res.total;
+      return { formula, label: entry.title };
+    });
+    const batch = dice.rollBatch(requests, 'Encounter Initiative', 'list');
+    const nextResults: Record<string, number> = {};
+    let topId: string | null = null;
+    let topInit = -999;
+
+    encounterRosterResolved.forEach(({ entry }, idx) => {
+      const rolledVal = batch.subRolls?.[idx]?.total ?? batch.rolls[idx] ?? 10;
+      nextResults[entry.id] = rolledVal;
+      if (rolledVal > topInit) {
+        topInit = rolledVal;
+        topId = entry.id;
+      }
+    });
+
+    encounter.setAllInitiatives(nextResults, { enableSort: true, firstTurnId: topId });
+  };
+
+  const applyWorkbenchHpDelta = (
+    monsterId: string,
+    instanceIdx: number,
+    defaultMaxHp: number,
+    delta: number
+  ) => {
+    encounter.updateVitals(monsterId, instanceIdx, defaultMaxHp, curr => {
+      if (delta < 0) {
+        let remainingDamage = Math.abs(delta);
+        let nextTemp = curr.tempHp;
+        let nextHp = curr.currentHp;
+        if (nextTemp > 0) {
+          const absorbed = Math.min(nextTemp, remainingDamage);
+          nextTemp -= absorbed;
+          remainingDamage -= absorbed;
+        }
+        if (remainingDamage > 0) {
+          nextHp = Math.max(0, nextHp - remainingDamage);
+        }
+        return { ...curr, currentHp: nextHp, tempHp: nextTemp };
+      }
+      return {
+        ...curr,
+        currentHp: Math.min(curr.maxHp, curr.currentHp + delta)
+      };
+    });
+  };
+
+  const handleAdvanceTurn = (direction: 1 | -1) => {
+    if (orderedTurnIds.length === 0) return;
+    const currIdx = encounter.activeTurnMonsterId
+      ? orderedTurnIds.indexOf(encounter.activeTurnMonsterId)
+      : -1;
+    let nextId: string;
+    if (currIdx === -1) {
+      nextId = direction === 1 ? orderedTurnIds[0] : orderedTurnIds[orderedTurnIds.length - 1];
+    } else if (direction === 1) {
+      nextId = orderedTurnIds[(currIdx + 1) % orderedTurnIds.length];
+    } else {
+      nextId =
+        currIdx - 1 < 0
+          ? encounter.round > 1
+            ? orderedTurnIds[orderedTurnIds.length - 1]
+            : orderedTurnIds[0]
+          : orderedTurnIds[currIdx - 1];
     }
-    setInitiativeResults(nextResults);
+
+    encounter.advanceTurn(orderedTurnIds, direction);
+
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      const isVisible = activeTab === 'monsters' && filteredEntries.some(e => e.id === nextId);
+      if (isVisible) {
+        setSelectedCreatureId(nextId);
+      }
+    }
   };
 
   const getCreatureIcon = (m: ArchiveEntry) => {
@@ -513,9 +709,10 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
         </div>
       </div>
 
-      {/* Collapsible DM Encounter Difficulty Workbench */}
+      {/* Collapsible DM Encounter Difficulty & Combat Workbench */}
       {workbenchOpen && (
         <section
+          ref={workbenchRef}
           id="encounter-workbench"
           aria-label="Encounter Difficulty Workbench"
           className="scroll-mt-20 rounded-xl border border-amber-900/50 bg-stone-900/85 p-4 sm:p-5 space-y-4"
@@ -524,14 +721,14 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             <div>
               <h2 className="font-fantasy text-lg font-bold text-amber-200 flex items-center gap-2">
                 <CrossedSwords className="w-4 h-4 text-amber-400" />
-                <span>DM Encounter Budget Workbench</span>
+                <span>DM Encounter Budget &amp; Combat Workbench</span>
               </h2>
               <p className="text-xs font-sans text-stone-400 mt-0.5">
-                Stage monsters from the Bestiary to calculate adjusted DMG XP and difficulty thresholds for your party.
+                Stage monsters, roll initiative, step turns, and track live HP &amp; conditions synced with statblocks.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 text-xs font-sans">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-sans">
               <label className="flex items-center gap-2 bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5">
                 <span className="text-stone-400 font-medium">Party Size:</span>
                 <select
@@ -575,9 +772,24 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    encounter.clearEncounter();
-                    setInitiativeResults({});
+                    const hpMap: Record<string, number> = {};
+                    encounterRosterResolved.forEach(({ entry }) => {
+                      hpMap[entry.id] = getCreatureDefaultHp(entry);
+                    });
+                    encounter.resetCombat(hpMap);
                   }}
+                  title="Reset round, rolled initiatives, HP, and conditions while keeping roster"
+                  className="px-2.5 py-1.5 rounded-lg border border-stone-800 bg-stone-950 hover:border-amber-600/60 text-stone-300 hover:text-amber-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Combat</span>
+                </button>
+              )}
+
+              {encounterRosterResolved.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => encounter.clearEncounter()}
                   className="px-2.5 py-1.5 rounded-lg border border-stone-800 bg-stone-950 hover:border-rose-700 text-rose-300 hover:text-rose-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -628,39 +840,135 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             </div>
           </div>
 
-          {encounterRosterResolved.length === 0 ? (
+          {/* Turn Tracker & Order Controls */}
+          {sortedEncounterRoster.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 rounded-lg bg-stone-950/90 border border-stone-800 text-xs font-sans">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded bg-amber-950/50 border border-amber-700/50 text-amber-200 font-mono tabular-nums font-bold">
+                  Round {encounter.round}
+                </span>
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleAdvanceTurn(-1)}
+                    className="px-2.5 py-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-800 hover:border-amber-500/50 text-stone-200 font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Prev Turn</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAdvanceTurn(1)}
+                    className="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <span>Next Turn</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => encounter.setSortByInitiative(!encounter.sortByInitiative)}
+                className={`px-2.5 py-1 rounded border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  encounter.sortByInitiative
+                    ? 'bg-emerald-950/50 border-emerald-700/70 text-emerald-300'
+                    : 'bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-600'
+                }`}
+              >
+                <ArrowUpDown className="w-3.5 h-3.5" />
+                <span>Order: {encounter.sortByInitiative ? 'Initiative' : 'Staged'}</span>
+              </button>
+            </div>
+          )}
+
+          {sortedEncounterRoster.length === 0 ? (
             <div className="text-xs font-sans text-stone-400 text-center py-4 border border-dashed border-stone-800 rounded-lg">
               Click <strong className="text-amber-300">+ Encounter</strong> on any monster card below to stage enemies here.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {encounterRosterResolved.map(({ entry, count }) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {sortedEncounterRoster.map(({ entry, count, initiative }) => {
                 const cr = entry.cr ?? entry.frontmatter?.cr ?? '0';
                 const ac = entry.ac ?? entry.frontmatter?.ac ?? '—';
-                const hp = entry.hp ?? entry.frontmatter?.hp ?? '—';
                 const xp = getCreatureXp(entry);
                 const initMod = getCreatureInitiativeMod(entry);
-                const rolledInit = initiativeResults[entry.id];
+                const defaultMaxHp = getCreatureDefaultHp(entry);
+                const safeInstIdx = Math.min(wbInstanceMap[entry.id] || 0, Math.max(0, count - 1));
+                const vitals = encounter.getVitals(entry.id, safeInstIdx, defaultMaxHp);
+                const hpPct =
+                  vitals.maxHp > 0
+                    ? Math.max(0, Math.min(100, Math.round((vitals.currentHp / vitals.maxHp) * 100)))
+                    : 0;
+                const hpBarTone =
+                  hpPct <= 25
+                    ? 'bg-rose-500'
+                    : hpPct <= 50
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500';
+                const isActiveTurn = encounter.activeTurnMonsterId === entry.id;
 
                 return (
                   <div
                     key={entry.id}
-                    className="p-2.5 rounded-lg border border-stone-800 bg-stone-950/90 flex items-center justify-between gap-2 text-xs font-sans"
+                    className={`p-3 rounded-lg border flex flex-col justify-between gap-2.5 text-xs font-sans transition-colors ${
+                      isActiveTurn
+                        ? 'border-amber-500/80 ring-1 ring-amber-500/30 bg-amber-950/15'
+                        : 'border-stone-800 bg-stone-950/90'
+                    }`}
                   >
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => inspectStagedMonster(entry.id)}
-                        className="text-left min-w-0 w-full group cursor-pointer block"
-                      >
-                        <div className="font-semibold text-stone-100 group-hover:text-amber-300 truncate transition-colors">
-                          {entry.title}
+                    {/* Header row */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {isActiveTurn && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500 text-stone-950 text-[10px] font-bold uppercase tracking-wider shrink-0">
+                              Active Turn
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              encounter.setActiveTurnMonsterId(entry.id);
+                              inspectStagedMonster(entry.id);
+                            }}
+                            className="text-left min-w-0 group cursor-pointer"
+                          >
+                            <span className="font-semibold text-stone-100 group-hover:text-amber-300 truncate transition-colors block">
+                              {entry.title}
+                            </span>
+                          </button>
                         </div>
                         <div className="text-[11px] font-mono tabular-nums text-stone-400 truncate">
-                          CR {cr} · AC {ac} · HP {hp} · {(xp * count).toLocaleString()} XP
+                          CR {cr} · AC {ac} · {(xp * count).toLocaleString()} XP
                         </div>
-                      </button>
+                      </div>
 
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => encounter.setMonsterCount(entry.id, count - 1, defaultMaxHp)}
+                          aria-label={`Remove one ${entry.title}`}
+                          className="w-6 h-6 rounded bg-stone-900 border border-stone-800 hover:border-stone-600 text-stone-300 flex items-center justify-center cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="w-6 text-center font-mono tabular-nums font-bold text-amber-300">
+                          {count}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => encounter.setMonsterCount(entry.id, count + 1, defaultMaxHp)}
+                          aria-label={`Add one more ${entry.title}`}
+                          className="w-6 h-6 rounded bg-stone-900 border border-stone-800 hover:border-stone-600 text-stone-300 flex items-center justify-center cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Initiative + Instance Selector */}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
                       {dice && (
                         <div className="flex items-center gap-1.5">
                           <button
@@ -671,35 +979,84 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                             <D20GothicIcon className="w-3 h-3 text-amber-400" />
                             <span>Init {initMod >= 0 ? `+${initMod}` : initMod}</span>
                           </button>
-                          {rolledInit !== undefined && (
-                            <span className="text-[10px] font-mono tabular-nums text-emerald-300 font-bold">
-                              Rolled {rolledInit}
+                          {initiative !== null && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-700/50 text-[10px] font-mono tabular-nums text-emerald-300 font-bold">
+                              {initiative}
                             </span>
                           )}
                         </div>
                       )}
+
+                      {count > 1 && (
+                        <div className="flex flex-wrap items-center gap-1">
+                          {Array.from({ length: count }, (_, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => setWbInstanceMap(prev => ({ ...prev, [entry.id]: idx }))}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums border cursor-pointer ${
+                                idx === safeInstIdx
+                                  ? 'bg-amber-600 text-stone-950 border-amber-400 font-bold'
+                                  : 'bg-stone-900 text-stone-400 border-stone-800 hover:text-stone-200'
+                              }`}
+                            >
+                              #{idx + 1}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => encounter.setMonsterCount(entry.id, count - 1)}
-                        aria-label={`Remove one ${entry.title}`}
-                        className="w-6 h-6 rounded bg-stone-900 border border-stone-800 hover:border-stone-600 text-stone-300 flex items-center justify-center cursor-pointer"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <span className="w-6 text-center font-mono tabular-nums font-bold text-amber-300">
-                        {count}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => encounter.setMonsterCount(entry.id, count + 1)}
-                        aria-label={`Add one more ${entry.title}`}
-                        className="w-6 h-6 rounded bg-stone-900 border border-stone-800 hover:border-stone-600 text-stone-300 flex items-center justify-center cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
+                    {/* Synced Live HP & Quick Steppers */}
+                    <div className="space-y-1.5 pt-2 border-t border-stone-800/70">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono tabular-nums text-[11px] text-stone-200 font-semibold">
+                          {count > 1 ? `#${safeInstIdx + 1} ` : ''}HP {vitals.currentHp}/{vitals.maxHp}
+                          {vitals.tempHp > 0 && <span className="text-cyan-300 ml-1">(+{vitals.tempHp})</span>}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {[-5, -1, +1, +5].map(delta => (
+                            <button
+                              key={delta}
+                              type="button"
+                              onClick={() => applyWorkbenchHpDelta(entry.id, safeInstIdx, defaultMaxHp, delta)}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums font-semibold border cursor-pointer ${
+                                delta < 0
+                                  ? 'bg-rose-950/50 border-rose-900/60 text-rose-200 hover:bg-rose-900/70'
+                                  : 'bg-emerald-950/50 border-emerald-900/60 text-emerald-200 hover:bg-emerald-900/70'
+                              }`}
+                            >
+                              {delta > 0 ? `+${delta}` : delta}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="h-1 w-full rounded bg-stone-900 overflow-hidden">
+                        <div className={`h-full transition-all duration-200 ${hpBarTone}`} style={{ width: `${hpPct}%` }} />
+                      </div>
+                    </div>
+
+                    {/* Quick Condition Toggles */}
+                    <div className="flex flex-wrap gap-1">
+                      {WORKBENCH_QUICK_CONDITIONS.map(cond => {
+                        const active = vitals.conditions.includes(cond);
+                        return (
+                          <button
+                            key={cond}
+                            type="button"
+                            onClick={() => encounter.toggleCondition(entry.id, safeInstIdx, defaultMaxHp, cond)}
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-sans border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                              active
+                                ? cond === 'Concentrating'
+                                  ? 'bg-cyan-950/60 border-cyan-500/60 text-cyan-200 font-semibold'
+                                  : 'bg-rose-950/60 border-rose-500/60 text-rose-200 font-semibold'
+                                : 'bg-stone-900/80 border-stone-800 text-stone-400 hover:text-stone-200'
+                            }`}
+                          >
+                            {cond === 'Concentrating' ? 'Conc' : cond}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );
@@ -881,7 +1238,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Master List */}
-          <div className="lg:col-span-5 space-y-2.5">
+          <div ref={listContainerRef} className="lg:col-span-5 space-y-2.5">
             {filteredEntries.map(creature => {
               const isSelected = activeCreature?.id === creature.id;
               const isStrahd = creature.campaign_id === 'curse-of-strahd' || creature.id.includes('strahd');
@@ -893,10 +1250,12 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
               const size = creature.size || creature.frontmatter?.size || 'Medium';
               const grantors = isCompanion ? resolveGrantors(creature) : [];
               const stagedCount = encounter.items.find(i => i.id === creature.id)?.count || 0;
+              const creatureDefaultHp = getCreatureDefaultHp(creature);
 
               return (
                 <div
                   key={creature.id}
+                  data-entry-id={creature.id}
                   onClick={() => handleSelectCreature(creature)}
                   className={`p-3.5 rounded-xl border transition-colors cursor-pointer space-y-2 ${
                     isSelected
@@ -960,7 +1319,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              encounter.setMonsterCount(creature.id, stagedCount - 1);
+                              encounter.setMonsterCount(creature.id, stagedCount - 1, creatureDefaultHp);
                             }}
                             aria-label={`Remove one ${creature.title} from encounter`}
                             className="w-5 h-5 rounded hover:bg-stone-800 text-amber-200 flex items-center justify-center cursor-pointer"
@@ -974,7 +1333,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              encounter.addMonster(creature.id);
+                              encounter.addMonster(creature.id, creatureDefaultHp);
                             }}
                             aria-label={`Add one more ${creature.title} to encounter`}
                             className="w-5 h-5 rounded hover:bg-stone-800 text-amber-200 flex items-center justify-center cursor-pointer"
@@ -987,7 +1346,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            encounter.addMonster(creature.id);
+                            encounter.addMonster(creature.id, creatureDefaultHp);
                           }}
                           className="px-2 py-0.5 rounded bg-stone-900 hover:bg-amber-500/20 border border-stone-700 hover:border-amber-500/50 text-[11px] font-medium text-amber-300 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                         >
@@ -1070,11 +1429,12 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                     <PinToggleButton entryId={activeCreature.id} entryTitle={activeCreature.title} />
                     {activeTab === 'monsters' && (() => {
                       const activeStaged = encounter.items.find(i => i.id === activeCreature.id)?.count || 0;
+                      const activeDefaultHp = getCreatureDefaultHp(activeCreature);
                       return activeStaged > 0 ? (
                         <div className="inline-flex items-center gap-1 rounded-lg bg-amber-950/40 border border-amber-700/60 px-2 py-1 text-xs font-sans">
                           <button
                             type="button"
-                            onClick={() => encounter.setMonsterCount(activeCreature.id, activeStaged - 1)}
+                            onClick={() => encounter.setMonsterCount(activeCreature.id, activeStaged - 1, activeDefaultHp)}
                             aria-label={`Remove one ${activeCreature.title} from encounter`}
                             className="p-0.5 rounded hover:bg-stone-800 text-amber-200 cursor-pointer"
                           >
@@ -1085,7 +1445,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                           </span>
                           <button
                             type="button"
-                            onClick={() => encounter.addMonster(activeCreature.id)}
+                            onClick={() => encounter.addMonster(activeCreature.id, activeDefaultHp)}
                             aria-label={`Add one more ${activeCreature.title} to encounter`}
                             className="p-0.5 rounded hover:bg-stone-800 text-amber-200 cursor-pointer"
                           >
@@ -1095,7 +1455,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => encounter.addMonster(activeCreature.id)}
+                          onClick={() => encounter.addMonster(activeCreature.id, activeDefaultHp)}
                           className="px-3 py-1.5 rounded-lg bg-stone-950 border border-stone-800 hover:border-amber-500/60 text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -1134,13 +1494,27 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-stone-800">
               <div className="flex flex-wrap items-center gap-2">
                 <PinToggleButton entryId={activeCreature.id} entryTitle={activeCreature.title} />
+                {activeTab === 'monsters' && encounterSummary.totalMonsters > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileInspectorOpen(false);
+                      openWorkbenchAndScroll();
+                    }}
+                    className={`px-2 py-1 rounded-lg border text-[11px] font-mono tabular-nums font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${DIFFICULTY_STYLES[encounterSummary.difficulty]}`}
+                  >
+                    <Users className="w-3 h-3" />
+                    <span>{encounterSummary.totalMonsters} · Workbench</span>
+                  </button>
+                )}
                 {activeTab === 'monsters' && (() => {
                   const activeStaged = encounter.items.find(i => i.id === activeCreature.id)?.count || 0;
+                  const activeDefaultHp = getCreatureDefaultHp(activeCreature);
                   return activeStaged > 0 ? (
                     <div className="inline-flex items-center gap-1 rounded-lg bg-amber-950/40 border border-amber-700/60 px-2 py-1 text-xs font-sans">
                       <button
                         type="button"
-                        onClick={() => encounter.setMonsterCount(activeCreature.id, activeStaged - 1)}
+                        onClick={() => encounter.setMonsterCount(activeCreature.id, activeStaged - 1, activeDefaultHp)}
                         aria-label={`Remove one ${activeCreature.title} from encounter`}
                         className="p-0.5 rounded hover:bg-stone-800 text-amber-200 cursor-pointer"
                       >
@@ -1151,7 +1525,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                       </span>
                       <button
                         type="button"
-                        onClick={() => encounter.addMonster(activeCreature.id)}
+                        onClick={() => encounter.addMonster(activeCreature.id, activeDefaultHp)}
                         aria-label={`Add one more ${activeCreature.title} to encounter`}
                         className="p-0.5 rounded hover:bg-stone-800 text-amber-200 cursor-pointer"
                       >
@@ -1161,7 +1535,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => encounter.addMonster(activeCreature.id)}
+                      onClick={() => encounter.addMonster(activeCreature.id, activeDefaultHp)}
                       className="px-2.5 py-1.5 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/60 text-amber-300 text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -1198,6 +1572,28 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
               }}
             />
           </div>
+        </div>
+      )}
+
+      {/* Floating Quick-Return Encounter Pill when monsters are staged and Workbench is closed or scrolled away */}
+      {encounterSummary.totalMonsters > 0 && (!workbenchOpen || !workbenchInView) && (
+        <div className="fixed bottom-4 left-4 lg:left-72 z-30 print:hidden">
+          <button
+            type="button"
+            onClick={openWorkbenchAndScroll}
+            className="flex items-center gap-2 rounded-lg border border-amber-600/60 bg-stone-900/95 hover:bg-stone-800 px-3.5 py-2 text-xs font-sans font-bold text-amber-200 shadow-lg hover:border-amber-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <CrossedSwords className="w-4 h-4 text-amber-400" />
+            <span>Encounter</span>
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums border ${DIFFICULTY_STYLES[encounterSummary.difficulty]}`}>
+              {encounterSummary.totalMonsters} · {encounterSummary.difficulty}
+            </span>
+            {encounter.round > 1 || encounter.activeTurnMonsterId ? (
+              <span className="text-[10px] font-mono tabular-nums text-stone-300">
+                R{encounter.round}
+              </span>
+            ) : null}
+          </button>
         </div>
       )}
     </div>

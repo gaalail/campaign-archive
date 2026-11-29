@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ArchiveEntry } from '../types/archive';
+import { readViewState, writeViewState } from '../utils/viewStateUtils';
 import {
   getSourceBadgeInfo,
   getRarityColor,
@@ -92,29 +93,59 @@ function formatFeatureLevel(level?: string): string {
   return m ? `Lv ${m[1]}` : level;
 }
 
+interface EntryDetailViewState {
+  activeTab: 'content' | 'spells' | 'subclasses' | 'options' | 'backlinks';
+  expandedSubclasses: string[];
+  subclassSearch: string;
+  patronSourceFilter: string;
+  optionSort: 'level' | 'alpha';
+  optionMaxLevel: string;
+  optionPoolFilter: string;
+  optionSearch: string;
+}
+
+const DEFAULT_ENTRY_DETAIL_STATE: EntryDetailViewState = {
+  activeTab: 'content',
+  expandedSubclasses: [],
+  subclassSearch: '',
+  patronSourceFilter: 'all',
+  optionSort: 'level',
+  optionMaxLevel: 'all',
+  optionPoolFilter: 'all',
+  optionSearch: ''
+};
+
 export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onBack }) => {
-  const [activeTab, setActiveTab] = useState<'content' | 'spells' | 'subclasses' | 'options' | 'backlinks'>('content');
-  const [expandedSubclasses, setExpandedSubclasses] = useState<Set<string>>(new Set());
-  const [subclassSearch, setSubclassSearch] = useState('');
-  const [patronSourceFilter, setPatronSourceFilter] = useState<string>('all');
-  const [optionSort, setOptionSort] = useState<'level' | 'alpha'>('level');
-  const [optionMaxLevel, setOptionMaxLevel] = useState<string>('all');
-  const [optionPoolFilter, setOptionPoolFilter] = useState<string>('all');
-  const [optionSearch, setOptionSearch] = useState<string>('');
+  const initialSaved = readViewState<EntryDetailViewState | null>(`entry_detail:${entry.id}`, null);
+  const [activeTab, setActiveTab] = useState<'content' | 'spells' | 'subclasses' | 'options' | 'backlinks'>(
+    initialSaved?.activeTab || DEFAULT_ENTRY_DETAIL_STATE.activeTab
+  );
+  const [expandedSubclasses, setExpandedSubclasses] = useState<Set<string>>(
+    () => new Set(initialSaved?.expandedSubclasses || [])
+  );
+  const [subclassSearch, setSubclassSearch] = useState(initialSaved?.subclassSearch || '');
+  const [patronSourceFilter, setPatronSourceFilter] = useState<string>(initialSaved?.patronSourceFilter || 'all');
+  const [optionSort, setOptionSort] = useState<'level' | 'alpha'>(initialSaved?.optionSort || 'level');
+  const [optionMaxLevel, setOptionMaxLevel] = useState<string>(initialSaved?.optionMaxLevel || 'all');
+  const [optionPoolFilter, setOptionPoolFilter] = useState<string>(initialSaved?.optionPoolFilter || 'all');
+  const [optionSearch, setOptionSearch] = useState<string>(initialSaved?.optionSearch || '');
   const [activeHeadingSlug, setActiveHeadingSlug] = useState<string>('');
   const [mobileOutlineOpen, setMobileOutlineOpen] = useState<boolean>(false);
   const encounter = useEncounterBuilder();
+  const hydratedEntryIdRef = useRef<string>(entry.id);
 
-  // Whenever entry changes, reset activeTab to 'content' and handle anchor jump
+  // Whenever entry changes, restore any saved tab/filter state for that entry and handle anchor jump
   useEffect(() => {
-    setActiveTab('content');
-    setExpandedSubclasses(new Set());
-    setSubclassSearch('');
-    setPatronSourceFilter('all');
-    setOptionSort('level');
-    setOptionMaxLevel('all');
-    setOptionPoolFilter('all');
-    setOptionSearch('');
+    const saved = readViewState<EntryDetailViewState | null>(`entry_detail:${entry.id}`, null);
+    hydratedEntryIdRef.current = entry.id;
+    setActiveTab(saved?.activeTab || DEFAULT_ENTRY_DETAIL_STATE.activeTab);
+    setExpandedSubclasses(new Set(saved?.expandedSubclasses || []));
+    setSubclassSearch(saved?.subclassSearch || '');
+    setPatronSourceFilter(saved?.patronSourceFilter || 'all');
+    setOptionSort(saved?.optionSort || 'level');
+    setOptionMaxLevel(saved?.optionMaxLevel || 'all');
+    setOptionPoolFilter(saved?.optionPoolFilter || 'all');
+    setOptionSearch(saved?.optionSearch || '');
     setActiveHeadingSlug('');
     setMobileOutlineOpen(false);
 
@@ -137,6 +168,31 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
       }, 120);
     }
   }, [entry.id]);
+
+  // Persist tab & filter context per entry so returning from child pages preserves the active tab
+  useEffect(() => {
+    if (hydratedEntryIdRef.current !== entry.id) return;
+    writeViewState<EntryDetailViewState>(`entry_detail:${entry.id}`, {
+      activeTab,
+      expandedSubclasses: Array.from(expandedSubclasses),
+      subclassSearch,
+      patronSourceFilter,
+      optionSort,
+      optionMaxLevel,
+      optionPoolFilter,
+      optionSearch
+    });
+  }, [
+    entry.id,
+    activeTab,
+    expandedSubclasses,
+    subclassSearch,
+    patronSourceFilter,
+    optionSort,
+    optionMaxLevel,
+    optionPoolFilter,
+    optionSearch
+  ]);
 
   const toggleSubclassExpand = (id: string) => {
     setExpandedSubclasses(prev => {

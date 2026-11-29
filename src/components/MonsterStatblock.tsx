@@ -4,6 +4,7 @@ import { WaxSeal, LanternIcon, TaperedRule, D20GothicIcon } from './GothicIcons'
 import { InlineContent } from './MarkdownView';
 import { useOptionalDice } from './DiceRoller';
 import { getEntryById, isCompanionEntry } from '../utils/archiveUtils';
+import { useEncounterBuilder, getCreatureDefaultHp } from '../utils/encounterUtils';
 import { Link2, Heart, RotateCcw, ShieldAlert } from 'lucide-react';
 
 interface MonsterStatblockProps {
@@ -83,58 +84,69 @@ const ENCOUNTER_CONDITIONS = [
 ] as const;
 
 interface EncounterScratchpadProps {
+  monsterId: string;
   creatureName: string;
-  rawHp: string;
+  defaultMaxHp: number;
+  stagedCount: number;
   isStrahd: boolean;
   isCompanion: boolean;
 }
 
 const EncounterScratchpad: React.FC<EncounterScratchpadProps> = ({
+  monsterId,
   creatureName,
-  rawHp,
+  defaultMaxHp,
+  stagedCount,
   isStrahd,
   isCompanion
 }) => {
-  const parsedStartingHp = useMemo(() => {
-    const m = String(rawHp || '').trim().match(/^(\d+)/);
-    return m ? parseInt(m[1], 10) : null;
-  }, [rawHp]);
-
+  const encounter = useEncounterBuilder();
   const [isOpen, setIsOpen] = useState(false);
-  const [maxHp, setMaxHp] = useState<number>(parsedStartingHp ?? 20);
-  const [currentHp, setCurrentHp] = useState<number>(parsedStartingHp ?? 20);
-  const [tempHp, setTempHp] = useState<number>(0);
-  const [conditions, setConditions] = useState<string[]>([]);
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  const instanceCount = Math.max(1, stagedCount);
+  const safeIdx = Math.min(activeIdx, instanceCount - 1);
+  const vitals = encounter.getVitals(monsterId, safeIdx, defaultMaxHp);
 
   const applyDelta = (delta: number) => {
-    if (delta < 0) {
-      let remainingDamage = Math.abs(delta);
-      if (tempHp > 0) {
-        const absorbed = Math.min(tempHp, remainingDamage);
-        setTempHp(prev => prev - absorbed);
-        remainingDamage -= absorbed;
+    encounter.updateVitals(monsterId, safeIdx, defaultMaxHp, curr => {
+      if (delta < 0) {
+        let remainingDamage = Math.abs(delta);
+        let nextTemp = curr.tempHp;
+        let nextHp = curr.currentHp;
+        if (nextTemp > 0) {
+          const absorbed = Math.min(nextTemp, remainingDamage);
+          nextTemp -= absorbed;
+          remainingDamage -= absorbed;
+        }
+        if (remainingDamage > 0) {
+          nextHp = Math.max(0, nextHp - remainingDamage);
+        }
+        return { ...curr, currentHp: nextHp, tempHp: nextTemp };
       }
-      if (remainingDamage > 0) {
-        setCurrentHp(prev => Math.max(0, prev - remainingDamage));
-      }
-    } else {
-      setCurrentHp(prev => Math.min(maxHp, prev + delta));
-    }
+      return {
+        ...curr,
+        currentHp: Math.min(curr.maxHp, curr.currentHp + delta)
+      };
+    });
   };
 
-  const toggleCondition = (cond: string) => {
-    setConditions(prev =>
-      prev.includes(cond) ? prev.filter(c => c !== cond) : [...prev, cond]
-    );
-  };
-
-  const hpPct = maxHp > 0 ? Math.max(0, Math.min(100, Math.round((currentHp / maxHp) * 100))) : 0;
+  const hpPct =
+    vitals.maxHp > 0
+      ? Math.max(0, Math.min(100, Math.round((vitals.currentHp / vitals.maxHp) * 100)))
+      : 0;
   const barTone =
     hpPct <= 25
       ? 'bg-rose-500'
       : hpPct <= 50
         ? 'bg-amber-500'
         : 'bg-emerald-500';
+
+  const hasChanges =
+    vitals.conditions.length > 0 ||
+    vitals.currentHp !== vitals.maxHp ||
+    vitals.tempHp > 0 ||
+    stagedCount > 0;
 
   return (
     <div className="mt-4 pt-3 border-t border-stone-800/80">
@@ -145,10 +157,13 @@ const EncounterScratchpad: React.FC<EncounterScratchpadProps> = ({
           className="inline-flex items-center gap-2 text-xs font-sans font-semibold text-stone-300 hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Heart className={`w-3.5 h-3.5 ${isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-400' : 'text-amber-400'}`} />
-          <span>{isOpen ? 'Hide Encounter Scratchpad' : 'Encounter HP & Condition Scratchpad'}</span>
-          {(conditions.length > 0 || currentHp !== maxHp || tempHp > 0) && (
+          <span>{isOpen ? 'Hide Encounter Scratchpad' : 'Encounter HP & Condition Tracker'}</span>
+          {hasChanges && (
             <span className="font-mono tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300">
-              {currentHp}/{maxHp} HP{tempHp > 0 ? ` (+${tempHp})` : ''}{conditions.length > 0 ? ` · ${conditions.length} cond` : ''}
+              {instanceCount > 1 ? `#${safeIdx + 1}: ` : ''}
+              {vitals.currentHp}/{vitals.maxHp} HP
+              {vitals.tempHp > 0 ? ` (+${vitals.tempHp})` : ''}
+              {vitals.conditions.length > 0 ? ` · ${vitals.conditions.length} cond` : ''}
             </span>
           )}
         </button>
@@ -156,24 +171,46 @@ const EncounterScratchpad: React.FC<EncounterScratchpadProps> = ({
         {isOpen && (
           <button
             type="button"
-            onClick={() => {
-              const resetBase = parsedStartingHp ?? maxHp;
-              setMaxHp(resetBase);
-              setCurrentHp(resetBase);
-              setTempHp(0);
-              setConditions([]);
-            }}
+            onClick={() => encounter.resetCreatureVitals(monsterId, safeIdx, defaultMaxHp)}
             className="inline-flex items-center gap-1 text-[11px] font-sans text-stone-400 hover:text-stone-200 cursor-pointer whitespace-nowrap shrink-0"
-            title={`Reset ${creatureName} scratchpad`}
+            title={`Reset ${creatureName} vitals`}
           >
             <RotateCcw className="w-3 h-3" />
-            <span>Reset</span>
+            <span>Reset{instanceCount > 1 ? ` #${safeIdx + 1}` : ''}</span>
           </button>
         )}
       </div>
 
       {isOpen && (
         <div className="mt-3 p-3.5 rounded-xl bg-stone-950/90 border border-stone-800 space-y-3 font-sans">
+          {instanceCount > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-stone-800/80">
+              <span className="text-[11px] uppercase tracking-wider font-bold text-stone-400 mr-1">
+                Instance:
+              </span>
+              {Array.from({ length: instanceCount }, (_, idx) => {
+                const instVitals = encounter.getVitals(monsterId, idx, defaultMaxHp);
+                const selected = idx === safeIdx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setActiveIdx(idx)}
+                    className={`px-2 py-0.5 rounded text-[11px] font-mono tabular-nums border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      selected
+                        ? 'bg-amber-600 text-stone-950 border-amber-400 font-bold'
+                        : instVitals.currentHp === 0
+                          ? 'bg-rose-950/40 text-rose-300 border-rose-800/60'
+                          : 'bg-stone-900 text-stone-300 border-stone-800 hover:border-amber-500/50'
+                    }`}
+                  >
+                    #{idx + 1} · {instVitals.currentHp}/{instVitals.maxHp}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 flex-wrap">
               <div className="flex items-center gap-1.5">
@@ -184,8 +221,13 @@ const EncounterScratchpad: React.FC<EncounterScratchpadProps> = ({
                   type="number"
                   min={0}
                   max={9999}
-                  value={currentHp}
-                  onChange={e => setCurrentHp(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  value={vitals.currentHp}
+                  onChange={e => {
+                    const nextVal = Math.max(0, parseInt(e.target.value, 10) || 0);
+                    encounter.updateVitals(monsterId, safeIdx, defaultMaxHp, {
+                      currentHp: nextVal
+                    });
+                  }}
                   aria-label={`${creatureName} current HP`}
                   className="w-16 px-2 py-1 rounded bg-stone-900 border border-stone-700 text-xs font-mono tabular-nums text-stone-100 focus:outline-none focus:border-amber-500"
                 />
@@ -194,11 +236,14 @@ const EncounterScratchpad: React.FC<EncounterScratchpadProps> = ({
                   type="number"
                   min={1}
                   max={9999}
-                  value={maxHp}
+                  value={vitals.maxHp}
                   onChange={e => {
                     const nextMax = Math.max(1, parseInt(e.target.value, 10) || 1);
-                    setMaxHp(nextMax);
-                    setCurrentHp(prev => Math.min(prev, nextMax));
+                    encounter.updateVitals(monsterId, safeIdx, defaultMaxHp, curr => ({
+                      ...curr,
+                      maxHp: nextMax,
+                      currentHp: Math.min(curr.currentHp, nextMax)
+                    }));
                   }}
                   aria-label={`${creatureName} max HP`}
                   className="w-16 px-2 py-1 rounded bg-stone-900 border border-stone-800 text-xs font-mono tabular-nums text-stone-300 focus:outline-none focus:border-amber-500"
@@ -213,8 +258,13 @@ const EncounterScratchpad: React.FC<EncounterScratchpadProps> = ({
                   type="number"
                   min={0}
                   max={999}
-                  value={tempHp}
-                  onChange={e => setTempHp(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  value={vitals.tempHp}
+                  onChange={e => {
+                    const nextTemp = Math.max(0, parseInt(e.target.value, 10) || 0);
+                    encounter.updateVitals(monsterId, safeIdx, defaultMaxHp, {
+                      tempHp: nextTemp
+                    });
+                  }}
                   aria-label={`${creatureName} temporary HP`}
                   className="w-14 px-2 py-1 rounded bg-stone-900 border border-stone-800 text-xs font-mono tabular-nums text-cyan-300 focus:outline-none focus:border-amber-500"
                 />
@@ -250,12 +300,12 @@ const EncounterScratchpad: React.FC<EncounterScratchpadProps> = ({
             </div>
             <div className="flex flex-wrap gap-1.5">
               {ENCOUNTER_CONDITIONS.map(cond => {
-                const active = conditions.includes(cond);
+                const active = vitals.conditions.includes(cond);
                 return (
                   <button
                     key={cond}
                     type="button"
-                    onClick={() => toggleCondition(cond)}
+                    onClick={() => encounter.toggleCondition(monsterId, safeIdx, defaultMaxHp, cond)}
                     className={`px-2 py-0.5 rounded text-[11px] font-sans font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       active
                         ? cond === 'Concentrating'
@@ -536,6 +586,12 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
   const isStrahd = entry.campaign_id === 'curse-of-strahd' || entry.id.includes('strahd');
   const isCompanion = isCompanionEntry(entry);
   const dice = useOptionalDice();
+  const encounter = useEncounterBuilder();
+  const stagedItem = encounter.items.find(i => i.id === entry.id);
+  const defaultMaxHp = useMemo(() => {
+    const parsedFromBody = String(data.hp || '').trim().match(/^(\d+)/);
+    return parsedFromBody ? parseInt(parsedFromBody[1], 10) : getCreatureDefaultHp(entry);
+  }, [data.hp, entry]);
 
   const grantedByEntries = useMemo(() => {
     const rawList: string[] = Array.isArray(entry.granted_by)
@@ -624,13 +680,24 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => dice?.roll(`1d20${dexInitLabel}`, `${data.name}: Initiative`)}
+            onClick={() => {
+              const res = dice?.roll(`1d20${dexInitLabel}`, `${data.name}: Initiative`);
+              if (res && stagedItem) {
+                encounter.setCreatureInitiative(entry.id, res.total);
+              }
+            }}
             title={`Click to roll initiative (1d20${dexInitLabel})`}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-950 border border-stone-800 hover:border-amber-500/60 text-amber-300 hover:text-amber-200 text-xs font-mono tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <D20GothicIcon className="w-3.5 h-3.5 text-amber-400" />
             <span>Init {dexInitLabel}</span>
           </button>
+
+          {stagedItem?.initiative !== null && stagedItem?.initiative !== undefined && (
+            <span className="px-2 py-1 rounded-lg bg-emerald-950/60 border border-emerald-700/60 text-emerald-300 text-xs font-mono tabular-nums font-bold whitespace-nowrap shrink-0">
+              Rolled: {stagedItem.initiative}
+            </span>
+          )}
 
           {badgeText && (
             <div className={`px-3 py-1 rounded-lg text-xs font-bold font-mono tabular-nums tracking-wider uppercase border whitespace-nowrap shrink-0 ${
@@ -797,7 +864,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{tr.name}.</strong>
               <span className="font-sans">
-                <InlineContent text={tr.desc} onNavigate={onNavigate} />
+                <InlineContent text={tr.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${tr.name}`} />
               </span>
             </div>
           ))}
@@ -819,7 +886,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{act.name}.</strong>
               <span className="font-sans">
-                <InlineContent text={act.desc} onNavigate={onNavigate} />
+                <InlineContent text={act.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${act.name}`} />
               </span>
             </div>
           ))}
@@ -841,7 +908,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{ba.name}.</strong>
               <span className="font-sans">
-                <InlineContent text={ba.desc} onNavigate={onNavigate} />
+                <InlineContent text={ba.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${ba.name}`} />
               </span>
             </div>
           ))}
@@ -868,7 +935,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{la.name}.</strong>
               <span className="font-sans">
-                <InlineContent text={la.desc} onNavigate={onNavigate} />
+                <InlineContent text={la.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${la.name}`} />
               </span>
             </div>
           ))}
@@ -879,8 +946,10 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
       {!isCompact && (
         <EncounterScratchpad
           key={entry.id}
+          monsterId={entry.id}
           creatureName={data.name}
-          rawHp={data.hp}
+          defaultMaxHp={defaultMaxHp}
+          stagedCount={stagedItem?.count || 0}
           isStrahd={isStrahd}
           isCompanion={isCompanion}
         />

@@ -157,7 +157,13 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
           <button
             onClick={() => {
               onSetMode('standard');
-              resetToStandard();
+              const sorted = abilities.map(a => state.baseAbilities[a]).sort((a, b) => b - a);
+              const isStandardPermutation =
+                sorted.length === STANDARD_ARRAY.length &&
+                sorted.every((val, idx) => val === STANDARD_ARRAY[idx]);
+              if (!isStandardPermutation) {
+                resetToStandard();
+              }
             }}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               state.abilityMode === 'standard'
@@ -170,7 +176,13 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
           <button
             onClick={() => {
               onSetMode('pointbuy');
-              resetToPointBuy();
+              const allInRange = abilities.every(a => {
+                const v = state.baseAbilities[a];
+                return v >= 8 && v <= 15;
+              });
+              if (!allInRange || totalPointsSpent > 27) {
+                resetToPointBuy();
+              }
             }}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               state.abilityMode === 'pointbuy'

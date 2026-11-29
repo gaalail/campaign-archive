@@ -86,19 +86,40 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({ spell, compact =
         </div>
 
         {scaledFormula && dice && (
-          <button
-            type="button"
-            onClick={() => dice.roll(scaledFormula, rollLabel)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 hover:text-amber-100 text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <D20GothicIcon className="w-3.5 h-3.5 text-amber-300" />
-            <span>
-              Roll {scaledFormula}
-              {scaledTargets !== null && scaledTargets > 1 && scaling.targetUnit
-                ? ` (${scaledTargets}×)`
-                : ''}
-            </span>
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => dice.roll(scaledFormula, rollLabel)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 hover:text-amber-100 text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <D20GothicIcon className="w-3.5 h-3.5 text-amber-300" />
+              <span>
+                {scaledTargets !== null && scaledTargets > 1
+                  ? `Roll 1 (${scaledFormula})`
+                  : `Roll ${scaledFormula}`}
+              </span>
+            </button>
+
+            {scaledTargets !== null && scaledTargets > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const unitLabel = scaling.targetUnit
+                    ? scaling.targetUnit.charAt(0).toUpperCase() + scaling.targetUnit.slice(1)
+                    : 'Target';
+                  const requests = Array.from({ length: scaledTargets }, (_, idx) => ({
+                    formula: scaledFormula,
+                    label: `${unitLabel} ${idx + 1}`
+                  }));
+                  dice.rollBatch(requests, `${rollLabel} (${scaledTargets}×)`, 'sum');
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-violet-600/25 hover:bg-violet-600/40 border border-violet-500/50 text-violet-200 hover:text-white text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <D20GothicIcon className="w-3.5 h-3.5 text-violet-300" />
+                <span>Roll All ({scaledTargets}×)</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 

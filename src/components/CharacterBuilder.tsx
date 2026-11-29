@@ -1,5 +1,6 @@
 import React, { useReducer, useState, useMemo, useEffect, useRef } from 'react';
 import { archiveDb, getSubclassesForClass, getEntryById, getAllDeities, getDeitiesForCampaign, getCampaignDisplayName, CLASS_OPTION_POOL_META, getSubclassTerminology, isSubclassAlignedWithDeity, resolveDeityOathEntry } from '../utils/archiveUtils';
+import { readViewState, writeViewState } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { characterReducer } from './character-builder/characterReducer';
 import { INITIAL_CHARACTER_STATE, CharacterState, AbilityKey, SavedCharacterRecord, POINT_BUY_COSTS } from './character-builder/types';
@@ -98,52 +99,56 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
       const encodedBuild = buildParam || (buildMatch ? buildMatch[1] : null);
 
       if (encodedBuild) {
-        const decoded = decodeURIComponent(atob(encodedBuild));
-        const parsed = JSON.parse(decoded);
-        dispatch({
-          type: 'LOAD_STATE',
-          payload: {
-            ...INITIAL_CHARACTER_STATE,
-            name: parsed.name || INITIAL_CHARACTER_STATE.name,
-            genderOrTitle: parsed.title || INITIAL_CHARACTER_STATE.genderOrTitle,
-            alignment: parsed.alignment || INITIAL_CHARACTER_STATE.alignment,
-            level: Number(parsed.level) || 1,
-            raceId: parsed.race || null,
-            classId: parsed.class || null,
-            subclassId: parsed.subclass || null,
-            backgroundId: parsed.background || null,
-            featId: parsed.feat || null,
-            selectedFeatIds: Array.isArray(parsed.feats) ? parsed.feats : parsed.feat ? [parsed.feat] : [],
-            selectedFightingStyleId: parsed.fightingStyle || null,
-            selectedClassOptionIds: Array.isArray(parsed.classOptions) ? parsed.classOptions : [],
-            selectedSpellIds: Array.isArray(parsed.spells) ? parsed.spells : [],
-            spellcastingAbilityOverride: parsed.spellAbility || null,
-            campaignId: parsed.campaign || null,
-            deityId: parsed.deity || null,
-            subrace: parsed.subrace || null,
-            asiSystem: parsed.asiSystem === 'flexible' ? 'flexible' : 'racial',
-            racialChoiceAbilities: Array.isArray(parsed.racialChoiceAbilities) ? parsed.racialChoiceAbilities : [],
-            racialSkillChoices: Array.isArray(parsed.racialSkillChoices) ? parsed.racialSkillChoices : [],
-            featAbilityChoices: parsed.featAbilityChoices && typeof parsed.featAbilityChoices === 'object' ? parsed.featAbilityChoices : {},
-            classSkillChoices: Array.isArray(parsed.classSkillChoices) ? parsed.classSkillChoices : [],
-            backgroundSkillChoices: Array.isArray(parsed.backgroundSkillChoices) ? parsed.backgroundSkillChoices : [],
-            applyBackgroundGear: typeof parsed.applyBackgroundGear === 'boolean' ? parsed.applyBackgroundGear : true,
-            includeSubclassSpells: typeof parsed.includeSubclassSpells === 'boolean' ? parsed.includeSubclassSpells : true,
-            baseAbilities: parsed.abilities || INITIAL_CHARACTER_STATE.baseAbilities,
-            racialBonuses: parsed.racialBonuses || INITIAL_CHARACTER_STATE.racialBonuses,
-            selectedSkills: Array.isArray(parsed.skills) ? parsed.skills : [],
-            expertSkills: Array.isArray(parsed.expertSkills) ? parsed.expertSkills : [],
-            customArmor: parsed.armor || INITIAL_CHARACTER_STATE.customArmor,
-            shieldEquipped: parsed.shield ?? INITIAL_CHARACTER_STATE.shieldEquipped,
-            hpModifierBonus: Number(parsed.hpBonus) || 0,
-            equipment: Array.isArray(parsed.equipment) ? parsed.equipment : INITIAL_CHARACTER_STATE.equipment,
-            customAttacks: Array.isArray(parsed.customAttacks) ? parsed.customAttacks : [],
-            notes: parsed.notes || '',
-            step: 6
-          }
-        });
-        hasHydratedRef.current = true;
-        return;
+        const lastAppliedBuild = readViewState<string>('builder_applied_build_hash', '');
+        if (encodedBuild !== lastAppliedBuild) {
+          const decoded = decodeURIComponent(atob(encodedBuild));
+          const parsed = JSON.parse(decoded);
+          dispatch({
+            type: 'LOAD_STATE',
+            payload: {
+              ...INITIAL_CHARACTER_STATE,
+              name: parsed.name || INITIAL_CHARACTER_STATE.name,
+              genderOrTitle: parsed.title || INITIAL_CHARACTER_STATE.genderOrTitle,
+              alignment: parsed.alignment || INITIAL_CHARACTER_STATE.alignment,
+              level: Number(parsed.level) || 1,
+              raceId: parsed.race || null,
+              classId: parsed.class || null,
+              subclassId: parsed.subclass || null,
+              backgroundId: parsed.background || null,
+              featId: parsed.feat || null,
+              selectedFeatIds: Array.isArray(parsed.feats) ? parsed.feats : parsed.feat ? [parsed.feat] : [],
+              selectedFightingStyleId: parsed.fightingStyle || null,
+              selectedClassOptionIds: Array.isArray(parsed.classOptions) ? parsed.classOptions : [],
+              selectedSpellIds: Array.isArray(parsed.spells) ? parsed.spells : [],
+              spellcastingAbilityOverride: parsed.spellAbility || null,
+              campaignId: parsed.campaign || null,
+              deityId: parsed.deity || null,
+              subrace: parsed.subrace || null,
+              asiSystem: parsed.asiSystem === 'flexible' ? 'flexible' : 'racial',
+              racialChoiceAbilities: Array.isArray(parsed.racialChoiceAbilities) ? parsed.racialChoiceAbilities : [],
+              racialSkillChoices: Array.isArray(parsed.racialSkillChoices) ? parsed.racialSkillChoices : [],
+              featAbilityChoices: parsed.featAbilityChoices && typeof parsed.featAbilityChoices === 'object' ? parsed.featAbilityChoices : {},
+              classSkillChoices: Array.isArray(parsed.classSkillChoices) ? parsed.classSkillChoices : [],
+              backgroundSkillChoices: Array.isArray(parsed.backgroundSkillChoices) ? parsed.backgroundSkillChoices : [],
+              applyBackgroundGear: typeof parsed.applyBackgroundGear === 'boolean' ? parsed.applyBackgroundGear : true,
+              includeSubclassSpells: typeof parsed.includeSubclassSpells === 'boolean' ? parsed.includeSubclassSpells : true,
+              baseAbilities: parsed.abilities || INITIAL_CHARACTER_STATE.baseAbilities,
+              racialBonuses: parsed.racialBonuses || INITIAL_CHARACTER_STATE.racialBonuses,
+              selectedSkills: Array.isArray(parsed.skills) ? parsed.skills : [],
+              expertSkills: Array.isArray(parsed.expertSkills) ? parsed.expertSkills : [],
+              customArmor: parsed.armor || INITIAL_CHARACTER_STATE.customArmor,
+              shieldEquipped: parsed.shield ?? INITIAL_CHARACTER_STATE.shieldEquipped,
+              hpModifierBonus: Number(parsed.hpBonus) || 0,
+              equipment: Array.isArray(parsed.equipment) ? parsed.equipment : INITIAL_CHARACTER_STATE.equipment,
+              customAttacks: Array.isArray(parsed.customAttacks) ? parsed.customAttacks : [],
+              notes: parsed.notes || '',
+              step: 6
+            }
+          });
+          writeViewState('builder_applied_build_hash', encodedBuild);
+          hasHydratedRef.current = true;
+          return;
+        }
       }
 
       // Restore draft from local storage first
@@ -158,7 +163,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
       }
 
       // Apply initialParams overrides if navigated via entry connectors (e.g. builder?class=...)
-      if (initialParams && Object.keys(initialParams).length > 0) {
+      const hasConnectorParams = Boolean(
+        initialParams &&
+          Object.keys(initialParams).some(k => k !== 'build' && Boolean(initialParams[k]))
+      );
+      if (hasConnectorParams && initialParams) {
         if (initialParams.campaign) {
           dispatch({ type: 'SELECT_CAMPAIGN', payload: initialParams.campaign });
         }
@@ -209,6 +218,15 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           if (f) {
             dispatch({ type: 'TOGGLE_FEAT', payload: f.id });
             dispatch({ type: 'SET_STEP', payload: 5 });
+          }
+        }
+
+        // Normalize URL hash once connector params are consumed so Back navigation won't replay them
+        if (!encodedBuild && window.location.hash.includes('?')) {
+          try {
+            window.history.replaceState(null, '', '#character-builder');
+          } catch {
+            // ignore
           }
         }
       }
@@ -2378,7 +2396,12 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           onToggleSpellSlot={(level, slotIndex) =>
             dispatch({ type: 'TOGGLE_SPELL_SLOT', payload: { level, slotIndex } })
           }
-          onShortRest={(isPactCaster) => dispatch({ type: 'SHORT_REST', payload: { isPactCaster } })}
+          onSetResourceUsed={(label, used) =>
+            dispatch({ type: 'SET_RESOURCE_USED', payload: { label, used } })
+          }
+          onShortRest={(isPactCaster, shortRestResourceLabels) =>
+            dispatch({ type: 'SHORT_REST', payload: { isPactCaster, shortRestResourceLabels } })
+          }
           onSpendHitDie={(nextHp) => dispatch({ type: 'SPEND_HIT_DIE', payload: { nextHp } })}
           onLongRest={() => dispatch({ type: 'LONG_REST' })}
           onAddEquipment={(item) => dispatch({ type: 'ADD_EQUIPMENT', payload: item })}

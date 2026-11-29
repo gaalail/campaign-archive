@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { archiveDb, getAllMonsters } from '../utils/archiveUtils';
+import { readViewState, writeViewState } from '../utils/viewStateUtils';
 import {
   GothicRaven,
   GothicBat,
@@ -37,8 +38,21 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
   onOpenCharacterBuilder,
   onOpenGraph
 }) => {
-  const [selectedFilter, setSelectedFilter] = useState<RealmId>('all');
-  const [activeDirectoryTab, setActiveDirectoryTab] = useState<CodexSectionTab>('chronicles');
+  const initialSnapshot = useMemo(
+    () =>
+      readViewState<{ selectedFilter: RealmId; activeDirectoryTab: CodexSectionTab }>(
+        'campaigns_hub',
+        { selectedFilter: 'all', activeDirectoryTab: 'chronicles' }
+      ),
+    []
+  );
+
+  const [selectedFilter, setSelectedFilter] = useState<RealmId>(initialSnapshot.selectedFilter);
+  const [activeDirectoryTab, setActiveDirectoryTab] = useState<CodexSectionTab>(initialSnapshot.activeDirectoryTab);
+
+  useEffect(() => {
+    writeViewState('campaigns_hub', { selectedFilter, activeDirectoryTab });
+  }, [selectedFilter, activeDirectoryTab]);
 
   const jumpToDirectory = (realm: RealmId, tab: CodexSectionTab) => {
     setSelectedFilter(realm);

@@ -73,6 +73,16 @@ export function getCreatureXp(entry: ArchiveEntry): number {
   return 0;
 }
 
+export function getCreatureDefaultHp(entry: ArchiveEntry): number {
+  const raw = String(entry.hp ?? entry.frontmatter?.hp ?? '').trim();
+  const match = raw.match(/(\d+)/);
+  if (match) {
+    const val = parseInt(match[1], 10);
+    if (!isNaN(val) && val > 0) return val;
+  }
+  return 20;
+}
+
 export function getCreatureInitiativeMod(entry: ArchiveEntry): number {
   const body = entry.body || '';
   const inlineMatch = body.match(/\bDex\s+(\d+)(?:\s*\(([+-]?\d+)\))?/i);
@@ -184,10 +194,27 @@ export function evaluateEncounter(
   };
 }
 
+export interface CombatantVitals {
+  currentHp: number;
+  maxHp: number;
+  tempHp: number;
+  conditions: string[];
+}
+
+export interface EncounterRosterItem {
+  id: string;
+  count: number;
+  initiative?: number | null;
+}
+
 export interface StoredEncounterState {
   partySize: number;
   partyLevel: number;
-  items: Array<{ id: string; count: number }>;
+  items: EncounterRosterItem[];
+  vitals: Record<string, CombatantVitals[]>;
+  sortByInitiative: boolean;
+  round: number;
+  activeTurnMonsterId: string | null;
 }
 
 const ENCOUNTER_STORAGE_KEY = 'codex_encounter_roster';
@@ -196,8 +223,32 @@ const ENCOUNTER_EVENT = 'codex-encounter-changed';
 const DEFAULT_ENCOUNTER_STATE: StoredEncounterState = {
   partySize: 4,
   partyLevel: 5,
-  items: []
+  items: [],
+  vitals: {},
+  sortByInitiative: false,
+  round: 1,
+  activeTurnMonsterId: null
 };
+
+function sanitizeVitalsSlot(raw: unknown, fallbackMaxHp = 20): CombatantVitals {
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<CombatantVitals>;
+  const maxHp =
+    typeof obj.maxHp === 'number' && !isNaN(obj.maxHp) && obj.maxHp > 0
+      ? Math.round(obj.maxHp)
+      : Math.max(1, fallbackMaxHp);
+  const currentHp =
+    typeof obj.currentHp === 'number' && !isNaN(obj.currentHp)
+      ? Math.max(0, Math.min(maxHp, Math.round(obj.currentHp)))
+      : maxHp;
+  const tempHp =
+    typeof obj.tempHp === 'number' && !isNaN(obj.tempHp)
+      ? Math.max(0, Math.round(obj.tempHp))
+      : 0;
+  const conditions = Array.isArray(obj.conditions)
+    ? obj.conditions.filter((c): c is string => typeof c === 'string')
+    : [];
+  return { currentHp, maxHp, tempHp, conditions };
+}
 
 function readStoredEncounter(): StoredEncounterState {
   if (typeof window === 'undefined') return DEFAULT_ENCOUNTER_STATE;
@@ -209,16 +260,48 @@ function readStoredEncounter(): StoredEncounterState {
       typeof parsed?.partySize === 'number' ? Math.max(1, Math.min(12, parsed.partySize)) : 4;
     const partyLevel =
       typeof parsed?.partyLevel === 'number' ? Math.max(1, Math.min(20, parsed.partyLevel)) : 5;
-    const items = Array.isArray(parsed?.items)
-      ? parsed.items.filter(
-          (x: unknown): x is { id: string; count: number } =>
-            Boolean(x) &&
-            typeof (x as { id?: unknown }).id === 'string' &&
-            typeof (x as { count?: unknown }).count === 'number' &&
-            (x as { count: number }).count > 0
-        )
+    const items: EncounterRosterItem[] = Array.isArray(parsed?.items)
+      ? parsed.items
+          .filter(
+            (x: unknown): x is { id: string; count: number; initiative?: number | null } =>
+              Boolean(x) &&
+              typeof (x as { id?: unknown }).id === 'string' &&
+              typeof (x as { count?: unknown }).count === 'number' &&
+              (x as { count: number }).count > 0
+          )
+          .map((x: { id: string; count: number; initiative?: number | null }) => ({
+            id: x.id,
+            count: Math.min(20, Math.max(1, Math.round(x.count))),
+            initiative: typeof x.initiative === 'number' && !isNaN(x.initiative) ? x.initiative : null
+          }))
       : [];
-    return { partySize, partyLevel, items };
+
+    const vitals: Record<string, CombatantVitals[]> = {};
+    if (parsed?.vitals && typeof parsed.vitals === 'object') {
+      for (const [k, list] of Object.entries(parsed.vitals as Record<string, unknown>)) {
+        if (Array.isArray(list)) {
+          vitals[k] = list.map(slot => sanitizeVitalsSlot(slot));
+        }
+      }
+    }
+
+    const sortByInitiative = Boolean(parsed?.sortByInitiative);
+    const round =
+      typeof parsed?.round === 'number' && !isNaN(parsed.round) && parsed.round >= 1
+        ? Math.round(parsed.round)
+        : 1;
+    const activeTurnMonsterId =
+      typeof parsed?.activeTurnMonsterId === 'string' ? parsed.activeTurnMonsterId : null;
+
+    return {
+      partySize,
+      partyLevel,
+      items,
+      vitals,
+      sortByInitiative,
+      round,
+      activeTurnMonsterId
+    };
   } catch {
     return DEFAULT_ENCOUNTER_STATE;
   }
@@ -232,6 +315,20 @@ function writeStoredEncounter(next: StoredEncounterState): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+function ensureVitalsLength(
+  existing: CombatantVitals[] | undefined,
+  count: number,
+  fallbackMaxHp: number
+): CombatantVitals[] {
+  const safeMax = Math.max(1, Math.round(fallbackMaxHp || 20));
+  const arr = existing ? [...existing] : [];
+  while (arr.length < count) {
+    const templateMax = arr[0]?.maxHp || safeMax;
+    arr.push({ currentHp: templateMax, maxHp: templateMax, tempHp: 0, conditions: [] });
+  }
+  return arr.slice(0, Math.max(1, count));
 }
 
 export function useEncounterBuilder() {
@@ -265,45 +362,255 @@ export function useEncounterBuilder() {
   const setPartyLevel = (partyLevel: number) =>
     updateEncounter(prev => ({ ...prev, partyLevel: Math.max(1, Math.min(20, partyLevel)) }));
 
-  const addMonster = (id: string) => {
+  const addMonster = (id: string, defaultMaxHp = 20) => {
     updateEncounter(prev => {
       const existing = prev.items.find(i => i.id === id);
-      if (existing) {
-        return {
-          ...prev,
-          items: prev.items.map(i => (i.id === id ? { ...i, count: Math.min(20, i.count + 1) } : i))
-        };
-      }
-      return { ...prev, items: [...prev.items, { id, count: 1 }] };
-    });
-  };
-
-  const setMonsterCount = (id: string, count: number) => {
-    updateEncounter(prev => {
-      if (count <= 0) {
-        return { ...prev, items: prev.items.filter(i => i.id !== id) };
-      }
-      const existing = prev.items.find(i => i.id === id);
-      if (!existing) {
-        return { ...prev, items: [...prev.items, { id, count: Math.min(20, count) }] };
-      }
+      const nextCount = existing ? Math.min(20, existing.count + 1) : 1;
+      const nextItems = existing
+        ? prev.items.map(i => (i.id === id ? { ...i, count: nextCount } : i))
+        : [...prev.items, { id, count: 1, initiative: null }];
+      const nextVitals = {
+        ...prev.vitals,
+        [id]: ensureVitalsLength(prev.vitals[id], nextCount, defaultMaxHp)
+      };
       return {
         ...prev,
-        items: prev.items.map(i => (i.id === id ? { ...i, count: Math.min(20, count) } : i))
+        items: nextItems,
+        vitals: nextVitals
       };
     });
   };
 
-  const clearEncounter = () => updateEncounter(prev => ({ ...prev, items: [] }));
+  const setMonsterCount = (id: string, count: number, defaultMaxHp = 20) => {
+    updateEncounter(prev => {
+      if (count <= 0) {
+        const nextVitals = { ...prev.vitals };
+        delete nextVitals[id];
+        return {
+          ...prev,
+          items: prev.items.filter(i => i.id !== id),
+          vitals: nextVitals,
+          activeTurnMonsterId: prev.activeTurnMonsterId === id ? null : prev.activeTurnMonsterId
+        };
+      }
+      const clamped = Math.min(20, Math.max(1, count));
+      const existing = prev.items.find(i => i.id === id);
+      const nextItems = existing
+        ? prev.items.map(i => (i.id === id ? { ...i, count: clamped } : i))
+        : [...prev.items, { id, count: clamped, initiative: null }];
+      const nextVitals = {
+        ...prev.vitals,
+        [id]: ensureVitalsLength(prev.vitals[id], clamped, defaultMaxHp)
+      };
+      return {
+        ...prev,
+        items: nextItems,
+        vitals: nextVitals
+      };
+    });
+  };
+
+  const clearEncounter = () =>
+    updateEncounter(prev => ({
+      ...prev,
+      items: [],
+      vitals: {},
+      round: 1,
+      activeTurnMonsterId: null
+    }));
+
+  const getVitals = (monsterId: string, instanceIdx = 0, fallbackMaxHp = 20): CombatantVitals => {
+    const safeMax = Math.max(1, Math.round(fallbackMaxHp || 20));
+    const list = state.vitals[monsterId];
+    if (list && list[instanceIdx]) {
+      return list[instanceIdx];
+    }
+    return {
+      currentHp: safeMax,
+      maxHp: safeMax,
+      tempHp: 0,
+      conditions: []
+    };
+  };
+
+  const setCreatureInitiative = (monsterId: string, initiative: number | null) => {
+    updateEncounter(prev => ({
+      ...prev,
+      items: prev.items.map(i => (i.id === monsterId ? { ...i, initiative } : i))
+    }));
+  };
+
+  const setAllInitiatives = (
+    initiativeMap: Record<string, number>,
+    options?: { enableSort?: boolean; firstTurnId?: string | null }
+  ) => {
+    updateEncounter(prev => ({
+      ...prev,
+      items: prev.items.map(i =>
+        initiativeMap[i.id] !== undefined ? { ...i, initiative: initiativeMap[i.id] } : i
+      ),
+      sortByInitiative: options?.enableSort ?? prev.sortByInitiative,
+      round: 1,
+      activeTurnMonsterId:
+        options?.firstTurnId !== undefined ? options.firstTurnId : prev.activeTurnMonsterId
+    }));
+  };
+
+  const updateVitals = (
+    monsterId: string,
+    instanceIdx: number,
+    fallbackMaxHp: number,
+    patch: Partial<CombatantVitals> | ((curr: CombatantVitals) => CombatantVitals)
+  ) => {
+    updateEncounter(prev => {
+      const stagedCount = prev.items.find(i => i.id === monsterId)?.count || 1;
+      const targetLen = Math.max(stagedCount, instanceIdx + 1);
+      const list = ensureVitalsLength(prev.vitals[monsterId], targetLen, fallbackMaxHp);
+      const curr = list[instanceIdx];
+      const nextSlot = sanitizeVitalsSlot(
+        typeof patch === 'function' ? patch(curr) : { ...curr, ...patch },
+        curr.maxHp
+      );
+      list[instanceIdx] = nextSlot;
+      return {
+        ...prev,
+        vitals: {
+          ...prev.vitals,
+          [monsterId]: list
+        }
+      };
+    });
+  };
+
+  const resetCreatureVitals = (monsterId: string, instanceIdx: number, defaultMaxHp: number) => {
+    const safeMax = Math.max(1, Math.round(defaultMaxHp || 20));
+    updateVitals(monsterId, instanceIdx, safeMax, {
+      maxHp: safeMax,
+      currentHp: safeMax,
+      tempHp: 0,
+      conditions: []
+    });
+  };
+
+  const toggleCondition = (
+    monsterId: string,
+    instanceIdx: number,
+    fallbackMaxHp: number,
+    condition: string
+  ) => {
+    updateVitals(monsterId, instanceIdx, fallbackMaxHp, curr => ({
+      ...curr,
+      conditions: curr.conditions.includes(condition)
+        ? curr.conditions.filter(c => c !== condition)
+        : [...curr.conditions, condition]
+    }));
+  };
+
+  const setSortByInitiative = (sortByInitiative: boolean) =>
+    updateEncounter(prev => ({ ...prev, sortByInitiative }));
+
+  const advanceTurn = (orderedMonsterIds: string[], direction: 1 | -1 = 1) => {
+    if (orderedMonsterIds.length === 0) return;
+    updateEncounter(prev => {
+      const currIdx = prev.activeTurnMonsterId
+        ? orderedMonsterIds.indexOf(prev.activeTurnMonsterId)
+        : -1;
+      if (currIdx === -1) {
+        return {
+          ...prev,
+          activeTurnMonsterId:
+            direction === 1
+              ? orderedMonsterIds[0]
+              : orderedMonsterIds[orderedMonsterIds.length - 1]
+        };
+      }
+      if (direction === 1) {
+        const nextIdx = currIdx + 1;
+        if (nextIdx >= orderedMonsterIds.length) {
+          return {
+            ...prev,
+            round: prev.round + 1,
+            activeTurnMonsterId: orderedMonsterIds[0]
+          };
+        }
+        return {
+          ...prev,
+          activeTurnMonsterId: orderedMonsterIds[nextIdx]
+        };
+      } else {
+        const prevIdx = currIdx - 1;
+        if (prevIdx < 0) {
+          if (prev.round > 1) {
+            return {
+              ...prev,
+              round: prev.round - 1,
+              activeTurnMonsterId: orderedMonsterIds[orderedMonsterIds.length - 1]
+            };
+          }
+          return {
+            ...prev,
+            activeTurnMonsterId: orderedMonsterIds[0]
+          };
+        }
+        return {
+          ...prev,
+          activeTurnMonsterId: orderedMonsterIds[prevIdx]
+        };
+      }
+    });
+  };
+
+  const setActiveTurnMonsterId = (id: string | null) =>
+    updateEncounter(prev => ({ ...prev, activeTurnMonsterId: id }));
+
+  const resetCombat = (defaultHpMap?: Record<string, number>) => {
+    updateEncounter(prev => {
+      const nextVitals: Record<string, CombatantVitals[]> = {};
+      for (const item of prev.items) {
+        const existingList = prev.vitals[item.id] || [];
+        const fallback = defaultHpMap?.[item.id] ?? existingList[0]?.maxHp ?? 20;
+        nextVitals[item.id] = Array.from({ length: item.count }, (_, idx) => {
+          const maxHp = existingList[idx]?.maxHp || fallback;
+          return {
+            currentHp: maxHp,
+            maxHp,
+            tempHp: 0,
+            conditions: []
+          };
+        });
+      }
+      return {
+        ...prev,
+        items: prev.items.map(i => ({ ...i, initiative: null })),
+        vitals: nextVitals,
+        round: 1,
+        activeTurnMonsterId: null
+      };
+    });
+  };
 
   return {
     partySize: state.partySize,
     partyLevel: state.partyLevel,
     items: state.items,
+    vitals: state.vitals,
+    sortByInitiative: state.sortByInitiative,
+    round: state.round,
+    activeTurnMonsterId: state.activeTurnMonsterId,
     setPartySize,
     setPartyLevel,
     addMonster,
     setMonsterCount,
-    clearEncounter
+    clearEncounter,
+    getVitals,
+    setCreatureInitiative,
+    setAllInitiatives,
+    updateVitals,
+    resetCreatureVitals,
+    toggleCondition,
+    setSortByInitiative,
+    advanceTurn,
+    setActiveTurnMonsterId,
+    resetCombat
   };
 }

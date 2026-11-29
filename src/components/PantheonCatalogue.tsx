@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   getAllDeities,
   getPantheonOverviewForCampaign,
@@ -9,6 +9,7 @@ import {
   getPantheonDescription,
   resolveDeityOathEntry
 } from '../utils/archiveUtils';
+import { readViewState, writeViewState, scrollActiveListItemIntoView } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { InlineContent } from './MarkdownView';
 import {
@@ -595,25 +596,79 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
   );
 };
 
+interface PantheonSavedState {
+  selectedCampaign: string;
+  selectedPantheon: string;
+  selectedDomain: string;
+  selectedTier: string;
+  selectedAlignment: string;
+  selectedPortfolio: string | null;
+  hideForbidden: boolean;
+  searchQuery: string;
+  viewMode: ViewMode;
+  selectedDeityId: string | null;
+  ledgerPage: number;
+  sortColumn: SortColumn;
+  sortDirection: SortDirection;
+}
+
+const DEFAULT_PANTHEON_STATE: PantheonSavedState = {
+  selectedCampaign: 'all',
+  selectedPantheon: 'all',
+  selectedDomain: 'all',
+  selectedTier: 'all',
+  selectedAlignment: 'all',
+  selectedPortfolio: null,
+  hideForbidden: false,
+  searchQuery: '',
+  viewMode: 'directory',
+  selectedDeityId: null,
+  ledgerPage: 1,
+  sortColumn: 'title',
+  sortDirection: 'asc'
+};
+
 export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
   onSelectEntry,
   initialCampaign = 'all',
   hideCampaignSelector = false
 }) => {
-  const [selectedCampaign, setSelectedCampaign] = useState<string>(initialCampaign || 'all');
-  const [selectedPantheon, setSelectedPantheon] = useState<string>('all');
-  const [selectedDomain, setSelectedDomain] = useState<string>('all');
-  const [selectedTier, setSelectedTier] = useState<string>('all');
-  const [selectedAlignment, setSelectedAlignment] = useState<string>('all');
-  const [selectedPortfolio, setSelectedPortfolio] = useState<string | null>(null);
-  const [hideForbidden, setHideForbidden] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [viewMode, setViewMode] = useState<ViewMode>('directory');
-  const [selectedDeityId, setSelectedDeityId] = useState<string | null>(null);
+  const shouldPersistStandalone = !hideCampaignSelector;
+
+  const initialSnapshot = useMemo(() => {
+    if (!shouldPersistStandalone) {
+      return {
+        ...DEFAULT_PANTHEON_STATE,
+        selectedCampaign: initialCampaign || 'all'
+      };
+    }
+    const saved = readViewState<PantheonSavedState>('pantheons_standalone', DEFAULT_PANTHEON_STATE);
+    const hasExplicitCampaign = Boolean(initialCampaign && initialCampaign !== 'all');
+    return {
+      ...saved,
+      selectedCampaign: hasExplicitCampaign ? initialCampaign : saved.selectedCampaign
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [selectedCampaign, setSelectedCampaign] = useState<string>(initialSnapshot.selectedCampaign);
+  const [selectedPantheon, setSelectedPantheon] = useState<string>(initialSnapshot.selectedPantheon);
+  const [selectedDomain, setSelectedDomain] = useState<string>(initialSnapshot.selectedDomain);
+  const [selectedTier, setSelectedTier] = useState<string>(initialSnapshot.selectedTier);
+  const [selectedAlignment, setSelectedAlignment] = useState<string>(initialSnapshot.selectedAlignment);
+  const [selectedPortfolio, setSelectedPortfolio] = useState<string | null>(initialSnapshot.selectedPortfolio);
+  const [hideForbidden, setHideForbidden] = useState<boolean>(initialSnapshot.hideForbidden);
+  const [searchQuery, setSearchQuery] = useState<string>(initialSnapshot.searchQuery);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialSnapshot.viewMode);
+  const [selectedDeityId, setSelectedDeityId] = useState<string | null>(initialSnapshot.selectedDeityId);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState<boolean>(false);
-  const [ledgerPage, setLedgerPage] = useState<number>(1);
-  const [sortColumn, setSortColumn] = useState<SortColumn>('title');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+  const [ledgerPage, setLedgerPage] = useState<number>(initialSnapshot.ledgerPage);
+  const [sortColumn, setSortColumn] = useState<SortColumn>(initialSnapshot.sortColumn);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(initialSnapshot.sortDirection);
+
+  const deityRosterRef = useRef<HTMLDivElement>(null);
+  const prevInitialCampaignRef = useRef<string>(initialCampaign);
+  const hasMountedLedgerResetRef = useRef(false);
 
   const switchViewMode = (mode: ViewMode) => {
     setViewMode(mode);
@@ -621,10 +676,47 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
   };
 
   useEffect(() => {
-    setSelectedCampaign(initialCampaign || 'all');
-    setSelectedPantheon('all');
-    setSelectedPortfolio(null);
-    setLedgerPage(1);
+    if (!shouldPersistStandalone) return;
+    writeViewState<PantheonSavedState>('pantheons_standalone', {
+      selectedCampaign,
+      selectedPantheon,
+      selectedDomain,
+      selectedTier,
+      selectedAlignment,
+      selectedPortfolio,
+      hideForbidden,
+      searchQuery,
+      viewMode,
+      selectedDeityId,
+      ledgerPage,
+      sortColumn,
+      sortDirection
+    });
+  }, [
+    shouldPersistStandalone,
+    selectedCampaign,
+    selectedPantheon,
+    selectedDomain,
+    selectedTier,
+    selectedAlignment,
+    selectedPortfolio,
+    hideForbidden,
+    searchQuery,
+    viewMode,
+    selectedDeityId,
+    ledgerPage,
+    sortColumn,
+    sortDirection
+  ]);
+
+  useEffect(() => {
+    if (prevInitialCampaignRef.current !== initialCampaign) {
+      prevInitialCampaignRef.current = initialCampaign;
+      setSelectedCampaign(initialCampaign || 'all');
+      setSelectedPantheon('all');
+      setSelectedPortfolio(null);
+      setLedgerPage(1);
+    }
   }, [initialCampaign]);
 
   const allDeities = useMemo(() => getAllDeities(), []);
@@ -783,8 +875,12 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
     searchQuery
   ]);
 
-  // Reset pagination when filter changes
+  // Reset pagination when filter changes (skip initial mount to preserve restored page)
   useEffect(() => {
+    if (!hasMountedLedgerResetRef.current) {
+      hasMountedLedgerResetRef.current = true;
+      return;
+    }
     setLedgerPage(1);
   }, [
     selectedCampaign,
@@ -844,13 +940,17 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
 
   const goPrevDeity = () => {
     if (canGoPrev) {
-      setSelectedDeityId(orderedDirectoryDeities[activeIndex - 1].id);
+      const prevId = orderedDirectoryDeities[activeIndex - 1].id;
+      setSelectedDeityId(prevId);
+      scrollActiveListItemIntoView(deityRosterRef.current, prevId);
     }
   };
 
   const goNextDeity = () => {
     if (canGoNext) {
-      setSelectedDeityId(orderedDirectoryDeities[activeIndex + 1].id);
+      const nextId = orderedDirectoryDeities[activeIndex + 1].id;
+      setSelectedDeityId(nextId);
+      scrollActiveListItemIntoView(deityRosterRef.current, nextId);
     }
   };
 
@@ -868,10 +968,14 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
 
       if (e.key === 'ArrowUp' && activeIndex > 0) {
         e.preventDefault();
-        setSelectedDeityId(orderedDirectoryDeities[activeIndex - 1].id);
+        const prevId = orderedDirectoryDeities[activeIndex - 1].id;
+        setSelectedDeityId(prevId);
+        scrollActiveListItemIntoView(deityRosterRef.current, prevId);
       } else if (e.key === 'ArrowDown' && activeIndex < orderedDirectoryDeities.length - 1) {
         e.preventDefault();
-        setSelectedDeityId(orderedDirectoryDeities[activeIndex + 1].id);
+        const nextId = orderedDirectoryDeities[activeIndex + 1].id;
+        setSelectedDeityId(nextId);
+        scrollActiveListItemIntoView(deityRosterRef.current, nextId);
       }
     };
 
@@ -1386,7 +1490,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
               )}
             </div>
 
-            <div className="lg:max-h-[70vh] overflow-y-auto divide-y divide-stone-800/70">
+            <div ref={deityRosterRef} className="lg:max-h-[70vh] overflow-y-auto divide-y divide-stone-800/70">
               {groupedDeities.map(group => {
                 const showGroupHeader = selectedPantheon === 'all' && groupedDeities.length > 1;
                 return (
@@ -1427,6 +1531,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                         return (
                           <button
                             key={deity.id}
+                            data-entry-id={deity.id}
                             type="button"
                             onClick={() => handleSelectDeityRow(deity, false)}
                             className={`w-full px-4 py-3 text-left transition-colors cursor-pointer block focus-visible:outline-2 focus-visible:outline-amber-400 ${

@@ -12,6 +12,20 @@ export interface DiceRollTermResult {
   subtotal: number;
 }
 
+export interface DiceBatchSubRoll {
+  label: string;
+  formula: string;
+  total: number;
+  breakdownText?: string;
+  isCritSuccess?: boolean;
+  isCritFail?: boolean;
+}
+
+export interface DiceBatchRequest {
+  formula: string;
+  label: string;
+}
+
 export interface DiceRollResult {
   id: string;
   formula: string;
@@ -27,6 +41,9 @@ export interface DiceRollResult {
   keptIndex?: number;
   terms?: DiceRollTermResult[];
   breakdownText?: string;
+  subRolls?: DiceBatchSubRoll[];
+  batchMode?: 'sum' | 'list';
+  batchRequests?: DiceBatchRequest[];
   timestamp: number;
 }
 
@@ -38,9 +55,16 @@ export interface SavedRollMacro {
 
 interface DiceContextType {
   roll: (formula: string, label?: string, advMode?: 'normal' | 'advantage' | 'disadvantage') => DiceRollResult;
+  rollBatch: (
+    requests: DiceBatchRequest[],
+    batchLabel: string,
+    combineMode?: 'sum' | 'list'
+  ) => DiceRollResult;
   lastRoll: DiceRollResult | null;
   history: DiceRollResult[];
   macros: SavedRollMacro[];
+  advMode: 'normal' | 'advantage' | 'disadvantage';
+  setAdvMode: (mode: 'normal' | 'advantage' | 'disadvantage') => void;
   saveMacro: (label: string, formula: string) => void;
   deleteMacro: (id: string) => void;
   clearHistory: () => void;
@@ -326,6 +350,14 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [lastRoll, setLastRoll] = useState<DiceRollResult | null>(null);
   const [trayOpen, setTrayOpen] = useState(false);
   const [showToast, setShowToast] = useState(false);
+
+  // Lifted Tray UI State so closing/opening the tray preserves user configuration & syncs with Toast
+  const [advMode, setAdvMode] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
+  const [modifier, setModifier] = useState<number>(0);
+  const [trayTab, setTrayTab] = useState<'roller' | 'macros' | 'history'>('roller');
+  const [customFormula, setCustomFormula] = useState('');
+  const [macroLabel, setMacroLabel] = useState('');
+
   const toastTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -344,18 +376,84 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [macros]);
 
-  const roll = (formula: string, label?: string, advMode: 'normal' | 'advantage' | 'disadvantage' = 'normal') => {
-    const res = parseAndRollFormula(formula, label, advMode);
-    setLastRoll(res);
-    setHistory(prev => [res, ...prev.slice(0, MAX_HISTORY_ITEMS - 1)]);
+  const triggerToastTimer = () => {
     setShowToast(true);
-
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     toastTimeoutRef.current = window.setTimeout(() => {
       setShowToast(false);
     }, 7000);
+  };
 
+  const roll = (
+    formula: string,
+    label?: string,
+    rollAdvMode?: 'normal' | 'advantage' | 'disadvantage'
+  ) => {
+    const effectiveAdv = rollAdvMode ?? advMode;
+    const res = parseAndRollFormula(formula, label, effectiveAdv);
+    setLastRoll(res);
+    setHistory(prev => [res, ...prev.slice(0, MAX_HISTORY_ITEMS - 1)]);
+    triggerToastTimer();
     return res;
+  };
+
+  const rollBatch = (
+    requests: DiceBatchRequest[],
+    batchLabel: string,
+    combineMode: 'sum' | 'list' = 'list'
+  ): DiceRollResult => {
+    if (requests.length === 0) {
+      return roll('1d20', batchLabel);
+    }
+    const subResults = requests.map(req => parseAndRollFormula(req.formula, req.label, 'normal'));
+    const subRolls: DiceBatchSubRoll[] = subResults.map(r => ({
+      label: r.label || r.formula,
+      formula: r.formula,
+      total: r.total,
+      breakdownText: r.breakdownText,
+      isCritSuccess: r.isCritSuccess,
+      isCritFail: r.isCritFail
+    }));
+
+    const total =
+      combineMode === 'sum'
+        ? subResults.reduce((acc, r) => acc + r.total, 0)
+        : Math.max(...subResults.map(r => r.total));
+
+    const summaryText = subRolls
+      .map(s => `${s.label}: ${s.total}`)
+      .join(' · ');
+
+    const batchResult: DiceRollResult = {
+      id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      formula: `${requests.length}× ${requests[0]?.formula || ''}`.trim(),
+      label: batchLabel,
+      rolls: subResults.map(r => r.total),
+      modifier: 0,
+      total,
+      isD20: false,
+      isCritSuccess: subResults.some(r => r.isCritSuccess),
+      isCritFail: false,
+      advantageMode: 'normal',
+      breakdownText: summaryText,
+      subRolls,
+      batchMode: combineMode,
+      batchRequests: requests,
+      timestamp: Date.now()
+    };
+
+    setLastRoll(batchResult);
+    setHistory(prev => [batchResult, ...prev.slice(0, MAX_HISTORY_ITEMS - 1)]);
+    triggerToastTimer();
+    return batchResult;
+  };
+
+  const handleRerollResult = (target: DiceRollResult) => {
+    if (target.batchRequests && target.batchRequests.length > 0) {
+      rollBatch(target.batchRequests, target.label || 'Batch Roll', target.batchMode || 'list');
+    } else {
+      roll(target.formula, target.label, target.advantageMode);
+    }
   };
 
   const saveMacro = (label: string, formula: string) => {
@@ -392,9 +490,12 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <DiceContext.Provider
       value={{
         roll,
+        rollBatch,
         lastRoll,
         history,
         macros,
+        advMode,
+        setAdvMode,
         saveMacro,
         deleteMacro,
         clearHistory,
@@ -403,7 +504,7 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
     >
       {children}
 
-      {/* Floating Roll Result HUD / Toast (hidden while Dice Tray modal is open so rolls render inside the tray instead of behind backdrop) */}
+      {/* Floating Roll Result HUD / Toast */}
       {!trayOpen && showToast && lastRoll && (
         <div className="fixed bottom-20 right-4 z-50 max-w-sm w-80 animate-in slide-in-from-bottom-4 duration-200 print:hidden">
           <div className={`p-4 rounded-xl border shadow-xl backdrop-blur-md transition-colors ${
@@ -433,44 +534,78 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
             {/* Total and critical indicators */}
             <div className="flex items-baseline justify-between mb-2 gap-3">
-              <div className="min-w-0">
-                <div className="text-3xl font-fantasy font-bold text-amber-200 flex items-baseline gap-2 tabular-nums">
-                  <span>{lastRoll.total}</span>
-                  {lastRoll.isCritSuccess && (
-                    <span className="text-xs font-sans font-bold tracking-wider text-amber-300 uppercase bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/40">
-                      Natural 20!
-                    </span>
-                  )}
-                  {lastRoll.isCritFail && (
-                    <span className="text-xs font-sans font-bold tracking-wider text-rose-300 uppercase bg-rose-500/20 px-2 py-0.5 rounded border border-rose-500/40">
-                      Natural 1!
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11px] font-mono text-stone-400 mt-0.5 break-words">
-                  {lastRoll.d20Rolls ? (
-                    <span>
-                      [{lastRoll.d20Rolls[0]}, {lastRoll.d20Rolls[1]}]{' '}
-                      <span className="text-amber-400">({lastRoll.advantageMode})</span>
-                      {lastRoll.modifier !== 0 && ` ${lastRoll.modifier >= 0 ? `+ ${lastRoll.modifier}` : `- ${Math.abs(lastRoll.modifier)}`}`}
-                    </span>
-                  ) : lastRoll.breakdownText ? (
-                    <span>{lastRoll.breakdownText}</span>
-                  ) : (
-                    <span>
-                      [{lastRoll.rolls.join(' + ')}]
-                      {lastRoll.modifier !== 0 && ` ${lastRoll.modifier >= 0 ? `+ ${lastRoll.modifier}` : `- ${Math.abs(lastRoll.modifier)}`}`}
-                    </span>
-                  )}
-                </div>
+              <div className="min-w-0 flex-1">
+                {lastRoll.subRolls ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-baseline gap-2">
+                      {lastRoll.batchMode === 'sum' ? (
+                        <span className="text-3xl font-fantasy font-bold text-amber-200 tabular-nums">
+                          {lastRoll.total}
+                        </span>
+                      ) : (
+                        <span className="text-sm font-fantasy font-bold text-amber-200">
+                          {lastRoll.subRolls.length} Combatants
+                        </span>
+                      )}
+                      <span className="text-[11px] font-mono text-stone-400">
+                        {lastRoll.batchMode === 'sum' ? `(${lastRoll.subRolls.length} rolls summed)` : 'Highest: ' + lastRoll.total}
+                      </span>
+                    </div>
+                    <div className="max-h-28 overflow-y-auto pr-1 space-y-1">
+                      {lastRoll.subRolls.map((sr, i) => (
+                        <div
+                          key={i}
+                          className="flex items-center justify-between gap-2 text-[11px] font-mono bg-stone-950/80 border border-stone-800/80 rounded px-2 py-1"
+                        >
+                          <span className="text-stone-300 truncate">{sr.label}</span>
+                          <span className={`font-bold tabular-nums shrink-0 ${sr.isCritSuccess ? 'text-amber-300' : sr.isCritFail ? 'text-rose-300' : 'text-amber-200'}`}>
+                            {sr.total}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="text-3xl font-fantasy font-bold text-amber-200 flex items-baseline gap-2 tabular-nums">
+                      <span>{lastRoll.total}</span>
+                      {lastRoll.isCritSuccess && (
+                        <span className="text-xs font-sans font-bold tracking-wider text-amber-300 uppercase bg-amber-500/20 px-2 py-0.5 rounded border border-amber-500/40">
+                          Natural 20!
+                        </span>
+                      )}
+                      {lastRoll.isCritFail && (
+                        <span className="text-xs font-sans font-bold tracking-wider text-rose-300 uppercase bg-rose-500/20 px-2 py-0.5 rounded border border-rose-500/40">
+                          Natural 1!
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-mono text-stone-400 mt-0.5 break-words">
+                      {lastRoll.d20Rolls ? (
+                        <span>
+                          [{lastRoll.d20Rolls[0]}, {lastRoll.d20Rolls[1]}]{' '}
+                          <span className="text-amber-400">({lastRoll.advantageMode})</span>
+                          {lastRoll.modifier !== 0 && ` ${lastRoll.modifier >= 0 ? `+ ${lastRoll.modifier}` : `- ${Math.abs(lastRoll.modifier)}`}`}
+                        </span>
+                      ) : lastRoll.breakdownText ? (
+                        <span>{lastRoll.breakdownText}</span>
+                      ) : (
+                        <span>
+                          [{lastRoll.rolls.join(' + ')}]
+                          {lastRoll.modifier !== 0 && ` ${lastRoll.modifier >= 0 ? `+ ${lastRoll.modifier}` : `- ${Math.abs(lastRoll.modifier)}`}`}
+                        </span>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Reroll button */}
               <button
                 type="button"
-                onClick={() => roll(lastRoll.formula, lastRoll.label, lastRoll.advantageMode)}
-                title="Reroll this formula"
-                aria-label="Reroll this formula"
+                onClick={() => handleRerollResult(lastRoll)}
+                title="Reroll"
+                aria-label="Reroll"
                 className="p-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-300 hover:text-amber-100 border border-stone-700 transition-colors flex items-center gap-1 text-xs font-sans whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -478,12 +613,15 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
               </button>
             </div>
 
-            {/* d20 Quick Modifiers if applicable */}
-            {lastRoll.isD20 && (
+            {/* d20 Quick Modifiers if applicable (syncs Tray advMode too) */}
+            {lastRoll.isD20 && !lastRoll.subRolls && (
               <div className="flex items-center gap-1.5 pt-2 border-t border-stone-800/80 text-[11px] font-sans">
                 <button
                   type="button"
-                  onClick={() => roll(lastRoll.formula, lastRoll.label, 'advantage')}
+                  onClick={() => {
+                    setAdvMode('advantage');
+                    roll(lastRoll.formula, lastRoll.label, 'advantage');
+                  }}
                   className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                     lastRoll.advantageMode === 'advantage'
                       ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-500/50 font-bold'
@@ -494,7 +632,10 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 </button>
                 <button
                   type="button"
-                  onClick={() => roll(lastRoll.formula, lastRoll.label, 'disadvantage')}
+                  onClick={() => {
+                    setAdvMode('disadvantage');
+                    roll(lastRoll.formula, lastRoll.label, 'disadvantage');
+                  }}
                   className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                     lastRoll.advantageMode === 'disadvantage'
                       ? 'bg-rose-900/60 text-rose-300 border border-rose-500/50 font-bold'
@@ -505,7 +646,10 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 </button>
                 <button
                   type="button"
-                  onClick={() => roll(lastRoll.formula, lastRoll.label, 'normal')}
+                  onClick={() => {
+                    setAdvMode('normal');
+                    roll(lastRoll.formula, lastRoll.label, 'normal');
+                  }}
                   className={`px-2 py-1 rounded transition-colors cursor-pointer ${
                     lastRoll.advantageMode === 'normal'
                       ? 'bg-amber-900/60 text-amber-300 border border-amber-500/50 font-bold'
@@ -544,12 +688,23 @@ export const DiceProvider: React.FC<{ children: React.ReactNode }> = ({ children
           isOpen={trayOpen}
           onClose={() => setTrayOpen(false)}
           onRoll={(f, l, a) => roll(f, l, a)}
+          onReroll={handleRerollResult}
           lastRoll={lastRoll}
           history={history}
           macros={macros}
           onSaveMacro={saveMacro}
           onDeleteMacro={deleteMacro}
           onClearHistory={clearHistory}
+          customFormula={customFormula}
+          setCustomFormula={setCustomFormula}
+          macroLabel={macroLabel}
+          setMacroLabel={setMacroLabel}
+          modifier={modifier}
+          setModifier={setModifier}
+          advMode={advMode}
+          setAdvMode={setAdvMode}
+          activeTab={trayTab}
+          setActiveTab={setTrayTab}
         />
       )}
     </DiceContext.Provider>
@@ -560,30 +715,47 @@ interface DiceTrayModalProps {
   isOpen: boolean;
   onClose: () => void;
   onRoll: (formula: string, label?: string, adv?: 'normal' | 'advantage' | 'disadvantage') => void;
+  onReroll: (result: DiceRollResult) => void;
   lastRoll: DiceRollResult | null;
   history: DiceRollResult[];
   macros: SavedRollMacro[];
   onSaveMacro: (label: string, formula: string) => void;
   onDeleteMacro: (id: string) => void;
   onClearHistory: () => void;
+  customFormula: string;
+  setCustomFormula: (val: string) => void;
+  macroLabel: string;
+  setMacroLabel: (val: string) => void;
+  modifier: number;
+  setModifier: React.Dispatch<React.SetStateAction<number>>;
+  advMode: 'normal' | 'advantage' | 'disadvantage';
+  setAdvMode: (mode: 'normal' | 'advantage' | 'disadvantage') => void;
+  activeTab: 'roller' | 'macros' | 'history';
+  setActiveTab: (tab: 'roller' | 'macros' | 'history') => void;
 }
 
 const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
   isOpen,
   onClose,
   onRoll,
+  onReroll,
   lastRoll,
   history,
   macros,
   onSaveMacro,
   onDeleteMacro,
-  onClearHistory
+  onClearHistory,
+  customFormula,
+  setCustomFormula,
+  macroLabel,
+  setMacroLabel,
+  modifier,
+  setModifier,
+  advMode,
+  setAdvMode,
+  activeTab,
+  setActiveTab
 }) => {
-  const [customFormula, setCustomFormula] = useState('');
-  const [macroLabel, setMacroLabel] = useState('');
-  const [modifier, setModifier] = useState<number>(0);
-  const [advMode, setAdvMode] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
-  const [activeTab, setActiveTab] = useState<'roller' | 'macros' | 'history'>('roller');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const showSavedFeedback = (msg: string) => {
@@ -747,7 +919,9 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                 )}
               </div>
               <div className="text-[11px] font-mono text-stone-400 truncate">
-                {lastRoll.d20Rolls
+                {lastRoll.subRolls
+                  ? lastRoll.subRolls.map(sr => `${sr.label}: ${sr.total}`).join(' · ')
+                  : lastRoll.d20Rolls
                   ? `[${lastRoll.d20Rolls[0]}, ${lastRoll.d20Rolls[1]}] (${lastRoll.advantageMode})${
                       lastRoll.modifier !== 0
                         ? ` ${lastRoll.modifier >= 0 ? `+ ${lastRoll.modifier}` : `- ${Math.abs(lastRoll.modifier)}`}`
@@ -758,22 +932,24 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {!lastRoll.subRolls && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const lbl = lastRoll.label || lastRoll.formula;
+                    onSaveMacro(lbl, lastRoll.formula);
+                    showSavedFeedback(`Saved "${lbl}"`);
+                  }}
+                  title="Save roll as macro"
+                  aria-label="Save roll as macro"
+                  className="p-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-stone-300 hover:text-amber-300 border border-stone-800 transition-colors cursor-pointer"
+                >
+                  <BookmarkPlus className="w-3.5 h-3.5" />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => {
-                  const lbl = lastRoll.label || lastRoll.formula;
-                  onSaveMacro(lbl, lastRoll.formula);
-                  showSavedFeedback(`Saved "${lbl}"`);
-                }}
-                title="Save roll as macro"
-                aria-label="Save roll as macro"
-                className="p-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-stone-300 hover:text-amber-300 border border-stone-800 transition-colors cursor-pointer"
-              >
-                <BookmarkPlus className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onRoll(lastRoll.formula, lastRoll.label, lastRoll.advantageMode)}
+                onClick={() => onReroll(lastRoll)}
                 className="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-amber-300 border border-stone-700 text-xs font-sans font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -1049,22 +1225,24 @@ const DiceTrayModal: React.FC<DiceTrayModalProps> = ({
                       <span className="font-fantasy font-bold text-base text-amber-300 tabular-nums">
                         {h.total}
                       </span>
+                      {!h.subRolls && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const lbl = h.label || h.formula;
+                            onSaveMacro(lbl, h.formula);
+                            showSavedFeedback(`Saved "${lbl}"`);
+                          }}
+                          title="Save roll as macro"
+                          aria-label={`Save ${h.formula} as macro`}
+                          className="p-1 text-stone-400 hover:text-amber-300 cursor-pointer"
+                        >
+                          <BookmarkPlus className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => {
-                          const lbl = h.label || h.formula;
-                          onSaveMacro(lbl, h.formula);
-                          showSavedFeedback(`Saved "${lbl}"`);
-                        }}
-                        title="Save roll as macro"
-                        aria-label={`Save ${h.formula} as macro`}
-                        className="p-1 text-stone-400 hover:text-amber-300 cursor-pointer"
-                      >
-                        <BookmarkPlus className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onRoll(h.formula, h.label, h.advantageMode)}
+                        onClick={() => onReroll(h)}
                         title="Roll again"
                         aria-label={`Reroll ${h.formula}`}
                         className="p-1 text-stone-400 hover:text-amber-300 cursor-pointer"

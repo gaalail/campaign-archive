@@ -633,18 +633,23 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
   );
 };
 
-export const InlineContent: React.FC<{ text: string; onNavigate: (id: string) => void }> = ({ text, onNavigate }) => {
+export const InlineContent: React.FC<{
+  text: string;
+  onNavigate: (id: string) => void;
+  rollContext?: string;
+}> = ({ text, onNavigate, rollContext }) => {
   if (!text) return null;
 
   // Split by markdown elements: wikilinks [[...]], markdown links [text](url), bold/italic
-  return <>{renderRichText(text, onNavigate)}</>;
+  return <>{renderRichText(text, onNavigate, rollContext)}</>;
 };
 
 function expandSentinelsAndDice(
   plainText: string,
   codeTokens: string[],
   linkNodes: React.ReactNode[],
-  keyPrefix: string | number
+  keyPrefix: string | number,
+  rollContext?: string
 ): React.ReactNode {
   const parts = plainText.split(/(\uE000(?:CODE|LINK)_\d+\uE001)/g);
   return (
@@ -666,7 +671,7 @@ function expandSentinelsAndDice(
           const linkIdx = Number(part.slice(6, -1));
           return <React.Fragment key={`${keyPrefix}-link-${idx}`}>{linkNodes[linkIdx]}</React.Fragment>;
         }
-        return renderDiceAndText(part, `${keyPrefix}-txt-${idx}`);
+        return renderDiceAndText(part, `${keyPrefix}-txt-${idx}`, rollContext);
       })}
     </React.Fragment>
   );
@@ -676,7 +681,8 @@ function renderFormattingWithSentinels(
   text: string,
   codeTokens: string[],
   linkNodes: React.ReactNode[],
-  keyPrefix: string | number
+  keyPrefix: string | number,
+  rollContext?: string
 ): React.ReactNode[] {
   const tokens = text.split(
     /(\*\*\*.*?\*\*\*|___.*?___|\*\*.*?\*\*|(?<=^|[\s([{"'<-])__[^_\n]+__(?=$|[\s.,:;!?)\]}"'>-])|~~.*?~~|\*[^*\n]+?\*|(?<=^|[\s([{"'<-])_[^_\n]+_(?=$|[\s.,:;!?)\]}"'>-]))/g
@@ -687,36 +693,36 @@ function renderFormattingWithSentinels(
     if ((token.startsWith('***') && token.endsWith('***')) || (token.startsWith('___') && token.endsWith('___'))) {
       return (
         <strong key={`${keyPrefix}-bi-${i}`} className="font-semibold text-stone-100">
-          <em className="italic">{expandSentinelsAndDice(token.slice(3, -3), codeTokens, linkNodes, `${keyPrefix}-bi-${i}`)}</em>
+          <em className="italic">{expandSentinelsAndDice(token.slice(3, -3), codeTokens, linkNodes, `${keyPrefix}-bi-${i}`, rollContext)}</em>
         </strong>
       );
     }
     if ((token.startsWith('**') && token.endsWith('**')) || (token.startsWith('__') && token.endsWith('__'))) {
       return (
         <strong key={`${keyPrefix}-b-${i}`} className="font-semibold text-stone-100">
-          {expandSentinelsAndDice(token.slice(2, -2), codeTokens, linkNodes, `${keyPrefix}-b-${i}`)}
+          {expandSentinelsAndDice(token.slice(2, -2), codeTokens, linkNodes, `${keyPrefix}-b-${i}`, rollContext)}
         </strong>
       );
     }
     if (token.startsWith('~~') && token.endsWith('~~')) {
       return (
         <del key={`${keyPrefix}-del-${i}`} className="line-through text-stone-500">
-          {expandSentinelsAndDice(token.slice(2, -2), codeTokens, linkNodes, `${keyPrefix}-del-${i}`)}
+          {expandSentinelsAndDice(token.slice(2, -2), codeTokens, linkNodes, `${keyPrefix}-del-${i}`, rollContext)}
         </del>
       );
     }
     if ((token.startsWith('*') && token.endsWith('*')) || (token.startsWith('_') && token.endsWith('_'))) {
       return (
         <em key={`${keyPrefix}-i-${i}`} className="italic text-stone-200">
-          {expandSentinelsAndDice(token.slice(1, -1), codeTokens, linkNodes, `${keyPrefix}-i-${i}`)}
+          {expandSentinelsAndDice(token.slice(1, -1), codeTokens, linkNodes, `${keyPrefix}-i-${i}`, rollContext)}
         </em>
       );
     }
-    return expandSentinelsAndDice(token, codeTokens, linkNodes, `${keyPrefix}-p-${i}`);
+    return expandSentinelsAndDice(token, codeTokens, linkNodes, `${keyPrefix}-p-${i}`, rollContext);
   });
 }
 
-function renderRichText(text: string, onNavigate: (id: string) => void): React.ReactNode[] {
+function renderRichText(text: string, onNavigate: (id: string) => void, rollContext?: string): React.ReactNode[] {
   const codeTokens: string[] = [];
   const linkNodes: React.ReactNode[] = [];
 
@@ -867,10 +873,14 @@ function renderRichText(text: string, onNavigate: (id: string) => void): React.R
     return `\uE000LINK_${idx}\uE001`;
   });
 
-  return renderFormattingWithSentinels(protectedText, codeTokens, linkNodes, 'root');
+  return renderFormattingWithSentinels(protectedText, codeTokens, linkNodes, 'root', rollContext);
 }
 
-const InlineDiceChip: React.FC<{ formula: string }> = ({ formula }) => {
+const InlineDiceChip: React.FC<{
+  formula: string;
+  displayText?: string;
+  rollLabel?: string;
+}> = ({ formula, displayText, rollLabel }) => {
   const dice = useOptionalDice();
 
   return (
@@ -880,34 +890,51 @@ const InlineDiceChip: React.FC<{ formula: string }> = ({ formula }) => {
         e.preventDefault();
         e.stopPropagation();
         if (dice) {
-          dice.roll(formula, `Roll ${formula}`);
+          dice.roll(formula, rollLabel || `Roll ${formula}`);
         }
       }}
       title={`Click to roll ${formula}`}
       className="inline-flex items-center gap-1 px-1.5 py-0.5 my-0.5 mx-1 rounded bg-amber-950/70 hover:bg-amber-900 border border-amber-600/50 hover:border-amber-400 text-amber-300 hover:text-amber-100 font-mono text-xs font-semibold shadow-xs cursor-pointer transition-all active:scale-95 not-prose select-none align-baseline"
     >
       <D20GothicIcon className="w-3 h-3 text-amber-400 inline shrink-0" />
-      <span>{formula}</span>
+      <span>{displayText || formula}</span>
     </button>
   );
 };
 
-function renderDiceAndText(plainText: string, keyPrefix: string | number): React.ReactNode {
-  // Match standard D&D dice notations (e.g. 1d20+5, 2d6, 3d8-1, 8d6, 1d100, 1d4+2)
-  const diceRegex = /\b([1-9]\d*d(?:4|6|8|10|12|20|100)(?:\s*[+-]\s*\d+)?)\b/gi;
+function renderDiceAndText(plainText: string, keyPrefix: string | number, rollContext?: string): React.ReactNode {
+  // Match standard D&D dice notations (1d20+5, 2d6, 3d8-1) or "+X to hit" attack bonuses
+  const diceAndHitRegex = /\b([1-9]\d*d(?:4|6|8|10|12|20|100)(?:\s*[+-]\s*\d+)?)\b|([+-−]\d+)\s+to\s+hit\b/gi;
   const parts: React.ReactNode[] = [];
   let lastIdx = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = diceRegex.exec(plainText)) !== null) {
+  while ((match = diceAndHitRegex.exec(plainText)) !== null) {
     if (match.index > lastIdx) {
       parts.push(plainText.substring(lastIdx, match.index));
     }
-    const formula = match[1];
-    parts.push(
-      <InlineDiceChip key={`${keyPrefix}-dice-${match.index}`} formula={formula} />
-    );
-    lastIdx = diceRegex.lastIndex;
+    if (match[1]) {
+      const formula = match[1];
+      parts.push(
+        <InlineDiceChip
+          key={`${keyPrefix}-dice-${match.index}`}
+          formula={formula}
+          rollLabel={rollContext ? `${rollContext} (${formula})` : `Roll ${formula}`}
+        />
+      );
+    } else if (match[2]) {
+      const cleanMod = match[2].replace('−', '-');
+      const formula = `1d20${cleanMod}`;
+      parts.push(
+        <InlineDiceChip
+          key={`${keyPrefix}-hit-${match.index}`}
+          formula={formula}
+          displayText={`${match[2]} to hit`}
+          rollLabel={rollContext ? `${rollContext} Attack (${cleanMod})` : `Attack Roll (${cleanMod})`}
+        />
+      );
+    }
+    lastIdx = diceAndHitRegex.lastIndex;
   }
 
   if (lastIdx < plainText.length) {

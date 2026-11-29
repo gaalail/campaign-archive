@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { archiveDb, getSpellLevelLabel, getSourceBadgeInfo, matchesSpellClassFilter } from '../utils/archiveUtils';
+import { readViewState, writeViewState, scrollActiveListItemIntoView } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { MarkdownView } from './MarkdownView';
 import {
@@ -268,34 +269,120 @@ const SpellInspector: React.FC<SpellInspectorProps> = ({
   );
 };
 
+interface SpellCatalogueSavedState {
+  selectedClass: string;
+  selectedLevel: number | 'all';
+  selectedSchool: string;
+  selectedSourceType: string;
+  selectedConcentration: string;
+  selectedRitual: string;
+  searchQuery: string;
+  viewMode: 'table' | 'grid';
+  groupByLevel: boolean;
+  sortColumn: SortColumn;
+  sortDirection: SortDirection;
+  selectedSpellId: string | null;
+}
+
+const DEFAULT_SPELL_STATE: SpellCatalogueSavedState = {
+  selectedClass: 'All Spells',
+  selectedLevel: 'all',
+  selectedSchool: 'All Schools',
+  selectedSourceType: 'all',
+  selectedConcentration: 'all',
+  selectedRitual: 'all',
+  searchQuery: '',
+  viewMode: 'table',
+  groupByLevel: true,
+  sortColumn: 'title',
+  sortDirection: 'asc',
+  selectedSpellId: null
+};
+
 export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
   onSelectSpell,
   initialClass = 'All Spells',
   initialLevel = 'all',
   hideClassSelector = false
 }) => {
-  const [selectedClass, setSelectedClass] = useState<string>(initialClass);
-  const [selectedLevel, setSelectedLevel] = useState<number | 'all'>(initialLevel);
-  const [selectedSchool, setSelectedSchool] = useState<string>('All Schools');
-  const [selectedSourceType, setSelectedSourceType] = useState<string>('all');
-  const [selectedConcentration, setSelectedConcentration] = useState<string>('all');
-  const [selectedRitual, setSelectedRitual] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
-  const [groupByLevel, setGroupByLevel] = useState<boolean>(true);
-  const [sortColumn, setSortColumn] = useState<SortColumn>('title');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-  const [selectedSpellId, setSelectedSpellId] = useState<string | null>(null);
+  const shouldPersistStandalone =
+    !hideClassSelector && initialClass === 'All Spells' && initialLevel === 'all';
+
+  const initialSnapshot = useMemo(() => {
+    if (!shouldPersistStandalone) {
+      return {
+        ...DEFAULT_SPELL_STATE,
+        selectedClass: initialClass,
+        selectedLevel: initialLevel
+      };
+    }
+    return readViewState<SpellCatalogueSavedState>('spells_standalone', DEFAULT_SPELL_STATE);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [selectedClass, setSelectedClass] = useState<string>(initialSnapshot.selectedClass);
+  const [selectedLevel, setSelectedLevel] = useState<number | 'all'>(initialSnapshot.selectedLevel);
+  const [selectedSchool, setSelectedSchool] = useState<string>(initialSnapshot.selectedSchool);
+  const [selectedSourceType, setSelectedSourceType] = useState<string>(initialSnapshot.selectedSourceType);
+  const [selectedConcentration, setSelectedConcentration] = useState<string>(initialSnapshot.selectedConcentration);
+  const [selectedRitual, setSelectedRitual] = useState<string>(initialSnapshot.selectedRitual);
+  const [searchQuery, setSearchQuery] = useState<string>(initialSnapshot.searchQuery);
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>(initialSnapshot.viewMode);
+  const [groupByLevel, setGroupByLevel] = useState<boolean>(initialSnapshot.groupByLevel);
+  const [sortColumn, setSortColumn] = useState<SortColumn>(initialSnapshot.sortColumn);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(initialSnapshot.sortDirection);
+  const [selectedSpellId, setSelectedSpellId] = useState<string | null>(initialSnapshot.selectedSpellId);
   const [inspectorModalOpen, setInspectorModalOpen] = useState<boolean>(false);
 
+  const gridContainerRef = useRef<HTMLDivElement>(null);
+  const prevInitialPropsRef = useRef({ initialClass, initialLevel });
+
   useEffect(() => {
-    setSelectedClass(initialClass);
-    setSelectedLevel(initialLevel);
-    setSelectedSchool('All Schools');
-    setSelectedSourceType('all');
-    setSelectedConcentration('all');
-    setSelectedRitual('all');
-    setSearchQuery('');
+    if (!shouldPersistStandalone) return;
+    writeViewState<SpellCatalogueSavedState>('spells_standalone', {
+      selectedClass,
+      selectedLevel,
+      selectedSchool,
+      selectedSourceType,
+      selectedConcentration,
+      selectedRitual,
+      searchQuery,
+      viewMode,
+      groupByLevel,
+      sortColumn,
+      sortDirection,
+      selectedSpellId
+    });
+  }, [
+    shouldPersistStandalone,
+    selectedClass,
+    selectedLevel,
+    selectedSchool,
+    selectedSourceType,
+    selectedConcentration,
+    selectedRitual,
+    searchQuery,
+    viewMode,
+    groupByLevel,
+    sortColumn,
+    sortDirection,
+    selectedSpellId
+  ]);
+
+  useEffect(() => {
+    if (
+      prevInitialPropsRef.current.initialClass !== initialClass ||
+      prevInitialPropsRef.current.initialLevel !== initialLevel
+    ) {
+      prevInitialPropsRef.current = { initialClass, initialLevel };
+      setSelectedClass(initialClass);
+      setSelectedLevel(initialLevel);
+      setSelectedSchool('All Schools');
+      setSelectedSourceType('all');
+      setSelectedConcentration('all');
+      setSelectedRitual('all');
+      setSearchQuery('');
+    }
   }, [initialClass, initialLevel]);
 
   // Collect all spells
@@ -438,11 +525,19 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
   const canGoNext = activeIndex >= 0 && activeIndex < orderedSpells.length - 1;
 
   const goPrevSpell = useCallback(() => {
-    if (canGoPrev) setSelectedSpellId(orderedSpells[activeIndex - 1].id);
+    if (canGoPrev) {
+      const prevId = orderedSpells[activeIndex - 1].id;
+      setSelectedSpellId(prevId);
+      scrollActiveListItemIntoView(gridContainerRef.current, prevId);
+    }
   }, [canGoPrev, orderedSpells, activeIndex]);
 
   const goNextSpell = useCallback(() => {
-    if (canGoNext) setSelectedSpellId(orderedSpells[activeIndex + 1].id);
+    if (canGoNext) {
+      const nextId = orderedSpells[activeIndex + 1].id;
+      setSelectedSpellId(nextId);
+      scrollActiveListItemIntoView(gridContainerRef.current, nextId);
+    }
   }, [canGoNext, orderedSpells, activeIndex]);
 
   useEffect(() => {
@@ -733,7 +828,7 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
       ) : viewMode === 'grid' ? (
         /* Directory & Sticky Inspector Split */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-7 space-y-6">
+          <div ref={gridContainerRef} className="lg:col-span-7 space-y-6">
             {groupByLevel && selectedLevel === 'all' ? (
               groupedSpells.map(group => (
                 <div key={group.level} className="space-y-2.5">
@@ -1027,6 +1122,7 @@ const SpellGridView: React.FC<{
         return (
           <button
             key={spell.id}
+            data-entry-id={spell.id}
             type="button"
             onClick={() => onPreviewSpell(spell)}
             className={`p-4 rounded-xl border text-left cursor-pointer transition-colors space-y-2 group ${

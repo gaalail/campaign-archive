@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { archiveDb, getRarityColor, getSourceBadgeInfo } from '../utils/archiveUtils';
+import { readViewState, writeViewState, scrollActiveListItemIntoView } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { MarkdownView } from './MarkdownView';
 import {
@@ -236,19 +237,83 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
   );
 };
 
+interface ItemCatalogueSavedState {
+  search: string;
+  selectedCategory: string;
+  selectedRarity: string;
+  selectedSource: string;
+  attunementOnly: boolean;
+  sortBy: SortKey;
+  viewMode: ViewMode;
+  page: number;
+  selectedItemId: string | null;
+  tableSortColumn: TableSortColumn;
+  tableSortDirection: SortDirection;
+}
+
+const DEFAULT_ITEM_STATE: ItemCatalogueSavedState = {
+  search: '',
+  selectedCategory: 'all',
+  selectedRarity: 'all',
+  selectedSource: 'all',
+  attunementOnly: false,
+  sortBy: 'title',
+  viewMode: 'directory',
+  page: 1,
+  selectedItemId: null,
+  tableSortColumn: 'title',
+  tableSortDirection: 'asc'
+};
+
 export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem }) => {
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [selectedRarity, setSelectedRarity] = useState<string>('all');
-  const [selectedSource, setSelectedSource] = useState<string>('all');
-  const [attunementOnly, setAttunementOnly] = useState<boolean>(false);
-  const [sortBy, setSortBy] = useState<SortKey>('title');
-  const [viewMode, setViewMode] = useState<ViewMode>('directory');
-  const [page, setPage] = useState<number>(1);
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const initialSnapshot = useMemo(
+    () => readViewState<ItemCatalogueSavedState>('items_standalone', DEFAULT_ITEM_STATE),
+    []
+  );
+
+  const [search, setSearch] = useState(initialSnapshot.search);
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialSnapshot.selectedCategory);
+  const [selectedRarity, setSelectedRarity] = useState<string>(initialSnapshot.selectedRarity);
+  const [selectedSource, setSelectedSource] = useState<string>(initialSnapshot.selectedSource);
+  const [attunementOnly, setAttunementOnly] = useState<boolean>(initialSnapshot.attunementOnly);
+  const [sortBy, setSortBy] = useState<SortKey>(initialSnapshot.sortBy);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialSnapshot.viewMode);
+  const [page, setPage] = useState<number>(initialSnapshot.page);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(initialSnapshot.selectedItemId);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState<boolean>(false);
-  const [tableSortColumn, setTableSortColumn] = useState<TableSortColumn>('title');
-  const [tableSortDirection, setTableSortDirection] = useState<SortDirection>('asc');
+  const [tableSortColumn, setTableSortColumn] = useState<TableSortColumn>(initialSnapshot.tableSortColumn);
+  const [tableSortDirection, setTableSortDirection] = useState<SortDirection>(initialSnapshot.tableSortDirection);
+
+  const rosterContainerRef = useRef<HTMLDivElement>(null);
+  const hasMountedFilterResetRef = useRef(false);
+
+  useEffect(() => {
+    writeViewState<ItemCatalogueSavedState>('items_standalone', {
+      search,
+      selectedCategory,
+      selectedRarity,
+      selectedSource,
+      attunementOnly,
+      sortBy,
+      viewMode,
+      page,
+      selectedItemId,
+      tableSortColumn,
+      tableSortDirection
+    });
+  }, [
+    search,
+    selectedCategory,
+    selectedRarity,
+    selectedSource,
+    attunementOnly,
+    sortBy,
+    viewMode,
+    page,
+    selectedItemId,
+    tableSortColumn,
+    tableSortDirection
+  ]);
 
   const allItems = useMemo(() => {
     return archiveDb.entries
@@ -360,8 +425,12 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem }) =>
     tableSortDirection
   ]);
 
-  // Reset pagination when filters change
+  // Reset pagination when filters change (skip initial mount to preserve restored page)
   useEffect(() => {
+    if (!hasMountedFilterResetRef.current) {
+      hasMountedFilterResetRef.current = true;
+      return;
+    }
     setPage(1);
   }, [search, selectedCategory, selectedRarity, selectedSource, attunementOnly, sortBy, viewMode, tableSortColumn, tableSortDirection]);
 
@@ -405,6 +474,9 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem }) =>
       setSelectedItemId(target.id);
       const targetPage = Math.floor(idx / pageSize) + 1;
       setPage(targetPage);
+      window.setTimeout(() => {
+        scrollActiveListItemIntoView(rosterContainerRef.current, target.id);
+      }, 20);
     },
     [filteredItems, pageSize]
   );
@@ -684,7 +756,7 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem }) =>
               </span>
             </div>
 
-            <div className="divide-y divide-stone-800/70">
+            <div ref={rosterContainerRef} className="divide-y divide-stone-800/70">
               {paginatedItems.map(item => {
                 const isSelected = activeItem?.id === item.id;
                 const rarity = item.rarity ? getRarityColor(item.rarity) : null;
@@ -693,6 +765,7 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem }) =>
                 return (
                   <button
                     key={item.id}
+                    data-entry-id={item.id}
                     type="button"
                     onClick={() => handleSelectRow(item, false)}
                     className={`w-full px-4 py-3 text-left transition-colors cursor-pointer block focus-visible:outline-2 focus-visible:outline-amber-400 ${

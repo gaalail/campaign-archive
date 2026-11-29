@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import { archiveDb, cleanFlavorText } from '../utils/archiveUtils';
+import { readViewState, writeViewState } from '../utils/viewStateUtils';
 import { InlineContent } from './MarkdownView';
 import { GraphEdge, GraphNode } from '../types/archive';
 import {
@@ -63,6 +64,19 @@ interface ForceSettings {
   centerPull: number;
   showArrows: boolean;
   labelDensity: number; // 0.5 (fewer labels) to 2.0 (more labels)
+}
+
+interface KnowledgeGraphViewState {
+  graphMode: 'global' | 'local';
+  localDepth: 1 | 2 | 3;
+  search: string;
+  selectedCategory: string;
+  selectedNodeId: string | null;
+  activePresetId: string | null;
+  layers: LayerFilters;
+  forces: ForceSettings;
+  zoom: number;
+  pan: { x: number; y: number };
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -387,37 +401,67 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const [graphMode, setGraphMode] = useState<'global' | 'local'>(initialFocusId ? 'local' : 'global');
-  const [localDepth, setLocalDepth] = useState<1 | 2 | 3>(2);
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const hasInitialFocus = Boolean(initialFocusId && NODE_BY_ID.has(initialFocusId));
+  const [savedView] = useState<KnowledgeGraphViewState | null>(() =>
+    readViewState<KnowledgeGraphViewState | null>('knowledge_graph', null)
+  );
+  const shouldPreserveRestoredViewportRef = useRef<boolean>(Boolean(!hasInitialFocus && savedView));
+
+  const [graphMode, setGraphMode] = useState<'global' | 'local'>(
+    hasInitialFocus ? 'local' : savedView?.graphMode || 'global'
+  );
+  const [localDepth, setLocalDepth] = useState<1 | 2 | 3>(savedView?.localDepth || 2);
+  const [search, setSearch] = useState(hasInitialFocus ? '' : savedView?.search || '');
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    hasInitialFocus ? 'all' : savedView?.selectedCategory || 'all'
+  );
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(initialFocusId || null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
+    hasInitialFocus ? (initialFocusId || null) : (savedView?.selectedNodeId ?? null)
+  );
   const [showFiltersPanel, setShowFiltersPanel] = useState(false);
   const [showForcesPanel, setShowForcesPanel] = useState(false);
-  const [activePresetId, setActivePresetId] = useState<string | null>(initialFocusId ? null : 'all-connected');
+  const [activePresetId, setActivePresetId] = useState<string | null>(
+    hasInitialFocus ? null : (savedView ? savedView.activePresetId : 'all-connected')
+  );
   const [layoutVersion, setLayoutVersion] = useState(0);
 
-  const [layers, setLayers] = useState<LayerFilters>({
-    mentions: true,
-    subclasses: true,
-    options: true,
-    campaigns: true,
-    pantheons: true,
-    spells: Boolean(initialFocusId),
-    showOrphans: false
-  });
+  const [layers, setLayers] = useState<LayerFilters>(() =>
+    hasInitialFocus
+      ? {
+          mentions: true,
+          subclasses: true,
+          options: true,
+          campaigns: true,
+          pantheons: true,
+          spells: true,
+          showOrphans: false
+        }
+      : savedView?.layers || {
+          mentions: true,
+          subclasses: true,
+          options: true,
+          campaigns: true,
+          pantheons: true,
+          spells: false,
+          showOrphans: false
+        }
+  );
 
-  const [forces, setForces] = useState<ForceSettings>({
-    repelStrength: 340,
-    linkDistance: 120,
-    centerPull: 1.0,
-    showArrows: true,
-    labelDensity: 1.0
-  });
+  const [forces, setForces] = useState<ForceSettings>(() =>
+    savedView?.forces || {
+      repelStrength: 340,
+      linkDistance: 120,
+      centerPull: 1.0,
+      showArrows: true,
+      labelDensity: 1.0
+    }
+  );
 
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(() => (hasInitialFocus ? 1 : savedView?.zoom ?? 1));
+  const [pan, setPan] = useState<{ x: number; y: number }>(() =>
+    hasInitialFocus ? { x: 0, y: 0 } : savedView?.pan || { x: 0, y: 0 }
+  );
 
   // Sync refs so the render loop reads live interaction/transform states without resetting simulation
   const zoomRef = useRef(zoom);
@@ -447,15 +491,35 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     forcesRef.current = forces;
   }, [forces]);
 
-  // Autofocus target node if navigated from an entry page
+  // Persist KnowledgeGraph state across navigation
   useEffect(() => {
-    if (initialFocusId && NODE_BY_ID.has(initialFocusId)) {
+    writeViewState<KnowledgeGraphViewState>('knowledge_graph', {
+      graphMode,
+      localDepth,
+      search,
+      selectedCategory,
+      selectedNodeId,
+      activePresetId,
+      layers,
+      forces,
+      zoom,
+      pan
+    });
+  }, [graphMode, localDepth, search, selectedCategory, selectedNodeId, activePresetId, layers, forces, zoom, pan]);
+
+  // Autofocus target node if navigated from an entry page
+  const prevInitialFocusRef = useRef<string | null | undefined>(initialFocusId);
+  useEffect(() => {
+    if (initialFocusId && NODE_BY_ID.has(initialFocusId) && prevInitialFocusRef.current !== initialFocusId) {
+      shouldPreserveRestoredViewportRef.current = false;
       setSelectedNodeId(initialFocusId);
       setGraphMode('local');
       setSelectedCategory('all');
       setSearch('');
+      setActivePresetId(null);
       setLayers(prev => ({ ...prev, spells: true }));
     }
+    prevInitialFocusRef.current = initialFocusId;
   }, [initialFocusId]);
 
   // Mouse / pointer interaction refs
@@ -822,7 +886,11 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     simAlpha.current = prefersReducedMotion ? 0 : (modeOrFocusChanged ? 0.25 : 0.16);
 
     if (modeOrFocusChanged) {
-      fitGraphToViewport(newSimNodes);
+      if (shouldPreserveRestoredViewportRef.current) {
+        shouldPreserveRestoredViewportRef.current = false;
+      } else {
+        fitGraphToViewport(newSimNodes);
+      }
     }
   }, [
     visibleNodes,

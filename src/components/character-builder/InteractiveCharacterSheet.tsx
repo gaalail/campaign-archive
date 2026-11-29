@@ -59,7 +59,8 @@ interface InteractiveCharacterSheetProps {
   onSetCurrentHp: (hp: number | null) => void;
   onSetTempHp: (hp: number) => void;
   onToggleSpellSlot: (level: number, slotIndex: number) => void;
-  onShortRest: (isPactCaster: boolean) => void;
+  onSetResourceUsed: (label: string, used: number) => void;
+  onShortRest: (isPactCaster: boolean, shortRestResourceLabels?: string[]) => void;
   onSpendHitDie: (nextHp: number | null) => void;
   onLongRest: () => void;
   onAddEquipment: (item: string) => void;
@@ -104,6 +105,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
   onSetCurrentHp,
   onSetTempHp,
   onToggleSpellSlot,
+  onSetResourceUsed,
   onShortRest,
   onSpendHitDie,
   onLongRest,
@@ -250,12 +252,112 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
     }
   };
 
+  const { trackableResources, passiveResources } = useMemo(() => {
+    const SR_LABELS = new Set([
+      'Exploit Dice',
+      'Endurance Dice',
+      'Channel Divinity',
+      'Ki Points',
+      'Focus Points',
+      'Action Surge',
+      'Second Wind',
+      'Wild Shape',
+    ]);
+    const trackable: Array<{
+      label: string;
+      max: number;
+      used: number;
+      remaining: number;
+      recharge: 'SR' | 'LR';
+      note?: string;
+    }> = [];
+    const passive: Array<{ label: string; value: string }> = [];
+    const seen = new Set<string>();
+
+    derived.rules.classProg.resources.forEach(res => {
+      if (res.label === 'Bardic Inspiration') {
+        const max = Math.max(1, derived.modifiers.cha);
+        const used = Math.min(max, Math.max(0, state.usedResources?.[res.label] || 0));
+        trackable.push({
+          label: res.label,
+          max,
+          used,
+          remaining: max - used,
+          recharge: derived.level >= 5 ? 'SR' : 'LR',
+          note: res.value,
+        });
+        seen.add(res.label);
+        return;
+      }
+
+      if (res.label !== 'Max Infused Items' && res.label !== 'Aura Radius' && /^\d+$/.test(res.value.trim())) {
+        const max = parseInt(res.value.trim(), 10);
+        if (max > 0) {
+          const used = Math.min(max, Math.max(0, state.usedResources?.[res.label] || 0));
+          trackable.push({
+            label: res.label,
+            max,
+            used,
+            remaining: max - used,
+            recharge: SR_LABELS.has(res.label) ? 'SR' : 'LR',
+          });
+          seen.add(res.label);
+          return;
+        }
+      }
+
+      passive.push(res);
+      seen.add(res.label);
+    });
+
+    const addSupplement = (label: string, max: number, recharge: 'SR' | 'LR', note?: string) => {
+      if (seen.has(label) || max <= 0) return;
+      const used = Math.min(max, Math.max(0, state.usedResources?.[label] || 0));
+      trackable.push({ label, max, used, remaining: max - used, recharge, note });
+      seen.add(label);
+    };
+
+    const clsLower = (selectedClass?.title || '').toLowerCase();
+    if (clsLower.includes('fighter')) {
+      addSupplement('Second Wind', 1, 'SR');
+      if (derived.level >= 2) {
+        addSupplement('Action Surge', derived.level >= 17 ? 2 : 1, 'SR');
+      }
+      if (derived.level >= 9) {
+        addSupplement('Indomitable', derived.level >= 17 ? 3 : derived.level >= 13 ? 2 : 1, 'LR');
+      }
+    }
+    if (clsLower.includes('monk') && derived.level >= 2) {
+      addSupplement('Ki Points', derived.level, 'SR');
+    }
+    if (clsLower.includes('cleric') && derived.level >= 2) {
+      addSupplement('Channel Divinity', derived.level >= 18 ? 3 : derived.level >= 6 ? 2 : 1, 'SR');
+    }
+    if (clsLower.includes('paladin')) {
+      addSupplement('Lay on Hands', derived.level * 5, 'LR', 'HP Pool');
+      if (derived.level >= 3) {
+        addSupplement('Channel Divinity', 1, 'SR');
+      }
+    }
+    if (clsLower.includes('druid') && derived.level >= 2 && derived.level < 20) {
+      addSupplement('Wild Shape', 2, 'SR');
+    }
+
+    return { trackableResources: trackable, passiveResources: passive };
+  }, [derived.rules.classProg.resources, derived.modifiers.cha, derived.level, state.usedResources, selectedClass]);
+
   const handleShortRestClick = () => {
     const isPact = derived.spellSlots.casterType === 'pact';
-    onShortRest(isPact);
+    const srLabels = trackableResources.filter(r => r.recharge === 'SR').map(r => r.label);
+    onShortRest(isPact, srLabels);
+
+    const restoredParts: string[] = [];
+    if (isPact) restoredParts.push('Pact Magic slots');
+    if (srLabels.length > 0) restoredParts.push(srLabels.join(', '));
+
     setRestFeedback(
-      isPact
-        ? 'Short Rest: Pact Magic slots restored. Spend Hit Dice on HP card if needed.'
+      restoredParts.length > 0
+        ? `Short Rest: restored ${restoredParts.join(' & ')}. Spend Hit Dice on HP card if needed.`
         : 'Short Rest taken. Spend Hit Dice on HP card to heal.'
     );
     setTimeout(() => setRestFeedback(null), 3200);
@@ -263,7 +365,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
 
   const handleLongRestClick = () => {
     onLongRest();
-    setRestFeedback('Long Rest: HP, Hit Dice & Spell Slots restored.');
+    setRestFeedback('Long Rest: HP, Hit Dice, Spell Slots & Class Resources restored.');
     setTimeout(() => setRestFeedback(null), 2600);
   };
 
@@ -1634,8 +1736,9 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               derived.rules.effectiveWeapons.length > 0 ||
               derived.rules.effectiveTools.length > 0 ||
               derived.rules.effectiveLanguages.length > 0 ||
-              derived.rules.classProg.resources.length > 0) && (
-              <div className="rounded-xl bg-stone-950/90 border border-stone-800/90 p-3 space-y-2 text-[11px]">
+              trackableResources.length > 0 ||
+              passiveResources.length > 0) && (
+              <div className="rounded-xl bg-stone-950/90 border border-stone-800/90 p-3 space-y-2.5 text-[11px]">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-stone-300">
                   {derived.rules.effectiveArmorProficiencies.length > 0 && (
                     <div>
@@ -1663,12 +1766,103 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                   )}
                 </div>
 
-                {derived.rules.classProg.resources.length > 0 && (
+                {trackableResources.length > 0 && (
+                  <div className="pt-2 border-t border-stone-900 space-y-1.5">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
+                      Trackable Class Resources (Synced with Rest)
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {trackableResources.map(res => {
+                        const isLargePool = res.max > 10;
+                        const adjustRemaining = (delta: number) => {
+                          const nextRemaining = Math.max(0, Math.min(res.max, res.remaining + delta));
+                          onSetResourceUsed(res.label, res.max - nextRemaining);
+                        };
+                        return (
+                          <div
+                            key={res.label}
+                            className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border transition-colors ${
+                              res.remaining === 0
+                                ? 'bg-stone-950 border-stone-800/70 text-stone-400'
+                                : 'bg-stone-900 border-stone-700/80 text-stone-200'
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-semibold text-[11px] text-amber-300">
+                                {res.label}
+                                {res.note ? ` (${res.note})` : ''}
+                              </span>
+                              <span
+                                className={`text-[9px] font-mono uppercase px-1 py-0.5 rounded border ${
+                                  res.recharge === 'SR'
+                                    ? 'bg-emerald-950/50 border-emerald-800/60 text-emerald-300'
+                                    : 'bg-sky-950/50 border-sky-800/60 text-sky-300'
+                                }`}
+                                title={res.recharge === 'SR' ? 'Restores on Short or Long Rest' : 'Restores on Long Rest'}
+                              >
+                                {res.recharge}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 print:hidden">
+                              {isLargePool && (
+                                <button
+                                  type="button"
+                                  onClick={() => adjustRemaining(-5)}
+                                  disabled={res.remaining <= 0}
+                                  className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-stone-800 disabled:opacity-35 border border-stone-800 text-[10px] font-mono tabular-nums cursor-pointer"
+                                  title={`Spend 5 ${res.label}`}
+                                >
+                                  -5
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => adjustRemaining(-1)}
+                                disabled={res.remaining <= 0}
+                                className="w-5 h-5 rounded bg-stone-950 hover:bg-stone-800 disabled:opacity-35 border border-stone-800 flex items-center justify-center cursor-pointer"
+                                title={`Spend 1 ${res.label}`}
+                                aria-label={`Spend 1 ${res.label}`}
+                              >
+                                <Minus className="w-2.5 h-2.5" />
+                              </button>
+                              <span className="font-mono tabular-nums text-[11px] font-bold px-1 text-stone-100">
+                                {res.remaining}/{res.max}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => adjustRemaining(1)}
+                                disabled={res.remaining >= res.max}
+                                className="w-5 h-5 rounded bg-stone-950 hover:bg-stone-800 disabled:opacity-35 border border-stone-800 flex items-center justify-center cursor-pointer"
+                                title={`Restore 1 ${res.label}`}
+                                aria-label={`Restore 1 ${res.label}`}
+                              >
+                                <Plus className="w-2.5 h-2.5" />
+                              </button>
+                              {isLargePool && (
+                                <button
+                                  type="button"
+                                  onClick={() => adjustRemaining(5)}
+                                  disabled={res.remaining >= res.max}
+                                  className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-stone-800 disabled:opacity-35 border border-stone-800 text-[10px] font-mono tabular-nums cursor-pointer"
+                                  title={`Restore 5 ${res.label}`}
+                                >
+                                  +5
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {passiveResources.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-stone-900">
-                    {derived.rules.classProg.resources.map(res => (
+                    {passiveResources.map(res => (
                       <span
                         key={res.label}
-                        className="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 font-mono text-[10px] text-amber-300"
+                        className="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 font-mono tabular-nums text-[10px] text-amber-300"
                       >
                         {res.label}: {res.value}
                       </span>

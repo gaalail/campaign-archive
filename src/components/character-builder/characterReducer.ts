@@ -40,7 +40,8 @@ export type CharacterAction =
   | { type: 'SET_CURRENT_HP'; payload: number | null }
   | { type: 'SET_TEMP_HP'; payload: number }
   | { type: 'TOGGLE_SPELL_SLOT'; payload: { level: number; slotIndex: number } }
-  | { type: 'SHORT_REST'; payload?: { isPactCaster?: boolean } }
+  | { type: 'SET_RESOURCE_USED'; payload: { label: string; used: number } }
+  | { type: 'SHORT_REST'; payload?: { isPactCaster?: boolean; shortRestResourceLabels?: string[] } }
   | { type: 'SPEND_HIT_DIE'; payload: { nextHp: number | null } }
   | { type: 'LONG_REST' }
   | { type: 'ADD_EQUIPMENT'; payload: string }
@@ -82,6 +83,7 @@ function normalizeLoadedState(raw: Partial<CharacterState>): CharacterState {
     attunedItemIds: Array.isArray(raw.attunedItemIds) ? raw.attunedItemIds.slice(0, 3) : [],
     customAttacks: Array.isArray(raw.customAttacks) ? raw.customAttacks : [],
     usedSpellSlots: raw.usedSpellSlots && typeof raw.usedSpellSlots === 'object' ? raw.usedSpellSlots : {},
+    usedResources: raw.usedResources && typeof raw.usedResources === 'object' ? raw.usedResources : {},
     level: Math.max(1, Math.min(20, Number(raw.level) || 1)),
     hitDiceSpent: Math.max(0, Math.min(Math.max(1, Math.min(20, Number(raw.level) || 1)), Number(raw.hitDiceSpent) || 0)),
     step: Math.max(1, Math.min(6, Number(raw.step) || 1))
@@ -149,7 +151,8 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
         spellcastingAbilityOverride: null,
         currentHp: null,
         hitDiceSpent: 0,
-        usedSpellSlots: {}
+        usedSpellSlots: {},
+        usedResources: {}
       };
 
     case 'SELECT_SUBCLASS':
@@ -224,6 +227,7 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
       return { ...state, spellcastingAbilityOverride: action.payload };
 
     case 'SELECT_CAMPAIGN':
+      if (state.campaignId === action.payload) return state;
       return {
         ...state,
         campaignId: action.payload,
@@ -374,11 +378,35 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
       };
     }
 
-    case 'SHORT_REST': {
-      const isPact = Boolean(action.payload?.isPactCaster);
+    case 'SET_RESOURCE_USED': {
+      const { label, used } = action.payload;
+      const clamped = Math.max(0, used);
+      const next = { ...(state.usedResources || {}) };
+      if (clamped === 0) {
+        delete next[label];
+      } else {
+        next[label] = clamped;
+      }
       return {
         ...state,
-        usedSpellSlots: isPact ? {} : state.usedSpellSlots
+        usedResources: next
+      };
+    }
+
+    case 'SHORT_REST': {
+      const isPact = Boolean(action.payload?.isPactCaster);
+      const srLabels = action.payload?.shortRestResourceLabels || [];
+      let nextResources = state.usedResources || {};
+      if (srLabels.length > 0) {
+        nextResources = { ...nextResources };
+        srLabels.forEach(label => {
+          delete nextResources[label];
+        });
+      }
+      return {
+        ...state,
+        usedSpellSlots: isPact ? {} : state.usedSpellSlots,
+        usedResources: nextResources
       };
     }
 
@@ -398,7 +426,8 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
         currentHp: null,
         tempHp: 0,
         hitDiceSpent: 0,
-        usedSpellSlots: {}
+        usedSpellSlots: {},
+        usedResources: {}
       };
 
     case 'ADD_EQUIPMENT': {
