@@ -36,6 +36,7 @@ import {
   TaperedRule
 } from './GothicIcons';
 import { DeitySymbolCrest } from './DeitySymbolCrest';
+import { PinToggleButton } from './PinToggleButton';
 
 interface PantheonCatalogueProps {
   onSelectEntry: (id: string) => void;
@@ -461,7 +462,7 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
                 return (
                   <React.Fragment key={port}>
                     {idx > 0 && (
-                      <span className="text-stone-600 select-none" aria-hidden="true">
+                      <span className="text-stone-400 select-none" aria-hidden="true">
                         ·
                       </span>
                     )}
@@ -526,7 +527,7 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
               return (
                 <React.Fragment key={oath}>
                   {idx > 0 && (
-                    <span className="text-stone-600 select-none" aria-hidden="true">
+                    <span className="text-stone-400 select-none" aria-hidden="true">
                       ·
                     </span>
                   )}
@@ -565,16 +566,19 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
       )}
 
       {/* Primary Actions */}
-      <div className="pt-4 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => onSelectEntry(deity.id)}
-          className="px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs font-sans font-semibold text-stone-100 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-          <span>{preview.hasMore ? 'Read Full Lore' : 'Open Lore Entry'}</span>
-          <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
-        </button>
+      <div className="pt-4 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onSelectEntry(deity.id)}
+            className="px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs font-sans font-semibold text-stone-100 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+            <span>{preview.hasMore ? 'Read Full Lore' : 'Open Lore Entry'}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
+          </button>
+          <PinToggleButton entryId={deity.id} entryTitle={deity.title} />
+        </div>
 
         {!deity.worship_forbidden && (
           <button

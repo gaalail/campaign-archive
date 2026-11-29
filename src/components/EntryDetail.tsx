@@ -19,7 +19,7 @@ import {
   resolveDeityOathEntry,
   archiveDb
 } from '../utils/archiveUtils';
-import { MarkdownView, InlineContent } from './MarkdownView';
+import { MarkdownView, InlineContent, extractMarkdownHeadings } from './MarkdownView';
 import { SpellCatalogue } from './SpellCatalogue';
 import { MonsterStatblock } from './MonsterStatblock';
 import { BestiaryCatalogue } from './BestiaryCatalogue';
@@ -46,7 +46,8 @@ import {
   Package,
   Network,
   User,
-  ArrowUpDown
+  ArrowUpDown,
+  List
 } from 'lucide-react';
 import {
   GothicRaven,
@@ -66,6 +67,8 @@ import {
   TaperedRule
 } from './GothicIcons';
 import { DeitySymbolCrest } from './DeitySymbolCrest';
+import { SpellUpcastBar } from './SpellUpcastBar';
+import { PinToggleButton } from './PinToggleButton';
 
 function stripDuplicateDivineProfile(body: string): string {
   return body
@@ -94,6 +97,8 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   const [optionMaxLevel, setOptionMaxLevel] = useState<string>('all');
   const [optionPoolFilter, setOptionPoolFilter] = useState<string>('all');
   const [optionSearch, setOptionSearch] = useState<string>('');
+  const [activeHeadingSlug, setActiveHeadingSlug] = useState<string>('');
+  const [mobileOutlineOpen, setMobileOutlineOpen] = useState<boolean>(false);
 
   // Whenever entry changes, reset activeTab to 'content' and handle anchor jump
   useEffect(() => {
@@ -105,6 +110,8 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
     setOptionMaxLevel('all');
     setOptionPoolFilter('all');
     setOptionSearch('');
+    setActiveHeadingSlug('');
+    setMobileOutlineOpen(false);
 
     // Check for anchor hash scroll (only match a secondary #anchor fragment)
     const hash = window.location.hash;
@@ -195,6 +202,63 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   const isDeity = (entry.category === 'pantheons' || entry.entity_type === 'deity') && !entry.id.endsWith('/index');
   const isPantheonIndex = (entry.category === 'pantheons' || entry.entity_type === 'pantheon_overview') && entry.id.endsWith('/index');
 
+  const markdownContentForBody = useMemo(
+    () => (isDeity ? stripDuplicateDivineProfile(entry.body) : entry.body),
+    [isDeity, entry.body]
+  );
+
+  const documentHeadings = useMemo(
+    () =>
+      isHome || isMonster || effectiveTab !== 'content'
+        ? []
+        : extractMarkdownHeadings(markdownContentForBody, !isHome),
+    [isHome, isMonster, effectiveTab, markdownContentForBody]
+  );
+  const hasOutline = documentHeadings.length >= 3;
+
+  useEffect(() => {
+    if (!hasOutline) {
+      setActiveHeadingSlug('');
+      return;
+    }
+    setActiveHeadingSlug(documentHeadings[0]?.slug || '');
+
+    if (typeof IntersectionObserver === 'undefined') return;
+    const elements = documentHeadings
+      .map(h => document.getElementById(h.slug))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      entries => {
+        const visible = entries
+          .filter(e => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0 && visible[0].target.id) {
+          setActiveHeadingSlug(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-72px 0px -68% 0px', threshold: 0 }
+    );
+
+    elements.forEach(el => observer.observe(el));
+    return () => observer.disconnect();
+  }, [hasOutline, documentHeadings]);
+
+  const jumpToSection = (slug: string) => {
+    setActiveHeadingSlug(slug);
+    setMobileOutlineOpen(false);
+    const el = document.getElementById(slug);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    try {
+      window.history.replaceState(null, '', `#${entry.id}#${slug}`);
+    } catch {
+      // ignore
+    }
+  };
+
   // If this is the Bestiary index, render the dedicated Bestiary Catalogue
   if (isMonsterIndex) {
     return (
@@ -235,7 +299,8 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className={hasOutline ? 'max-w-[78rem] mx-auto xl:flex xl:items-start xl:gap-6' : 'max-w-5xl mx-auto'}>
+      <div className="flex-1 min-w-0 max-w-5xl mx-auto space-y-6">
       {/* Top Navigation & Breadcrumb */}
       <div className={`flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors ${
         isStrahd
@@ -469,7 +534,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               {isSubclass && (
                 <button
                   onClick={() => onNavigate(`builder?subclass=${encodeURIComponent(entry.id)}`)}
-                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-serif font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <CrossedSwords className="w-3.5 h-3.5 text-amber-400" />
                   <span>{isWarlockPatron ? 'Adopt Patron in Builder' : isClericDomain ? 'Adopt Domain in Builder' : `Adopt ${classTerm.singular} in Builder`}</span>
@@ -479,7 +544,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               {isRace && (
                 <button
                   onClick={() => onNavigate(`builder?race=${encodeURIComponent(entry.id)}`)}
-                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-serif font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <User className="w-3.5 h-3.5 text-amber-400" />
                   <span>Create {entry.title} Hero</span>
@@ -489,7 +554,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               {isBackground && (
                 <button
                   onClick={() => onNavigate(`builder?background=${encodeURIComponent(entry.id)}`)}
-                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-serif font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-amber-400" />
                   <span>Use in Character Builder</span>
@@ -520,16 +585,19 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 </button>
               )}
 
-              {/* Synergistic Connector: Knowledge Graph Focus */}
+              {/* Synergistic Connector: Knowledge Graph Focus & Session Prep Pin */}
               {!isHome && (
-                <button
-                  onClick={() => onNavigate(`graph?focus=${encodeURIComponent(entry.id)}`)}
-                  className="px-3 py-1.5 rounded-lg bg-stone-950 hover:bg-stone-800 border border-stone-800 hover:border-indigo-500/50 text-xs font-sans tracking-wider text-stone-300 hover:text-indigo-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
-                  title="Explore relationships in the Knowledge Graph"
-                >
-                  <Network className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Graph Node</span>
-                </button>
+                <>
+                  <PinToggleButton entryId={entry.id} entryTitle={entry.title} />
+                  <button
+                    onClick={() => onNavigate(`graph?focus=${encodeURIComponent(entry.id)}`)}
+                    className="px-3 py-1.5 rounded-lg bg-stone-950 hover:bg-stone-800 border border-stone-800 hover:border-indigo-500/50 text-xs font-sans tracking-wider text-stone-300 hover:text-indigo-300 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0"
+                    title="Explore relationships in the Knowledge Graph"
+                  >
+                    <Network className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>Graph Node</span>
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -571,7 +639,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                       Spell Catalogue
                     </h4>
                     <p className="text-[11px] text-stone-400 mt-0.5 leading-snug">
-                      Search 150+ spells by level, school, and class.
+                      Search <span className="font-mono tabular-nums text-stone-300">{archiveDb.stats.spells.toLocaleString()}</span> spells by level, school, and class.
                     </p>
                   </div>
                 </button>
@@ -622,7 +690,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                       Knowledge Graph
                     </h4>
                     <p className="text-[11px] text-stone-400 mt-0.5 leading-snug">
-                      Interactive network simulation connecting 1,200+ entries.
+                      Interactive network simulation connecting <span className="font-mono tabular-nums text-stone-300">{archiveDb.stats.totalEntries.toLocaleString()}</span> entries.
                     </p>
                   </div>
                 </button>
@@ -864,6 +932,8 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 )}
               </div>
             )}
+
+            <SpellUpcastBar spell={entry} />
           </div>
         )}
 
@@ -1001,6 +1071,149 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           </div>
         )}
 
+        {/* Dedicated Feat Ledger Card */}
+        {isFeat && (() => {
+          const rawPrereq = entry.prerequisite || entry.frontmatter?.prerequisite;
+          const prereqText = rawPrereq && String(rawPrereq).trim().toLowerCase() !== 'none'
+            ? String(rawPrereq)
+            : 'None';
+          const featSummary = entry.summary || entry.frontmatter?.summary || '';
+          const featAliases = Array.isArray(entry.aliases) ? entry.aliases.filter(Boolean) : [];
+
+          return (
+            <div className="bg-stone-950/90 border border-amber-900/50 rounded-xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-900/30 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <ArcaneSigil className="w-5 h-5 text-amber-400" />
+                  <div className="font-fantasy text-lg font-bold text-amber-200 tracking-wide">
+                    Feat Ledger
+                  </div>
+                </div>
+                <span className={`font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border ${sourceBadge.bg} ${sourceBadge.text} ${sourceBadge.border}`}>
+                  {sourceBadge.label}
+                </span>
+              </div>
+
+              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-sans">
+                <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
+                  <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Prerequisite</dt>
+                  <dd className={prereqText === 'None' ? 'text-stone-300 font-medium' : 'text-amber-200 font-semibold'}>
+                    {prereqText}
+                  </dd>
+                </div>
+                <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
+                  <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Source</dt>
+                  <dd className="text-stone-200 font-medium">{entry.source || 'Campaign Vault'}</dd>
+                </div>
+                <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
+                  <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Classification</dt>
+                  <dd className="text-stone-200 font-medium capitalize">
+                    {entry.subcategory ? entry.subcategory.replace(/-/g, ' ') : 'Character Feat'}
+                  </dd>
+                </div>
+              </dl>
+
+              {featSummary && (
+                <div className="rounded-lg bg-stone-900/50 border border-stone-800/80 px-3.5 py-2.5 text-xs font-serif text-stone-300 leading-relaxed">
+                  {featSummary}
+                </div>
+              )}
+
+              {featAliases.length > 0 && (
+                <div className="pt-2 border-t border-amber-900/30 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-stone-400 font-sans font-bold uppercase tracking-wider text-[10px]">Aliases:</span>
+                  {featAliases.map(alias => (
+                    <span
+                      key={alias}
+                      className="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-stone-300 font-sans text-[11px]"
+                    >
+                      {alias}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Dedicated Background Ledger Card */}
+        {isBackground && (() => {
+          const rawSummary = String(entry.summary || entry.frontmatter?.summary || '').trim();
+          const clauses = rawSummary
+            .split(';')
+            .map(s => s.trim())
+            .filter(Boolean);
+          const skillsClause = clauses.find(c => /^skills\s*:/i.test(c));
+          const skillProficiencies = skillsClause
+            ? skillsClause.replace(/^skills\s*:/i, '').split(',').map(s => s.trim()).filter(Boolean)
+            : [];
+          const extraNotes = clauses.filter(c => c !== skillsClause);
+          const bgAliases = Array.isArray(entry.aliases) ? entry.aliases.filter(Boolean) : [];
+
+          return (
+            <div className="bg-stone-950/90 border border-amber-900/50 rounded-xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-900/30 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <QuillScroll className="w-5 h-5 text-amber-400" />
+                  <div className="font-fantasy text-lg font-bold text-amber-200 tracking-wide">
+                    Background Ledger
+                  </div>
+                </div>
+                <span className={`font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border ${sourceBadge.bg} ${sourceBadge.text} ${sourceBadge.border}`}>
+                  {sourceBadge.label}
+                </span>
+              </div>
+
+              <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-sans">
+                <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1.5 sm:col-span-2">
+                  <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Skill Proficiencies</dt>
+                  <dd className="flex flex-wrap gap-1.5">
+                    {skillProficiencies.length > 0 ? (
+                      skillProficiencies.map(skill => (
+                        <span
+                          key={skill}
+                          className="px-2 py-0.5 rounded bg-amber-950/50 border border-amber-800/50 text-amber-200 font-semibold text-xs"
+                        >
+                          {skill}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-stone-300 font-medium">See background description below</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
+                  <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Source</dt>
+                  <dd className="text-stone-200 font-medium">{entry.source || 'SRD 5.1'}</dd>
+                </div>
+              </dl>
+
+              {extraNotes.length > 0 && (
+                <div className="rounded-lg bg-stone-900/50 border border-stone-800/80 px-3.5 py-2.5 text-xs font-serif text-stone-300 leading-relaxed">
+                  <span className="font-sans font-bold uppercase tracking-wider text-[10px] text-amber-400 mr-2">
+                    Equipment &amp; Feature:
+                  </span>
+                  {extraNotes.join(' · ')}
+                </div>
+              )}
+
+              {bgAliases.length > 0 && (
+                <div className="pt-2 border-t border-amber-900/30 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-stone-400 font-sans font-bold uppercase tracking-wider text-[10px]">Aliases:</span>
+                  {bgAliases.map(alias => (
+                    <span
+                      key={alias}
+                      className="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-stone-300 font-sans text-[11px]"
+                    >
+                      {alias}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
 
         {/* Dedicated Deity & Cosmology Infocard */}
         {isDeity && (() => {
@@ -1043,7 +1256,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                       <span>{entry.alignment || 'Unaligned'}</span>
                       {entry.campaign_id === 'ra-golvek' && (
                         <>
-                          <span aria-hidden="true" className="text-stone-600">·</span>
+                          <span aria-hidden="true" className="text-stone-400">·</span>
                           <button
                             onClick={() => onNavigate('campaigns/ra-golvek/rules/Divine Portfolios and Mythic Rank')}
                             className="text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
@@ -1054,7 +1267,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                       )}
                       {entry.campaign_id && (
                         <>
-                          <span aria-hidden="true" className="text-stone-600">·</span>
+                          <span aria-hidden="true" className="text-stone-400">·</span>
                           <button
                             onClick={() => onNavigate(`campaigns/${entry.campaign_id}/pantheon/index`)}
                             className="text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
@@ -1260,11 +1473,61 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
         {/* Tab 1: Markdown Content */}
         {effectiveTab === 'content' && (
           <div className="space-y-6">
+            {hasOutline && (
+              <div className="xl:hidden rounded-xl border border-stone-800 bg-stone-950/80 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setMobileOutlineOpen(prev => !prev)}
+                  aria-expanded={mobileOutlineOpen}
+                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-sans font-semibold text-stone-200 hover:bg-stone-900/70 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <List className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>Jump to Section</span>
+                    <span className="font-mono tabular-nums text-[11px] font-normal text-stone-400">
+                      ({documentHeadings.length})
+                    </span>
+                  </span>
+                  {mobileOutlineOpen ? (
+                    <ChevronUp className="w-4 h-4 text-stone-400 shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-stone-400 shrink-0" />
+                  )}
+                </button>
+                {mobileOutlineOpen && (
+                  <nav
+                    aria-label="Jump to section"
+                    className="border-t border-stone-800/80 p-2 grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-64 overflow-y-auto"
+                  >
+                    {documentHeadings.map(heading => {
+                      const isActive = activeHeadingSlug === heading.slug;
+                      return (
+                        <button
+                          key={heading.slug}
+                          type="button"
+                          onClick={() => jumpToSection(heading.slug)}
+                          className={`text-left px-2.5 py-1.5 rounded-lg text-xs font-sans transition-colors cursor-pointer truncate ${
+                            heading.level === 3 ? 'pl-5 text-[11px]' : 'font-medium'
+                          } ${
+                            isActive
+                              ? 'bg-amber-500/15 text-amber-300'
+                              : 'text-stone-400 hover:text-stone-100 hover:bg-stone-900/70'
+                          }`}
+                        >
+                          {heading.text}
+                        </button>
+                      );
+                    })}
+                  </nav>
+                )}
+              </div>
+            )}
+
             {isMonster ? (
               <MonsterStatblock entry={entry} onNavigate={onNavigate} />
             ) : (
               <MarkdownView
-                content={isDeity ? stripDuplicateDivineProfile(entry.body) : entry.body}
+                content={markdownContentForBody}
                 currentEntryId={entry.id}
                 onNavigate={onNavigate}
                 suppressLeadingH1={!isHome}
@@ -1345,7 +1608,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               const displayedLinks = isCapped ? entry.incomingLinks.slice(0, MAX_INLINE_BACKLINKS) : entry.incomingLinks;
 
               return (
-                <div className="mt-8 pt-6 border-t-2 border-stone-800/80 space-y-3 font-serif">
+                <div className="mt-8 pt-6 border-t border-stone-800/80 space-y-3 font-sans">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs uppercase tracking-widest font-bold text-amber-400">
                       <Network className="w-4 h-4 text-amber-500" />
@@ -1389,7 +1652,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                             <div className="text-[10px] text-stone-400 capitalize flex items-center gap-1.5 mt-0.5 font-sans">
                               <span>{cat}</span>
                               {linked?.parentClass && (
-                                <span className="text-amber-400/80 font-serif">· {linked.parentClass}</span>
+                                <span className="text-amber-400/80 font-sans">· {linked.parentClass}</span>
                               )}
                             </div>
                           </div>
@@ -1569,7 +1832,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                                 <button
                                   type="button"
                                   onClick={() => toggleSubclassExpand(sub.id)}
-                                  className="text-amber-400 hover:text-amber-300 flex items-center gap-1 font-medium capitalize text-[11px] transition-colors cursor-pointer"
+                                  className="text-amber-400 hover:text-amber-300 flex items-center gap-1 font-medium capitalize text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                   <span>{isExpanded ? 'Show fewer' : `All ${features.length} features`}</span>
                                   {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -1932,6 +2195,47 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           </div>
         )}
       </div>
+      </div>
+
+      {hasOutline && (
+        <aside
+          aria-label="On this page"
+          className="hidden xl:block w-56 shrink-0 sticky top-8"
+        >
+          <div className="rounded-xl border border-stone-800 bg-stone-900/80 p-3.5 space-y-2.5 max-h-[calc(100vh-4rem)] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-stone-800/80">
+              <div className="flex items-center gap-1.5 text-[11px] font-sans font-bold uppercase tracking-wider text-amber-400">
+                <List className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>On This Page</span>
+              </div>
+              <span className="font-mono tabular-nums text-[10px] text-stone-400">
+                {documentHeadings.length}
+              </span>
+            </div>
+            <nav className="space-y-0.5">
+              {documentHeadings.map(heading => {
+                const isActive = activeHeadingSlug === heading.slug;
+                return (
+                  <button
+                    key={heading.slug}
+                    type="button"
+                    onClick={() => jumpToSection(heading.slug)}
+                    className={`w-full text-left py-1.5 pr-2 rounded-lg font-sans transition-colors cursor-pointer leading-snug block ${
+                      heading.level === 3 ? 'pl-4 text-[11px]' : 'pl-2.5 text-xs font-medium'
+                    } ${
+                      isActive
+                        ? 'bg-amber-500/15 text-amber-300'
+                        : 'text-stone-400 hover:text-stone-100 hover:bg-stone-800/60'
+                    }`}
+                  >
+                    {heading.text}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </aside>
+      )}
     </div>
   );
 };

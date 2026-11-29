@@ -1,11 +1,17 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   getAllMonsters,
   getAllFamiliarsAndCompanions,
   getEntryById
 } from '../utils/archiveUtils';
+import {
+  evaluateEncounter,
+  getCreatureXp,
+  useEncounterBuilder
+} from '../utils/encounterUtils';
 import { ArchiveEntry } from '../types/archive';
 import { MonsterStatblock } from './MonsterStatblock';
+import { PinToggleButton } from './PinToggleButton';
 import {
   GothicBat,
   GothicRaven,
@@ -19,11 +25,17 @@ import {
   Search,
   Shield,
   Heart,
+  ChevronLeft,
+  ChevronRight,
   ChevronDown,
   ChevronUp,
   ExternalLink,
   Flame,
   Link2,
+  Plus,
+  Minus,
+  Trash2,
+  Users,
   X
 } from 'lucide-react';
 
@@ -32,34 +44,56 @@ export type BestiaryTab = 'monsters' | 'companions';
 interface BestiaryCatalogueProps {
   onSelectMonster: (id: string) => void;
   initialTab?: BestiaryTab;
+  initialCampaign?: string;
 }
+
+const DIFFICULTY_STYLES: Record<string, string> = {
+  Empty: 'border-stone-800 bg-stone-900 text-stone-400',
+  Trivial: 'border-stone-700 bg-stone-900 text-stone-300',
+  Easy: 'border-emerald-800/70 bg-emerald-950/50 text-emerald-300',
+  Medium: 'border-amber-700/70 bg-amber-950/50 text-amber-300',
+  Hard: 'border-orange-700/70 bg-orange-950/50 text-orange-300',
+  Deadly: 'border-rose-700/80 bg-rose-950/60 text-rose-200'
+};
 
 export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
   onSelectMonster,
-  initialTab = 'monsters'
+  initialTab = 'monsters',
+  initialCampaign = 'all'
 }) => {
   const monsters = useMemo(() => getAllMonsters(), []);
   const companions = useMemo(() => getAllFamiliarsAndCompanions(), []);
 
   const [activeTab, setActiveTab] = useState<BestiaryTab>(initialTab);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCampaign, setSelectedCampaign] = useState<string>('all');
+  const [selectedCampaign, setSelectedCampaign] = useState<string>(initialCampaign || 'all');
   const [selectedOrigin, setSelectedOrigin] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<string>('all');
   const [selectedCr, setSelectedCr] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'name' | 'cr_asc' | 'cr_desc' | 'ac_desc' | 'hp_desc'>('name');
-  const [expandedMonsterId, setExpandedMonsterId] = useState<string | null>(null);
+
+  const [selectedCreatureId, setSelectedCreatureId] = useState<string | null>(null);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
+  const [workbenchOpen, setWorkbenchOpen] = useState(false);
+
+  const encounter = useEncounterBuilder();
 
   useEffect(() => {
     setActiveTab(initialTab);
     setSelectedType('all');
     setSelectedCr('all');
-    setExpandedMonsterId(null);
+    setSelectedCreatureId(null);
+    setMobileInspectorOpen(false);
   }, [initialTab]);
+
+  useEffect(() => {
+    if (initialCampaign) {
+      setSelectedCampaign(initialCampaign);
+    }
+  }, [initialCampaign]);
 
   const activePool = activeTab === 'monsters' ? monsters : companions;
 
-  // Extract unique creature types for the active tab
   const availableTypes = useMemo(() => {
     const types = new Set<string>();
     activePool.forEach(m => {
@@ -69,7 +103,6 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
     return Array.from(types).sort();
   }, [activePool]);
 
-  // Extract unique CRs for Monsters tab
   const availableCrs = useMemo(() => {
     const crs = new Set<string>();
     monsters.forEach(m => {
@@ -88,7 +121,6 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
     });
   }, [monsters]);
 
-  // Extract dynamic origin / source pools for Familiars & Companions tab
   const companionOrigins = useMemo(() => {
     const origins = new Map<string, string>();
     companions.forEach(c => {
@@ -101,103 +133,172 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
     return Array.from(origins.entries()).map(([key, label]) => ({ key, label }));
   }, [companions]);
 
-  // Filtering
   const filteredEntries = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
 
-    return activePool.filter(m => {
-      if (q) {
-        const matchesName = m.title.toLowerCase().includes(q);
-        const matchesSummary = (m.summary || '').toLowerCase().includes(q);
-        const matchesBody = (m.body || '').toLowerCase().includes(q);
-        const matchesType = (m.monster_type || m.frontmatter?.type || '').toLowerCase().includes(q);
-        const matchesSource = (m.source || '').toLowerCase().includes(q);
-        const matchesGrantor = (m.granted_by || []).some(g => g.toLowerCase().includes(q));
-        if (!matchesName && !matchesSummary && !matchesBody && !matchesType && !matchesSource && !matchesGrantor) {
-          return false;
-        }
-      }
-
-      if (activeTab === 'monsters') {
-        if (selectedCampaign !== 'all') {
-          if (selectedCampaign === 'curse-of-strahd') {
-            if (m.campaign_id !== 'curse-of-strahd' && !m.path.includes('curse-of-strahd') && !m.id.includes('strahd')) return false;
-          } else if (selectedCampaign === 'ra-golvek') {
-            if (m.campaign_id !== 'ra-golvek') return false;
-          } else if (selectedCampaign === 'vyrun') {
-            if (m.campaign_id !== 'vyrun') return false;
-          } else if (selectedCampaign === 'srd') {
-            if (m.source_type !== 'SRD' && !m.source.includes('SRD')) return false;
+    return activePool
+      .filter(m => {
+        if (q) {
+          const matchesName = m.title.toLowerCase().includes(q);
+          const matchesSummary = (m.summary || '').toLowerCase().includes(q);
+          const matchesBody = (m.body || '').toLowerCase().includes(q);
+          const matchesType = (m.monster_type || m.frontmatter?.type || '').toLowerCase().includes(q);
+          const matchesSource = (m.source || '').toLowerCase().includes(q);
+          const matchesGrantor = (m.granted_by || []).some(g => g.toLowerCase().includes(q));
+          if (!matchesName && !matchesSummary && !matchesBody && !matchesType && !matchesSource && !matchesGrantor) {
+            return false;
           }
         }
 
-        if (selectedCr !== 'all') {
-          const cr = String(m.cr ?? m.frontmatter?.cr ?? '');
-          if (cr !== selectedCr) return false;
-        }
-      } else {
-        if (selectedOrigin !== 'all') {
+        if (activeTab === 'monsters') {
+          if (selectedCampaign !== 'all') {
+            if (selectedCampaign === 'curse-of-strahd') {
+              if (m.campaign_id !== 'curse-of-strahd' && !m.path.includes('curse-of-strahd') && !m.id.includes('strahd')) return false;
+            } else if (selectedCampaign === 'ra-golvek') {
+              if (m.campaign_id !== 'ra-golvek') return false;
+            } else if (selectedCampaign === 'vyrun') {
+              if (m.campaign_id !== 'vyrun') return false;
+            } else if (selectedCampaign === 'srd') {
+              if (m.source_type !== 'SRD' && !m.source.includes('SRD')) return false;
+            }
+          }
+
+          if (selectedCr !== 'all') {
+            const cr = String(m.cr ?? m.frontmatter?.cr ?? '');
+            if (cr !== selectedCr) return false;
+          }
+        } else if (selectedOrigin !== 'all') {
           if ((m.source || '').trim().toLowerCase() !== selectedOrigin) return false;
         }
-      }
 
-      if (selectedType !== 'all') {
-        const t = (m.monster_type || m.frontmatter?.type || '').toLowerCase();
-        if (!t.includes(selectedType.toLowerCase())) return false;
-      }
-
-      return true;
-    }).sort((a, b) => {
-      const parseCr = (entry: ArchiveEntry) => {
-        const raw = String(entry.cr ?? entry.frontmatter?.cr ?? '0').trim();
-        if (raw.includes('/')) {
-          const [n, d] = raw.split('/').map(Number);
-          return d ? n / d : 0;
+        if (selectedType !== 'all') {
+          const t = (m.monster_type || m.frontmatter?.type || '').toLowerCase();
+          if (!t.includes(selectedType.toLowerCase())) return false;
         }
-        return parseFloat(raw) || 0;
-      };
-      const parseLeadingNum = (val: unknown) => {
-        const m = String(val ?? '').match(/\d+/);
-        return m ? parseInt(m[0], 10) : 0;
-      };
 
-      switch (sortBy) {
-        case 'cr_asc':
-          return parseCr(a) - parseCr(b) || a.title.localeCompare(b.title);
-        case 'cr_desc':
-          return parseCr(b) - parseCr(a) || a.title.localeCompare(b.title);
-        case 'ac_desc':
-          return parseLeadingNum(b.ac ?? b.frontmatter?.ac) - parseLeadingNum(a.ac ?? a.frontmatter?.ac) || a.title.localeCompare(b.title);
-        case 'hp_desc':
-          return parseLeadingNum(b.hp ?? b.frontmatter?.hp) - parseLeadingNum(a.hp ?? a.frontmatter?.hp) || a.title.localeCompare(b.title);
-        case 'name':
-        default:
-          return a.title.localeCompare(b.title);
-      }
-    });
+        return true;
+      })
+      .sort((a, b) => {
+        const parseCr = (entry: ArchiveEntry) => {
+          const raw = String(entry.cr ?? entry.frontmatter?.cr ?? '0').trim();
+          if (raw.includes('/')) {
+            const [n, d] = raw.split('/').map(Number);
+            return d ? n / d : 0;
+          }
+          return parseFloat(raw) || 0;
+        };
+        const parseLeadingNum = (val: unknown) => {
+          const m = String(val ?? '').match(/\d+/);
+          return m ? parseInt(m[0], 10) : 0;
+        };
+
+        switch (sortBy) {
+          case 'cr_asc':
+            return parseCr(a) - parseCr(b) || a.title.localeCompare(b.title);
+          case 'cr_desc':
+            return parseCr(b) - parseCr(a) || a.title.localeCompare(b.title);
+          case 'ac_desc':
+            return parseLeadingNum(b.ac ?? b.frontmatter?.ac) - parseLeadingNum(a.ac ?? a.frontmatter?.ac) || a.title.localeCompare(b.title);
+          case 'hp_desc':
+            return parseLeadingNum(b.hp ?? b.frontmatter?.hp) - parseLeadingNum(a.hp ?? a.frontmatter?.hp) || a.title.localeCompare(b.title);
+          case 'name':
+          default:
+            return a.title.localeCompare(b.title);
+        }
+      });
   }, [activePool, activeTab, searchQuery, selectedCampaign, selectedOrigin, selectedType, selectedCr, sortBy]);
 
-  const toggleStatblock = (id: string) => {
-    setExpandedMonsterId(prev => prev === id ? null : id);
+  // Keep an active creature selected in split view
+  const activeCreature = useMemo(() => {
+    if (filteredEntries.length === 0) return null;
+    if (selectedCreatureId) {
+      const found = filteredEntries.find(c => c.id === selectedCreatureId);
+      if (found) return found;
+    }
+    return filteredEntries[0];
+  }, [filteredEntries, selectedCreatureId]);
+
+  const activeIndex = activeCreature
+    ? filteredEntries.findIndex(c => c.id === activeCreature.id)
+    : -1;
+  const canGoPrev = activeIndex > 0;
+  const canGoNext = activeIndex >= 0 && activeIndex < filteredEntries.length - 1;
+
+  const goPrevCreature = useCallback(() => {
+    if (activeIndex > 0) {
+      setSelectedCreatureId(filteredEntries[activeIndex - 1].id);
+    }
+  }, [activeIndex, filteredEntries]);
+
+  const goNextCreature = useCallback(() => {
+    if (activeIndex >= 0 && activeIndex < filteredEntries.length - 1) {
+      setSelectedCreatureId(filteredEntries[activeIndex + 1].id);
+    }
+  }, [activeIndex, filteredEntries]);
+
+  // Keyboard ArrowUp/ArrowDown navigation in master-detail list
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        document.activeElement?.tagName === 'INPUT' ||
+        document.activeElement?.tagName === 'TEXTAREA' ||
+        document.activeElement?.tagName === 'SELECT'
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        goNextCreature();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        goPrevCreature();
+      } else if (e.key === 'Escape' && mobileInspectorOpen) {
+        setMobileInspectorOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [goNextCreature, goPrevCreature, mobileInspectorOpen]);
+
+  const handleSelectCreature = (creature: ArchiveEntry) => {
+    setSelectedCreatureId(creature.id);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileInspectorOpen(true);
+    }
   };
 
   const handleSwitchTab = (tab: BestiaryTab) => {
     setActiveTab(tab);
     setSelectedType('all');
     setSelectedCr('all');
-    setExpandedMonsterId(null);
+    setSelectedCreatureId(null);
+    setMobileInspectorOpen(false);
   };
+
+  const encounterRosterResolved = useMemo(() => {
+    return encounter.items
+      .map(item => {
+        const entry = getEntryById(item.id);
+        return entry ? { entry, count: item.count } : null;
+      })
+      .filter((x): x is { entry: ArchiveEntry; count: number } => Boolean(x));
+  }, [encounter.items]);
+
+  const encounterSummary = useMemo(
+    () => evaluateEncounter(encounterRosterResolved, encounter.partySize, encounter.partyLevel),
+    [encounterRosterResolved, encounter.partySize, encounter.partyLevel]
+  );
 
   const getCreatureIcon = (m: ArchiveEntry) => {
     const t = (m.monster_type || m.frontmatter?.type || '').toLowerCase();
     const isStrahd = m.campaign_id === 'curse-of-strahd' || m.id.includes('strahd');
-    if (isStrahd) return <GothicBat className="w-5 h-5 text-rose-400" />;
+    if (isStrahd) return <GothicBat className="w-4 h-4 text-rose-400" />;
     if (m.creature_role === 'familiar' || m.creature_role === 'companion' || m.creature_role === 'summon') {
-      return <ArcaneSigil className="w-5 h-5 text-violet-400" />;
+      return <ArcaneSigil className="w-4 h-4 text-violet-400" />;
     }
-    if (t.includes('undead')) return <GothicBat className="w-5 h-5 text-rose-400" />;
-    if (t.includes('construct') || t.includes('beast')) return <GothicRaven className="w-5 h-5 text-amber-400" />;
-    return <CrossedSwords className="w-5 h-5 text-amber-500" />;
+    if (t.includes('undead')) return <GothicBat className="w-4 h-4 text-rose-400" />;
+    if (t.includes('construct') || t.includes('beast')) return <GothicRaven className="w-4 h-4 text-amber-400" />;
+    return <CrossedSwords className="w-4 h-4 text-amber-500" />;
   };
 
   const resolveGrantors = (m: ArchiveEntry) => {
@@ -230,7 +331,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
   );
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="max-w-7xl mx-auto space-y-6 pb-12">
       {/* Bestiary Codex Header */}
       <div className={`relative rounded-xl border bg-gradient-to-b from-[#1c1815] via-[#14100e] to-[#0c0a09] p-6 sm:p-8 overflow-hidden ${
         activeTab === 'companions' ? 'border-violet-900/60' : 'border-amber-900/60'
@@ -269,7 +370,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             <p className="text-sm font-serif text-stone-300 max-w-2xl leading-relaxed">
               {activeTab === 'companions'
                 ? 'Stat blocks for player-accessible familiars, companions, and conjured spirits—each linked directly to the spells, patrons, and class features that grant them.'
-                : "Explore combat statistics, ability scores, legendary traits, and lair powers for monsters encountered across Castle Ravenloft, the mythic realms of Ra Gol'vek, and Vyrun's primordial frontiers."}
+                : "Inspect combat statistics, saving throw rolls, legendary traits, and stage balanced encounters across Barovia, Ra Gol'vek, and Vyrun."}
             </p>
           </div>
 
@@ -283,39 +384,206 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
           </div>
         </div>
 
-        {/* Category Mode Tabs: Monsters vs Familiars & Companions */}
-        <div className="relative z-10 mt-6 pt-4 border-t border-amber-900/30 flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => handleSwitchTab('monsters')}
-            className={`px-4 py-2 rounded-xl text-xs font-sans font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'monsters'
-                ? 'bg-amber-600 text-stone-950 shadow-md'
-                : 'bg-stone-900/80 border border-stone-800 text-stone-300 hover:text-amber-200 hover:border-amber-800/60'
-            }`}
-          >
-            <GothicBat className={`w-4 h-4 ${activeTab === 'monsters' ? 'text-stone-950' : 'text-rose-400'}`} />
-            <span>Monsters (<span className="font-mono tabular-nums">{monsters.length}</span>)</span>
-          </button>
+        {/* Category Mode Tabs + Encounter Workbench Toggle */}
+        <div className="relative z-10 mt-6 pt-4 border-t border-amber-900/30 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => handleSwitchTab('monsters')}
+              className={`px-4 py-2 rounded-xl text-xs font-sans font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'monsters'
+                  ? 'bg-amber-600 text-stone-950 shadow-md'
+                  : 'bg-stone-900/80 border border-stone-800 text-stone-300 hover:text-amber-200 hover:border-amber-800/60'
+              }`}
+            >
+              <GothicBat className={`w-4 h-4 ${activeTab === 'monsters' ? 'text-stone-950' : 'text-rose-400'}`} />
+              <span>Monsters (<span className="font-mono tabular-nums">{monsters.length}</span>)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSwitchTab('companions')}
+              className={`px-4 py-2 rounded-xl text-xs font-sans font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'companions'
+                  ? 'bg-violet-600 text-white shadow-md'
+                  : 'bg-stone-900/80 border border-stone-800 text-stone-300 hover:text-violet-200 hover:border-violet-800/60'
+              }`}
+            >
+              <ArcaneSigil className={`w-4 h-4 ${activeTab === 'companions' ? 'text-white' : 'text-violet-400'}`} />
+              <span>Familiars &amp; Companions (<span className="font-mono tabular-nums">{companions.length}</span>)</span>
+            </button>
+          </div>
 
           <button
             type="button"
-            onClick={() => handleSwitchTab('companions')}
-            className={`px-4 py-2 rounded-xl text-xs font-sans font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
-              activeTab === 'companions'
-                ? 'bg-violet-600 text-white shadow-md'
-                : 'bg-stone-900/80 border border-stone-800 text-stone-300 hover:text-violet-200 hover:border-violet-800/60'
+            onClick={() => setWorkbenchOpen(prev => !prev)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-sans font-semibold border transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
+              workbenchOpen
+                ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
+                : 'bg-stone-900/90 border-stone-800 text-stone-200 hover:border-amber-500/50 hover:text-amber-200'
             }`}
           >
-            <ArcaneSigil className={`w-4 h-4 ${activeTab === 'companions' ? 'text-white' : 'text-violet-400'}`} />
-            <span>Familiars & Companions (<span className="font-mono tabular-nums">{companions.length}</span>)</span>
+            <Users className="w-3.5 h-3.5 text-amber-400" />
+            <span>Encounter Workbench</span>
+            {encounterSummary.totalMonsters > 0 && (
+              <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums border ${DIFFICULTY_STYLES[encounterSummary.difficulty]}`}>
+                {encounterSummary.totalMonsters} · {encounterSummary.difficulty}
+              </span>
+            )}
+            {workbenchOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
         </div>
       </div>
 
+      {/* Collapsible DM Encounter Difficulty Workbench */}
+      {workbenchOpen && (
+        <section
+          aria-label="Encounter Difficulty Workbench"
+          className="rounded-xl border border-amber-900/50 bg-stone-900/85 p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-800 pb-4">
+            <div>
+              <h2 className="font-fantasy text-lg font-bold text-amber-200 flex items-center gap-2">
+                <CrossedSwords className="w-4 h-4 text-amber-400" />
+                <span>DM Encounter Budget Workbench</span>
+              </h2>
+              <p className="text-xs font-sans text-stone-400 mt-0.5">
+                Stage monsters from the Bestiary to calculate adjusted DMG XP and difficulty thresholds for your party.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs font-sans">
+              <label className="flex items-center gap-2 bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5">
+                <span className="text-stone-400 font-medium">Party Size:</span>
+                <select
+                  value={encounter.partySize}
+                  onChange={e => encounter.setPartySize(parseInt(e.target.value, 10))}
+                  aria-label="Party size"
+                  className="bg-transparent text-amber-200 font-mono font-bold focus:outline-none cursor-pointer"
+                >
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                    <option key={n} value={n} className="bg-stone-950">{n} PCs</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex items-center gap-2 bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5">
+                <span className="text-stone-400 font-medium">Avg Level:</span>
+                <select
+                  value={encounter.partyLevel}
+                  onChange={e => encounter.setPartyLevel(parseInt(e.target.value, 10))}
+                  aria-label="Average party level"
+                  className="bg-transparent text-amber-200 font-mono font-bold focus:outline-none cursor-pointer"
+                >
+                  {Array.from({ length: 20 }, (_, i) => i + 1).map(lvl => (
+                    <option key={lvl} value={lvl} className="bg-stone-950">Lv {lvl}</option>
+                  ))}
+                </select>
+              </label>
+
+              {encounterRosterResolved.length > 0 && (
+                <button
+                  type="button"
+                  onClick={encounter.clearEncounter}
+                  className="px-2.5 py-1.5 rounded-lg border border-stone-800 bg-stone-950 hover:border-rose-700 text-rose-300 hover:text-rose-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clear</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Encounter Stats Bar */}
+          <dl className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-stone-800/80 border border-stone-800 rounded-xl overflow-hidden text-xs font-sans">
+            <div className="bg-stone-950/90 px-3.5 py-2.5">
+              <dt className="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Difficulty</dt>
+              <dd className="mt-0.5 font-fantasy text-sm font-bold text-amber-200">{encounterSummary.difficulty}</dd>
+            </div>
+            <div className="bg-stone-950/90 px-3.5 py-2.5">
+              <dt className="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Adjusted XP</dt>
+              <dd className="mt-0.5 font-mono tabular-nums text-sm font-bold text-stone-100">
+                {encounterSummary.adjustedXp.toLocaleString()} XP
+              </dd>
+            </div>
+            <div className="bg-stone-950/90 px-3.5 py-2.5">
+              <dt className="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Base XP × Mult</dt>
+              <dd className="mt-0.5 font-mono tabular-nums text-sm text-stone-200">
+                {encounterSummary.rawXp.toLocaleString()} × {encounterSummary.multiplier}
+              </dd>
+            </div>
+            <div className="bg-stone-950/90 px-3.5 py-2.5 col-span-2">
+              <dt className="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Party Thresholds (E / M / H / D)</dt>
+              <dd className="mt-0.5 font-mono tabular-nums text-xs text-stone-300">
+                {encounterSummary.thresholds.easy.toLocaleString()} ·{' '}
+                {encounterSummary.thresholds.medium.toLocaleString()} ·{' '}
+                {encounterSummary.thresholds.hard.toLocaleString()} ·{' '}
+                <span className="text-rose-300 font-semibold">{encounterSummary.thresholds.deadly.toLocaleString()}</span>
+              </dd>
+            </div>
+          </dl>
+
+          {encounterRosterResolved.length === 0 ? (
+            <div className="text-xs font-sans text-stone-400 text-center py-4 border border-dashed border-stone-800 rounded-lg">
+              Click <strong className="text-amber-300">+ Encounter</strong> on any monster card below to stage enemies here.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {encounterRosterResolved.map(({ entry, count }) => {
+                const cr = entry.cr ?? entry.frontmatter?.cr ?? '0';
+                const xp = getCreatureXp(entry);
+                return (
+                  <div
+                    key={entry.id}
+                    className="p-2.5 rounded-lg border border-stone-800 bg-stone-950/90 flex items-center justify-between gap-2 text-xs font-sans"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('monsters');
+                        setSelectedCreatureId(entry.id);
+                      }}
+                      className="text-left min-w-0 flex-1 group cursor-pointer"
+                    >
+                      <div className="font-semibold text-stone-100 group-hover:text-amber-300 truncate transition-colors">
+                        {entry.title}
+                      </div>
+                      <div className="text-[11px] font-mono tabular-nums text-stone-400">
+                        CR {cr} · {(xp * count).toLocaleString()} XP
+                      </div>
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => encounter.setMonsterCount(entry.id, count - 1)}
+                        aria-label={`Remove one ${entry.title}`}
+                        className="w-6 h-6 rounded bg-stone-900 border border-stone-800 hover:border-stone-600 text-stone-300 flex items-center justify-center cursor-pointer"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="w-6 text-center font-mono tabular-nums font-bold text-amber-300">
+                        {count}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => encounter.setMonsterCount(entry.id, count + 1)}
+                        aria-label={`Add one more ${entry.title}`}
+                        className="w-6 h-6 rounded bg-stone-900 border border-stone-800 hover:border-stone-600 text-stone-300 flex items-center justify-center cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Filter and Search Bar */}
       <div className="rounded-xl border border-stone-800 bg-stone-900/70 p-4 space-y-4">
-        {/* Search */}
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
           <input
@@ -327,12 +595,14 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                 ? 'Search familiars, companions, spells, features, traits, or creature types...'
                 : 'Search by creature name, trait, action, or monster type...'
             }
-            className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-stone-950/80 border border-stone-800 focus:border-amber-500/60 text-stone-200 placeholder-stone-500 text-sm focus:outline-none transition-colors"
+            className="w-full pl-10 pr-10 py-2.5 rounded-lg bg-stone-950/80 border border-stone-800 focus:border-amber-500/60 text-stone-200 placeholder:text-stone-500 text-sm focus:outline-none transition-colors"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-200"
+              aria-label="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-200 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -342,7 +612,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
         {/* Realm / Source Filters */}
         {activeTab === 'monsters' ? (
           <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-stone-800/60">
-            <span className="text-[10px] uppercase font-bold tracking-widest text-stone-400 font-sans mr-1">Realm:</span>
+            <span className="text-[11px] font-semibold text-stone-400 font-sans mr-1">Realm:</span>
             {[
               { id: 'all', label: 'All Realms', icon: null },
               { id: 'curse-of-strahd', label: 'Curse of Strahd', icon: <GothicBat className="w-3.5 h-3.5" /> },
@@ -352,6 +622,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             ].map(realm => (
               <button
                 key={realm.id}
+                type="button"
                 onClick={() => setSelectedCampaign(realm.id)}
                 className={`px-3 py-1 rounded-lg text-xs font-sans font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedCampaign === realm.id
@@ -402,6 +673,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
             <select
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value)}
+              aria-label="Filter by creature type"
               className="bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-stone-200 text-xs focus:outline-none focus:border-amber-500 capitalize cursor-pointer"
             >
               <option value="all">All Types</option>
@@ -417,6 +689,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
               <select
                 value={selectedCr}
                 onChange={(e) => setSelectedCr(e.target.value)}
+                aria-label="Filter by Challenge Rating"
                 className="bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-1.5 text-stone-200 text-xs focus:outline-none focus:border-amber-500 cursor-pointer"
               >
                 <option value="all">All Challenge Ratings</option>
@@ -461,178 +734,244 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
         </div>
       </div>
 
-      {/* Creature Cards List */}
-      <div className="space-y-4">
-        {filteredEntries.length === 0 ? (
-          <div className="p-12 text-center rounded-xl border border-dashed border-stone-800 bg-stone-950/40 space-y-3">
-            {activeTab === 'companions'
-              ? <ArcaneSigil className="w-10 h-10 text-stone-400 mx-auto" aria-hidden="true" />
-              : <GothicBat className="w-10 h-10 text-stone-400 mx-auto" aria-hidden="true" />}
-            <h3 className="font-fantasy text-lg text-stone-300">
-              {activeTab === 'companions' ? 'No Familiars or Companions Match Your Search' : 'No Monsters Match Your Search'}
-            </h3>
-            <p className="text-xs text-stone-400 font-sans">
-              Try adjusting your creature type, source, or search filters.
-            </p>
-          </div>
-        ) : (
-          filteredEntries.map(creature => {
-            const isExpanded = expandedMonsterId === creature.id;
-            const isStrahd = creature.campaign_id === 'curse-of-strahd' || creature.id.includes('strahd');
-            const isCompanion = activeTab === 'companions';
-            const cr = creature.cr ?? creature.frontmatter?.cr;
-            const ac = creature.ac || creature.frontmatter?.ac || '10';
-            const hp = creature.hp || creature.frontmatter?.hp || '—';
-            const monsterType = creature.monster_type || creature.frontmatter?.type || 'creature';
-            const size = creature.size || creature.frontmatter?.size || 'Medium';
-            const alignment = creature.alignment || creature.frontmatter?.alignment;
-            const grantors = isCompanion ? resolveGrantors(creature) : [];
+      {/* Master-Detail Split Layout */}
+      {filteredEntries.length === 0 ? (
+        <div className="p-12 text-center rounded-xl border border-dashed border-stone-800 bg-stone-950/40 space-y-3">
+          {activeTab === 'companions'
+            ? <ArcaneSigil className="w-10 h-10 text-stone-400 mx-auto" aria-hidden="true" />
+            : <GothicBat className="w-10 h-10 text-stone-400 mx-auto" aria-hidden="true" />}
+          <h3 className="font-fantasy text-lg text-stone-300">
+            {activeTab === 'companions' ? 'No Familiars or Companions Match Your Search' : 'No Monsters Match Your Search'}
+          </h3>
+          <p className="text-xs text-stone-400 font-sans">
+            Try adjusting your creature type, source, or search filters.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Master List */}
+          <div className="lg:col-span-5 space-y-2.5">
+            {filteredEntries.map(creature => {
+              const isSelected = activeCreature?.id === creature.id;
+              const isStrahd = creature.campaign_id === 'curse-of-strahd' || creature.id.includes('strahd');
+              const isCompanion = activeTab === 'companions';
+              const cr = creature.cr ?? creature.frontmatter?.cr;
+              const ac = creature.ac || creature.frontmatter?.ac || '10';
+              const hp = creature.hp || creature.frontmatter?.hp || '—';
+              const monsterType = creature.monster_type || creature.frontmatter?.type || 'creature';
+              const size = creature.size || creature.frontmatter?.size || 'Medium';
+              const grantors = isCompanion ? resolveGrantors(creature) : [];
+              const stagedCount = encounter.items.find(i => i.id === creature.id)?.count || 0;
 
-            return (
-              <div
-                key={creature.id}
-                className={`rounded-xl border transition-colors overflow-hidden ${
-                  isStrahd
-                    ? 'bg-stone-950/90 border-rose-950 hover:border-rose-800/80'
-                    : isCompanion
-                      ? 'bg-stone-950/90 border-stone-800 hover:border-violet-700/60'
-                      : 'bg-stone-950/90 border-stone-800 hover:border-amber-700/60'
-                }`}
-              >
-                {/* Summary Header Bar */}
-                <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3.5">
-                    <div className={`p-2.5 rounded-xl border shrink-0 ${
-                      isStrahd
-                        ? 'bg-rose-950/60 border-rose-900/60 text-rose-400'
+              return (
+                <div
+                  key={creature.id}
+                  onClick={() => handleSelectCreature(creature)}
+                  className={`p-3.5 rounded-xl border transition-colors cursor-pointer space-y-2 ${
+                    isSelected
+                      ? isStrahd
+                        ? 'bg-rose-950/30 border-rose-500/70'
                         : isCompanion
-                          ? 'bg-violet-950/50 border-violet-900/50 text-violet-300'
-                          : 'bg-stone-900 border-amber-900/40 text-amber-400'
-                    }`}>
-                      {getCreatureIcon(creature)}
+                          ? 'bg-violet-950/25 border-violet-500/70'
+                          : 'bg-stone-800/85 border-amber-500/70'
+                      : 'bg-stone-950/85 border-stone-800 hover:border-stone-700 hover:bg-stone-900/70'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div className={`p-2 rounded-lg border shrink-0 ${
+                        isStrahd
+                          ? 'bg-rose-950/60 border-rose-900/60 text-rose-400'
+                          : isCompanion
+                            ? 'bg-violet-950/50 border-violet-900/50 text-violet-300'
+                            : 'bg-stone-900 border-amber-900/40 text-amber-400'
+                      }`}>
+                        {getCreatureIcon(creature)}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className={`font-fantasy font-bold text-base truncate ${
+                          isSelected ? 'text-amber-100' : 'text-stone-100'
+                        }`}>
+                          {creature.title}
+                        </h3>
+                        <div className="text-xs font-serif italic text-stone-400 capitalize truncate">
+                          {size} {monsterType}
+                          {cr !== null && cr !== undefined && cr !== '' && (
+                            <span className="not-italic font-mono tabular-nums text-amber-300 ml-1.5">
+                              · CR {cr}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          onClick={() => onSelectMonster(creature.id)}
-                          className={`font-fantasy text-lg sm:text-xl font-bold tracking-wide hover:underline text-left transition-colors cursor-pointer ${
-                            isStrahd ? 'text-rose-200 hover:text-white' : isCompanion ? 'text-violet-200 hover:text-white' : 'text-amber-200 hover:text-white'
-                          }`}
-                        >
-                          {creature.title}
-                        </button>
-
-                        {cr !== null && cr !== undefined && cr !== '' ? (
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono tabular-nums tracking-widest uppercase border ${
-                            isStrahd
-                              ? 'bg-rose-950/80 text-rose-300 border-rose-900/70'
-                              : isCompanion
-                                ? 'bg-violet-950/80 text-violet-300 border-violet-900/70'
-                                : 'bg-amber-950/80 text-amber-300 border-amber-900/70'
-                          }`}>
-                            CR {cr}
-                          </span>
-                        ) : isCompanion ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono tabular-nums tracking-widest uppercase border bg-violet-950/80 text-violet-300 border-violet-900/70">
-                            {creature.min_level ? `Lv ${creature.min_level}+ Familiar` : (creature.creature_role || 'Familiar')}
-                          </span>
-                        ) : null}
-
-                        {isStrahd && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold font-sans tracking-widest uppercase border bg-stone-900 text-rose-400 border-rose-950">
-                            Barovia
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="text-xs italic text-stone-400 capitalize font-serif">
-                        {size} {monsterType} {alignment ? `• ${alignment}` : ''}
-                      </div>
-
-                      {creature.summary && (
-                        <p className="text-xs text-stone-300 line-clamp-2 max-w-2xl font-serif mt-1">
-                          {creature.summary}
-                        </p>
-                      )}
-
-                      {grantors.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <span className="text-[10px] uppercase tracking-wider font-bold text-stone-400">Granted by:</span>
-                          {grantors.map((gb, idx) => (
-                            gb.id ? (
-                              <button
-                                key={idx}
-                                type="button"
-                                onClick={() => onSelectMonster(gb.id!)}
-                                className="px-2 py-0.5 rounded border border-violet-800/50 bg-violet-950/40 hover:bg-violet-900/60 text-violet-300 hover:text-white text-[11px] font-sans font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                              >
-                                <Link2 className="w-2.5 h-2.5 text-violet-400" />
-                                <span>{gb.label}</span>
-                              </button>
-                            ) : (
-                              <span key={idx} className="text-[11px] text-stone-400">{gb.label}</span>
-                            )
-                          ))}
-                        </div>
-                      )}
+                    <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
+                      <PinToggleButton entryId={creature.id} entryTitle={creature.title} compact />
                     </div>
                   </div>
 
-                  {/* Vitals & Action Buttons */}
-                  <div className="flex flex-wrap items-center gap-3 shrink-0 self-end md:self-center">
-                    {/* Quick Vitals */}
-                    <div className="hidden sm:flex items-center gap-2 text-xs font-mono tabular-nums">
-                      <div className="px-2.5 py-1 rounded bg-stone-900 border border-stone-800 text-stone-300 flex items-center gap-1.5" title="Armor Class">
-                        <Shield className="w-3.5 h-3.5 text-blue-400" />
-                        <span>AC {ac}</span>
-                      </div>
-                      <div className="px-2.5 py-1 rounded bg-stone-900 border border-stone-800 text-stone-300 flex items-center gap-1.5" title="Hit Points">
-                        <Heart className="w-3.5 h-3.5 text-rose-400" />
-                        <span>HP {hp}</span>
-                      </div>
+                  {/* Quick Vitals & Actions Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-stone-800/70 text-xs font-sans">
+                    <div className="flex items-center gap-2 font-mono tabular-nums text-[11px] text-stone-300">
+                      <span className="inline-flex items-center gap-1">
+                        <Shield className="w-3 h-3 text-blue-400" /> AC {ac}
+                      </span>
+                      <span className="text-stone-500" aria-hidden="true">·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Heart className="w-3 h-3 text-rose-400" /> HP {hp}
+                      </span>
                     </div>
 
-                    {/* Statblock Toggle */}
+                    {!isCompanion && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          encounter.addMonster(creature.id);
+                          setWorkbenchOpen(true);
+                        }}
+                        className="px-2 py-0.5 rounded bg-stone-900 hover:bg-amber-500/20 border border-stone-700 hover:border-amber-500/50 text-[11px] font-medium text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Encounter{stagedCount > 0 ? ` (${stagedCount})` : ''}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {grantors.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]" onClick={e => e.stopPropagation()}>
+                      <span className="text-[10px] uppercase tracking-wider font-bold text-stone-400">Granted by:</span>
+                      {grantors.slice(0, 2).map((gb, idx) => (
+                        gb.id ? (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => onSelectMonster(gb.id!)}
+                            className="px-1.5 py-0.5 rounded border border-violet-800/50 bg-violet-950/40 hover:bg-violet-900/60 text-violet-300 hover:text-white flex items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <Link2 className="w-2.5 h-2.5 text-violet-400" />
+                            <span>{gb.label}</span>
+                          </button>
+                        ) : (
+                          <span key={idx} className="text-stone-400">{gb.label}</span>
+                        )
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Right Sticky Statblock Inspector (Desktop) */}
+          <div className="hidden lg:block lg:col-span-7 lg:sticky lg:top-6 space-y-3">
+            {activeCreature && (
+              <div className="space-y-3">
+                {/* Inspector Toolbar */}
+                <div className="rounded-xl border border-stone-800 bg-stone-900/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => toggleStatblock(creature.id)}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-sans font-semibold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                        isExpanded
-                          ? (isStrahd ? 'bg-rose-900 text-white' : isCompanion ? 'bg-violet-600 text-white' : 'bg-amber-600 text-stone-950')
-                          : (isStrahd
-                              ? 'bg-rose-950/60 border border-rose-900/60 text-rose-300 hover:bg-rose-900/40'
-                              : isCompanion
-                                ? 'bg-stone-900 border border-violet-900/50 text-violet-300 hover:border-violet-500'
-                                : 'bg-stone-900 border border-amber-900/40 text-amber-300 hover:border-amber-600')
-                      }`}
+                      onClick={goPrevCreature}
+                      disabled={!canGoPrev}
+                      aria-label="Previous creature"
+                      title="Previous creature (Up Arrow)"
+                      className="p-1.5 rounded-md border border-stone-800 bg-stone-950 text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      <span>{isExpanded ? 'Hide Statblock' : 'Inspect Statblock'}</span>
-                      {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      <ChevronLeft className="w-3.5 h-3.5" />
                     </button>
-
-                    {/* Open Entry */}
+                    <span className="px-1.5 font-mono tabular-nums text-[11px] text-stone-400">
+                      {activeIndex + 1} / {filteredEntries.length}
+                    </span>
                     <button
-                      onClick={() => onSelectMonster(creature.id)}
-                      title="Open full codex entry"
-                      className="p-1.5 rounded-lg bg-stone-900 border border-stone-800 text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
+                      type="button"
+                      onClick={goNextCreature}
+                      disabled={!canGoNext}
+                      aria-label="Next creature"
+                      title="Next creature (Down Arrow)"
+                      className="p-1.5 rounded-md border border-stone-800 bg-stone-950 text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      <ExternalLink className="w-4 h-4" />
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <PinToggleButton entryId={activeCreature.id} entryTitle={activeCreature.title} />
+                    {activeTab === 'monsters' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          encounter.addMonster(activeCreature.id);
+                          setWorkbenchOpen(true);
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-stone-950 border border-stone-800 hover:border-amber-500/60 text-amber-300 hover:text-amber-200 font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add to Encounter</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onSelectMonster(activeCreature.id)}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <span>Open Full Entry</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {/* Inline Full Statblock Expansion */}
-                {isExpanded && (
-                  <div className="border-t border-amber-900/40 p-4 sm:p-6 bg-stone-950/95 animate-fadeIn">
-                    <MonsterStatblock entry={creature} onNavigate={onSelectMonster} />
-                  </div>
-                )}
+                <MonsterStatblock entry={activeCreature} onNavigate={onSelectMonster} />
               </div>
-            );
-          })
-        )}
-      </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Inspector Modal */}
+      {mobileInspectorOpen && activeCreature && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden bg-stone-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-3"
+          onClick={() => setMobileInspectorOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border border-stone-800 bg-stone-950 p-4 space-y-3"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-stone-800">
+              <div className="flex items-center gap-2">
+                <PinToggleButton entryId={activeCreature.id} entryTitle={activeCreature.title} />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileInspectorOpen(false);
+                    onSelectMonster(activeCreature.id);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500 text-stone-950 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Full Entry</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileInspectorOpen(false)}
+                aria-label="Close statblock modal"
+                className="p-1.5 rounded-lg text-stone-400 hover:text-white hover:bg-stone-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <MonsterStatblock
+              entry={activeCreature}
+              onNavigate={(id) => {
+                setMobileInspectorOpen(false);
+                onSelectMonster(id);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

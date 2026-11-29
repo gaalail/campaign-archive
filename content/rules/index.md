@@ -1,5 +1,8 @@
 ---
 title: Rules
+summary: Core 5e rules reference covering combat actions, resting recovery, attunement capacity, spellcasting principles, and campaign mechanics.
+source: SRD 5.1
+source_type: SRD
 aliases:
   - rules
   - Rules

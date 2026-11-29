@@ -1,11 +1,50 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { resolveWikilink, getSourceBadgeInfo } from '../utils/archiveUtils';
-import { AlertTriangle, Info, Lightbulb, ShieldAlert, ChevronDown, ChevronRight, ExternalLink } from 'lucide-react';
+import { AlertTriangle, Info, Lightbulb, ShieldAlert, ChevronDown, ChevronRight, ExternalLink, Hash, Check } from 'lucide-react';
 import { SpellCatalogue } from './SpellCatalogue';
 import { CompendiumEmbed } from './CompendiumEmbed';
-import { DndFleuronDivider, D20GothicIcon, CrossedSwords, GothicChalice, TaperedRule } from './GothicIcons';
+import { DndFleuronDivider, D20GothicIcon, CrossedSwords, TaperedRule } from './GothicIcons';
 import { WikilinkHoverCard } from './WikilinkHoverCard';
 import { useOptionalDice } from './DiceRoller';
+
+export interface MarkdownHeading {
+  level: 2 | 3;
+  text: string;
+  slug: string;
+}
+
+export function cleanHeadingLabel(raw: string): string {
+  return String(raw || '')
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*\*|\*\*|___|\*|_/g, '')
+    .trim();
+}
+
+export function extractMarkdownHeadings(content: string, suppressLeadingH1 = false): MarkdownHeading[] {
+  if (!content) return [];
+  const blocks = parseMarkdownBlocks(content);
+  const renderedBlocks =
+    suppressLeadingH1 && blocks.length > 0 && blocks[0].type === 'header' && blocks[0].level === 1
+      ? blocks.slice(1)
+      : blocks;
+
+  const headings: MarkdownHeading[] = [];
+  for (const b of renderedBlocks) {
+    if (b.type === 'header' && (b.level === 2 || b.level === 3) && b.rawText && b.slug) {
+      const label = cleanHeadingLabel(b.rawText);
+      if (label) {
+        headings.push({
+          level: b.level,
+          text: label,
+          slug: b.slug
+        });
+      }
+    }
+  }
+  return headings;
+}
 
 interface MarkdownViewProps {
   content: string;
@@ -34,6 +73,7 @@ interface Block {
   type: 'header' | 'callout' | 'blockquote' | 'table' | 'list' | 'ordered-list' | 'paragraph' | 'divider' | 'code' | 'embed';
   target?: string;
   level?: number;
+  slug?: string;
   title?: string;
   calloutType?: string;
   isFolded?: boolean;
@@ -85,7 +125,16 @@ function splitTableRow(line: string): string[] {
 function parseMarkdownBlocks(text: string): Block[] {
   const lines = text.split(/\r?\n/);
   const blocks: Block[] = [];
+  const seenSlugs = new Map<string, number>();
   let i = 0;
+
+  const makeUniqueSlug = (rawHeading: string) => {
+    const plain = cleanHeadingLabel(rawHeading);
+    const base = plain.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section';
+    const prev = seenSlugs.get(base) || 0;
+    seenSlugs.set(base, prev + 1);
+    return prev === 0 ? base : `${base}-${prev + 1}`;
+  };
 
   while (i < lines.length) {
     const line = lines[i];
@@ -100,10 +149,12 @@ function parseMarkdownBlocks(text: string): Block[] {
     // Header: # Heading
     const headerMatch = line.match(/^(#{1,6})\s+(.*)$/);
     if (headerMatch) {
+      const rawText = headerMatch[2].trim();
       blocks.push({
         type: 'header',
         level: headerMatch[1].length,
-        rawText: headerMatch[2].trim()
+        rawText,
+        slug: makeUniqueSlug(rawText)
       });
       i++;
       continue;
@@ -270,6 +321,42 @@ function parseMarkdownBlocks(text: string): Block[] {
   return blocks;
 }
 
+const HeadingAnchorButton: React.FC<{ slug: string; entryId?: string; label: string }> = ({
+  slug,
+  entryId,
+  label
+}) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    const hashValue = entryId ? `#${entryId}#${slug}` : `#${slug}`;
+    if (typeof window !== 'undefined') {
+      const nextUrl = `${window.location.origin}${window.location.pathname}${hashValue}`;
+      try {
+        window.history.replaceState(null, '', hashValue);
+      } catch {
+        // ignore
+      }
+      navigator.clipboard?.writeText(nextUrl).catch(() => {});
+      document.getElementById(slug)?.scrollIntoView({ behavior: 'smooth' });
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      title={`Copy link to "${label}"`}
+      aria-label={`Copy direct link to section ${label}`}
+      className="opacity-40 sm:opacity-0 group-hover/heading:opacity-100 focus-visible:opacity-100 p-1 rounded text-stone-400 hover:text-amber-300 hover:bg-stone-800/80 transition-opacity cursor-pointer shrink-0"
+    >
+      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Hash className="w-3.5 h-3.5" />}
+    </button>
+  );
+};
+
 const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigate: (id: string) => void }> = ({ block, currentEntryId, onNavigate }) => {
   const [isOpen, setIsOpen] = useState(!block.isFolded);
 
@@ -345,7 +432,8 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
 
   if (block.type === 'header') {
     const text = block.rawText || '';
-    const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const slug = block.slug || cleanHeadingLabel(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section';
+    const plainLabel = cleanHeadingLabel(text);
     const isStrahd = currentEntryId?.includes('curse-of-strahd');
     if (block.level === 1) {
       return (
@@ -359,9 +447,10 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
     }
     if (block.level === 2) {
       return (
-        <div className="mt-6 mb-3">
-          <h2 id={slug} className={`font-fantasy text-xl md:text-2xl font-bold tracking-wide scroll-mt-20 ${isStrahd ? 'text-rose-100' : 'text-stone-100'}`}>
-            <InlineContent text={text} onNavigate={onNavigate} />
+        <div className="mt-6 mb-3 group/heading">
+          <h2 id={slug} className={`font-fantasy text-xl md:text-2xl font-bold tracking-wide scroll-mt-20 flex items-center gap-2 ${isStrahd ? 'text-rose-100' : 'text-stone-100'}`}>
+            <span><InlineContent text={text} onNavigate={onNavigate} /></span>
+            <HeadingAnchorButton slug={slug} entryId={currentEntryId} label={plainLabel} />
           </h2>
           <TaperedRule variant={isStrahd ? 'crimson' : 'stone'} className="mt-1.5 opacity-80" />
         </div>
@@ -369,8 +458,9 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
     }
     if (block.level === 3) {
       return (
-        <h3 id={slug} className={`font-serif text-lg md:text-xl font-bold scroll-mt-20 ${isStrahd ? 'text-rose-300' : 'text-amber-300'} mt-5 mb-2`}>
-          <InlineContent text={text} onNavigate={onNavigate} />
+        <h3 id={slug} className={`group/heading font-serif text-lg md:text-xl font-bold scroll-mt-20 flex items-center gap-2 ${isStrahd ? 'text-rose-300' : 'text-amber-300'} mt-5 mb-2`}>
+          <span><InlineContent text={text} onNavigate={onNavigate} /></span>
+          <HeadingAnchorButton slug={slug} entryId={currentEntryId} label={plainLabel} />
         </h3>
       );
     }
@@ -384,7 +474,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
   if (block.type === 'blockquote') {
     const isStrahd = currentEntryId?.includes('curse-of-strahd');
     return (
-      <blockquote className={`my-4 rounded-xl border py-3.5 px-4 font-serif italic space-y-2 shadow-sm ${
+      <blockquote className={`my-4 rounded-xl border py-3.5 px-4 font-serif italic space-y-2 ${
         isStrahd
           ? 'border-rose-800/50 bg-rose-950/20 text-rose-100'
           : 'border-amber-800/40 bg-stone-950/75 text-amber-100/90'
@@ -404,7 +494,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
 
     if (type === 'tenets' || type === 'vow' || type === 'oath') {
       icon = <CrossedSwords className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />;
-      border = 'border-amber-600/70 bg-gradient-to-br from-[#1e1712] via-[#16120f] to-[#110e0c] shadow-[0_4px_24px_rgba(217,119,6,0.18)] ring-1 ring-amber-500/30';
+      border = 'border-amber-600/60 bg-stone-950/90';
       headerText = 'text-amber-200 font-fantasy text-sm md:text-base font-bold tracking-wide uppercase';
     } else if (type === 'warning' || type === 'caution') {
       icon = <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />;
@@ -420,9 +510,8 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
       headerText = 'text-emerald-300';
     }
 
-
     return (
-      <div className={`rounded-xl border ${border} p-3.5 my-3 transition-all`}>
+      <div className={`rounded-xl border ${border} p-3.5 my-3 transition-colors`}>
         <div
           onClick={() => setIsOpen(!isOpen)}
           className="flex items-center justify-between cursor-pointer select-none"
@@ -431,13 +520,17 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
             {icon}
             <span className={headerText}>{block.title}</span>
             {(type === 'tenets' || type === 'vow' || type === 'oath') && (
-              <span className="text-[10px] font-serif font-bold uppercase tracking-widest text-amber-500/90 px-1.5 py-0.5 rounded border border-amber-600/30 bg-amber-950/60 ml-1.5">
+              <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-amber-400 px-1.5 py-0.5 rounded border border-amber-700/40 bg-amber-950/60 ml-1.5">
                 Sacred Vows
               </span>
             )}
           </div>
 
-          <button className="text-stone-400 hover:text-stone-200 p-1 cursor-pointer">
+          <button
+            type="button"
+            aria-label={isOpen ? 'Collapse section' : 'Expand section'}
+            className="text-stone-400 hover:text-stone-200 p-1 cursor-pointer"
+          >
             {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </button>
         </div>
@@ -901,7 +994,7 @@ const StatblockRenderer: React.FC<{ rawYaml: string }> = ({ rawYaml }) => {
   const statLabels = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
 
   return (
-    <div className="my-6 rounded-lg border-y-2 border-amber-800/80 bg-gradient-to-b from-[#1c1815] via-[#161311] to-[#120f0d] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.6)] space-y-3.5 max-w-2xl not-prose font-serif">
+    <div className="my-6 rounded-xl border border-stone-800 bg-stone-950/90 p-5 space-y-3.5 max-w-2xl not-prose font-sans">
       {/* Title & Type */}
       <div className="pb-1">
         <h3 className="font-fantasy text-2xl font-bold text-amber-300 tracking-wider uppercase">{name}</h3>
@@ -927,7 +1020,7 @@ const StatblockRenderer: React.FC<{ rawYaml: string }> = ({ rawYaml }) => {
       <TaperedRule variant="amber" className="opacity-70" />
 
       {/* Ability Scores Table */}
-      <div className="grid grid-cols-6 gap-2 text-center bg-stone-900/70 p-2.5 rounded-lg border border-amber-900/30">
+      <div className="grid grid-cols-6 gap-2 text-center bg-stone-900/70 p-2.5 rounded-lg border border-stone-800">
         {statLabels.map((lbl, idx) => {
           const val = stats[idx] || 10;
           return (
@@ -955,7 +1048,7 @@ const StatblockRenderer: React.FC<{ rawYaml: string }> = ({ rawYaml }) => {
 
       {/* Traits */}
       {parsed.traits && parsed.traits.length > 0 && (
-        <div className="space-y-2 border-t border-amber-900/40 pt-3">
+        <div className="space-y-2 border-t border-stone-800 pt-3">
           {parsed.traits.map((t: any, idx: number) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 italic mr-1 font-bold">{t.name}.</strong>

@@ -21,7 +21,9 @@ import {
   Trash2,
   Plus,
   Upload,
-  Wand2
+  Download,
+  Wand2,
+  AlertCircle
 } from 'lucide-react';
 import { QuillScroll, ArcaneSigil, PantheonCrest, ForbiddenSigil } from './GothicIcons';
 import { DeitySymbolCrest } from './DeitySymbolCrest';
@@ -540,6 +542,128 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
     e.target.value = '';
   };
 
+  const handleExportRosterJson = (record: SavedCharacterRecord) => {
+    const safeName = (record.state.name || 'hero').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const blob = new Blob([JSON.stringify(record.state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeName || 'hero'}-lvl${record.state.level || 1}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const readinessIssues = useMemo(() => {
+    const issues: Array<{ id: string; label: string; detail: string; step: number }> = [];
+    if (!selectedRace) {
+      issues.push({ id: 'race', label: 'Ancestry Unset', detail: 'Choose a player race in Step 1.', step: 1 });
+    }
+    if (!selectedClass) {
+      issues.push({ id: 'class', label: 'Class Unset', detail: 'Choose a core class in Step 2.', step: 2 });
+    } else {
+      const pickedClassSkills = (state.classSkillChoices || []).filter(s =>
+        derived.rules.classProg.skillChoice.from.includes(s)
+      ).length;
+      const neededClassSkills = derived.rules.classProg.skillChoice.count;
+      if (pickedClassSkills < neededClassSkills) {
+        issues.push({
+          id: 'class-skills',
+          label: `${neededClassSkills - pickedClassSkills} Class Skill${neededClassSkills - pickedClassSkills > 1 ? 's' : ''} Remaining`,
+          detail: `${pickedClassSkills}/${neededClassSkills} selected in Step 2.`,
+          step: 2
+        });
+      }
+
+      const clsLower = selectedClass.title.toLowerCase();
+      const subUnlockLevel =
+        clsLower.includes('cleric') || clsLower.includes('druid') || clsLower.includes('warlock') || clsLower.includes('wizard')
+          ? 2
+          : clsLower.includes('sorcerer')
+            ? 1
+            : 3;
+      if (subclasses.length > 0 && derived.level >= subUnlockLevel && !selectedSubclass) {
+        issues.push({
+          id: 'subclass',
+          label: `${getSubclassTerminology(selectedClass.title).singular} Unselected`,
+          detail: `Unlocked at Level ${subUnlockLevel} in Step 3.`,
+          step: 3
+        });
+      }
+
+      if (derived.rules.classProg.grantsFightingStyle && !selectedFightingStyle) {
+        issues.push({
+          id: 'fighting-style',
+          label: 'Fighting Style Unselected',
+          detail: 'Choose a combat style in Step 3.',
+          step: 3
+        });
+      }
+    }
+
+    if (!selectedBackground) {
+      issues.push({ id: 'bg', label: 'Background Unset', detail: 'Select a background in Step 4.', step: 4 });
+    } else if (derived.rules.bgProfile && derived.rules.bgProfile.skillChoices.length > 0) {
+      const totalBgMax = derived.rules.bgProfile.skillChoices.reduce((acc, c) => acc + c.count, 0);
+      const pickedBg = (state.backgroundSkillChoices || []).length;
+      if (pickedBg < totalBgMax) {
+        issues.push({
+          id: 'bg-skills',
+          label: `${totalBgMax - pickedBg} Background Skill${totalBgMax - pickedBg > 1 ? 's' : ''} Remaining`,
+          detail: `${pickedBg}/${totalBgMax} selected in Step 4.`,
+          step: 4
+        });
+      }
+    }
+
+    if (derived.classOptionsKnown > 0 && selectedClassOptions.length < derived.classOptionsKnown) {
+      const rem = derived.classOptionsKnown - selectedClassOptions.length;
+      issues.push({
+        id: 'class-opts',
+        label: `${rem} ${derived.classOptionsLabel || 'Class Option'}${rem > 1 ? 's' : ''} Remaining`,
+        detail: `${selectedClassOptions.length}/${derived.classOptionsKnown} selected in Step 4.`,
+        step: 4
+      });
+    }
+
+    if (derived.rules.classProg.hasSpellcastingAtLevel) {
+      const pickedCantrips = selectedSpells.filter(s => (s.level ?? 0) === 0).length;
+      const pickedLeveled = selectedSpells.filter(s => (s.level ?? 0) > 0).length;
+      if (derived.cantripsKnown > 0 && pickedCantrips < derived.cantripsKnown) {
+        issues.push({
+          id: 'cantrips',
+          label: `${derived.cantripsKnown - pickedCantrips} Cantrip${derived.cantripsKnown - pickedCantrips > 1 ? 's' : ''} Remaining`,
+          detail: `${pickedCantrips}/${derived.cantripsKnown} chosen in Step 4.`,
+          step: 4
+        });
+      }
+      const spellTarget = derived.spellsKnown ?? derived.preparedSpellLimit;
+      if (spellTarget !== null && spellTarget > 0 && pickedLeveled < spellTarget) {
+        issues.push({
+          id: 'spells',
+          label: `${spellTarget - pickedLeveled} Spell${spellTarget - pickedLeveled > 1 ? 's' : ''} Unselected`,
+          detail: `${pickedLeveled}/${spellTarget} chosen in Step 4.`,
+          step: 4
+        });
+      }
+    }
+
+    return issues;
+  }, [
+    selectedRace,
+    selectedClass,
+    selectedSubclass,
+    selectedFightingStyle,
+    selectedBackground,
+    selectedClassOptions.length,
+    selectedSpells,
+    subclasses.length,
+    derived,
+    state.classSkillChoices,
+    state.backgroundSkillChoices
+  ]);
+
   const openInspector = (entry: ArchiveEntry) => {
     setInspectedEntry(entry);
     setIsInspectorOpen(true);
@@ -698,15 +822,27 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
+                          type="button"
                           onClick={() => loadFromRoster(rec)}
                           className="px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-amber-500 hover:text-stone-950 border border-stone-700 text-xs text-amber-300 font-semibold transition-colors cursor-pointer"
                         >
                           Open
                         </button>
                         <button
+                          type="button"
+                          onClick={() => handleExportRosterJson(rec)}
+                          className="p-1.5 rounded-lg text-stone-400 hover:text-amber-300 hover:bg-stone-800 cursor-pointer"
+                          title="Export character JSON"
+                          aria-label={`Export ${rec.state.name || 'hero'} JSON`}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => deleteFromRoster(rec.id)}
                           className="p-1.5 rounded-lg text-stone-400 hover:text-rose-400 hover:bg-rose-950/40 cursor-pointer"
                           title="Delete saved hero"
+                          aria-label={`Delete ${rec.state.name || 'hero'}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1303,19 +1439,19 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   <span className="font-fantasy font-bold text-amber-300">{selectedDeity.title}</span>
                   {selectedDeity.pantheon && (
                     <>
-                      <span aria-hidden="true" className="text-stone-600">·</span>
+                      <span aria-hidden="true" className="text-stone-400">·</span>
                       <span>{selectedDeity.pantheon}</span>
                     </>
                   )}
                   {selectedDeity.domains && selectedDeity.domains.length > 0 && (
                     <>
-                      <span aria-hidden="true" className="text-stone-600">·</span>
+                      <span aria-hidden="true" className="text-stone-400">·</span>
                       <span>Domains: <strong className="text-amber-200 font-medium">{selectedDeity.domains.join(', ')}</strong></span>
                     </>
                   )}
                   {selectedDeity.symbol && (
                     <>
-                      <span aria-hidden="true" className="text-stone-600">·</span>
+                      <span aria-hidden="true" className="text-stone-400">·</span>
                       <span className="text-stone-400">Symbol: {selectedDeity.symbol}</span>
                     </>
                   )}
@@ -2059,6 +2195,55 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             onInspectEntry={openInspector}
             feats={feats}
           />
+
+          {/* Build Readiness Checklist */}
+          <div className={`rounded-xl border p-4 space-y-2.5 ${
+            readinessIssues.length === 0
+              ? 'border-emerald-800/60 bg-emerald-950/20'
+              : 'border-amber-900/50 bg-stone-950/80'
+          }`}>
+            <div className="flex items-center justify-between gap-2 text-xs font-sans">
+              <div className="flex items-center gap-2 font-bold">
+                {readinessIssues.length === 0 ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-400" />
+                    <span className="text-emerald-200">Build Readiness: All core choices complete</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle className="w-4 h-4 text-amber-400" />
+                    <span className="text-amber-200">
+                      Build Readiness Checklist ({readinessIssues.length} open item{readinessIssues.length > 1 ? 's' : ''})
+                    </span>
+                  </>
+                )}
+              </div>
+              <span className="text-[11px] text-stone-400">Optional · You can finalize anytime</span>
+            </div>
+
+            {readinessIssues.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {readinessIssues.map(issue => (
+                  <button
+                    key={issue.id}
+                    type="button"
+                    onClick={() => dispatch({ type: 'SET_STEP', payload: issue.step })}
+                    className="p-2.5 rounded-lg border border-stone-800 bg-stone-900/80 hover:border-amber-500/60 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer group"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-amber-200 group-hover:text-amber-100 truncate">
+                        {issue.label}
+                      </div>
+                      <div className="text-[11px] text-stone-400 truncate">{issue.detail}</div>
+                    </div>
+                    <span className="text-[11px] font-mono text-amber-400 shrink-0">
+                      Step {issue.step} →
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div className="flex justify-between pt-4 border-t border-stone-800">
             <button

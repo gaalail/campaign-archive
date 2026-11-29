@@ -1,6 +1,8 @@
 ---
 title: Resting & Recovery
 summary: Rules for Short Rests, spending Hit Dice, recharging short-rest features, Long Rest recovery, and interruption limits.
+source: SRD 5.1
+source_type: SRD
 aliases:
   - rules/resting
   - rules/adventuring/resting

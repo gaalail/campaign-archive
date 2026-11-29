@@ -31,7 +31,7 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
 
   return (
     <div className="sticky top-2 z-30 transition-all duration-200 print:hidden">
-      <div className="rounded-2xl border border-amber-900/60 bg-stone-900/95 backdrop-blur-md shadow-[0_8px_30px_rgba(0,0,0,0.8)] overflow-hidden">
+      <div className="rounded-2xl border border-amber-900/60 bg-stone-900/95 backdrop-blur-md shadow-xl overflow-hidden">
         
         {/* Main Header Bar */}
         <div className="p-3 md:px-5 md:py-3.5 flex items-center justify-between gap-3 border-b border-stone-800 bg-stone-950/80">
@@ -49,30 +49,59 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
                 <span className="font-serif font-bold text-stone-100 text-sm md:text-base truncate">
                   {state.name || 'Nameless Hero'}
                 </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-900/60 shrink-0">
+                <span className="text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-900/60 shrink-0">
                   Lvl {derived.level}
                 </span>
               </div>
               
-              <div className="text-xs text-stone-400 truncate flex items-center gap-1.5 font-sans">
-                <span className="text-amber-200/90 font-medium">
-                  {selectedRace?.title || 'Race Unset'}
-                </span>
-                <span>•</span>
-                <span className="text-stone-200 font-medium">
-                  {selectedClass?.title || 'Class Unset'}
-                  {selectedSubclass ? ` (${selectedSubclass.title})` : ''}
-                </span>
-                {selectedBackground && (
-                  <>
-                    <span>•</span>
-                    <span className="text-stone-400 hidden sm:inline">{selectedBackground.title}</span>
-                  </>
+              <div className="text-xs text-stone-400 truncate flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-sans">
+                <button
+                  type="button"
+                  onClick={() => onJumpToStep(1)}
+                  title="Jump to Step 1: Ancestry / Race"
+                  className="text-amber-200/90 hover:text-amber-100 hover:underline underline-offset-4 font-medium cursor-pointer"
+                >
+                  {selectedRace?.title || 'Choose Race'}
+                </button>
+                <span aria-hidden="true" className="text-stone-400">·</span>
+                <button
+                  type="button"
+                  onClick={() => onJumpToStep(2)}
+                  title="Jump to Step 2: Class"
+                  className="text-stone-200 hover:text-amber-200 hover:underline underline-offset-4 font-medium cursor-pointer"
+                >
+                  {selectedClass?.title || 'Choose Class'}
+                </button>
+                {selectedSubclass && (
+                  <button
+                    type="button"
+                    onClick={() => onJumpToStep(3)}
+                    title="Jump to Step 3: Archetype / Subclass"
+                    className="text-stone-300 hover:text-amber-200 hover:underline underline-offset-4 cursor-pointer"
+                  >
+                    ({selectedSubclass.title})
+                  </button>
                 )}
+                <span aria-hidden="true" className="text-stone-400 hidden sm:inline">·</span>
+                <button
+                  type="button"
+                  onClick={() => onJumpToStep(4)}
+                  title="Jump to Step 4: Background, Options & Spells"
+                  className="text-stone-300 hover:text-amber-200 hover:underline underline-offset-4 hidden sm:inline cursor-pointer"
+                >
+                  {selectedBackground?.title || 'Background'}
+                </button>
                 {selectedDeity && (
                   <>
-                    <span>•</span>
-                    <span className="text-amber-300/90 hidden md:inline">Faith: {selectedDeity.title}</span>
+                    <span aria-hidden="true" className="text-stone-400 hidden md:inline">·</span>
+                    <button
+                      type="button"
+                      onClick={() => onJumpToStep(2)}
+                      title="Jump to Step 2: Patron Deity"
+                      className="text-amber-300/90 hover:text-amber-200 hover:underline underline-offset-4 hidden md:inline cursor-pointer"
+                    >
+                      Faith: {selectedDeity.title}
+                    </button>
                   </>
                 )}
               </div>
@@ -127,7 +156,7 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
                     key={ability}
                     className={`rounded-xl p-1.5 md:p-2 text-center border transition-all ${
                       isPrimary
-                        ? 'border-amber-500/80 bg-amber-950/20 shadow-[0_0_12px_rgba(245,158,11,0.15)]'
+                        ? 'border-amber-500/80 bg-amber-950/20 shadow-sm'
                         : 'border-stone-800 bg-stone-950/80'
                     }`}
                   >

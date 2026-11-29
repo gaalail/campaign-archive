@@ -71,7 +71,7 @@ export const RavenloftCrest: React.FC<{ className?: string }> = ({ className = '
 );
 
 export const WaxSeal: React.FC<{ label?: string; className?: string }> = ({ label = 'V', className = 'w-7 h-7' }) => (
-  <div className={`relative inline-flex items-center justify-center rounded-full bg-gradient-to-br from-rose-700 via-rose-900 to-red-950 border-2 border-rose-600/80 shadow-[0_2px_8px_rgba(159,18,57,0.5)] ${className}`}>
+  <div className={`relative inline-flex items-center justify-center rounded-full bg-gradient-to-br from-rose-700 via-rose-900 to-red-950 border border-rose-600/80 shadow-sm ${className}`}>
     <span className="font-fantasy font-extrabold text-[11px] text-rose-200 select-none drop-shadow">
       {label}
     </span>

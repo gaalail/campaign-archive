@@ -528,6 +528,30 @@ for (const filePath of files) {
   const degree = frontmatter.degree ? String(frontmatter.degree).trim() : null;
   const minLevel = deriveMinLevel(frontmatter, body, category, subcategory);
 
+  const resolvedSource =
+    frontmatter.source ||
+    (frontmatter.source_type === 'SRD'
+      ? 'SRD 5.1'
+      : category === 'campaigns' || category === 'pantheons' || category === 'builder' || category === 'guide'
+        ? 'Campaign Archive'
+        : category === 'subclasses' && parentClass === 'Fighter'
+          ? 'Alternate Fighter'
+          : category === 'class-options' && subcategory === 'savage-exploits'
+            ? 'Alternate Barbarian Expanded'
+            : cleanId.endsWith('/index') || cleanId === 'index' || category === 'subclasses' || category === 'class-options'
+              ? 'Campaign Archive'
+              : '');
+
+  const resolvedSummary =
+    frontmatter.summary ||
+    (cleanId === 'character-builder'
+      ? 'Step-by-step tabletop walkthrough for choosing a race, class, subclass, and feats in 5e.'
+      : cleanId === 'index'
+        ? 'Campaign Archive compendium root covering campaigns, pantheons, character options, spells, equipment, and rules.'
+        : cleanId.endsWith('/index')
+          ? `Complete index and browse directory for ${title}.`
+          : '');
+
   const entry = {
     id: cleanId,
     title,
@@ -535,12 +559,12 @@ for (const filePath of files) {
     category,
     subcategory,
     parentClass,
-    summary: frontmatter.summary || '',
+    summary: resolvedSummary,
     min_level: minLevel,
     prerequisite,
     degree,
-    source: frontmatter.source || (frontmatter.source_type === 'SRD' ? 'SRD 5.1' : (category === 'campaigns' || category === 'pantheons' ? 'Campaign Archive' : '')),
-    source_type: frontmatter.source_type || (frontmatter.source === 'SRD 5.1' ? 'SRD' : 'homebrew'),
+    source: resolvedSource,
+    source_type: frontmatter.source_type || (resolvedSource === 'SRD 5.1' ? 'SRD' : 'homebrew'),
     entity_type: frontmatter.entity_type || '',
     tags: Array.isArray(frontmatter.tags) ? frontmatter.tags : (frontmatter.tags ? [frontmatter.tags] : []),
     aliases: Array.isArray(frontmatter.aliases) ? frontmatter.aliases : (frontmatter.aliases ? [frontmatter.aliases] : []),

@@ -16,6 +16,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { DragonShield, TaperedRule } from './GothicIcons';
+import { PinToggleButton } from './PinToggleButton';
 
 interface ItemCatalogueProps {
   onSelectItem: (id: string) => void;
@@ -219,7 +220,7 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
       )}
 
       {/* Primary Action */}
-      <div className="pt-3 border-t border-stone-800/80 flex items-center justify-between gap-3">
+      <div className="pt-3 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-2.5">
         <button
           type="button"
           onClick={() => onSelectItem(item.id)}
@@ -229,6 +230,7 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
           <span>Open Full Relic Entry</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
+        <PinToggleButton entryId={item.id} entryTitle={item.title} />
       </div>
     </div>
   );

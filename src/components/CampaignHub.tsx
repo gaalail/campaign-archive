@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { archiveDb } from '../utils/archiveUtils';
+import React, { useMemo, useState } from 'react';
+import { archiveDb, getAllMonsters } from '../utils/archiveUtils';
 import {
   GothicRaven,
   GothicBat,
@@ -21,28 +21,92 @@ interface CampaignHubProps {
   onOpenGraph: () => void;
 }
 
+type RealmId = 'all' | 'curse-of-strahd' | 'ra-golvek' | 'vyrun';
+type CodexSectionTab = 'chronicles' | 'deities' | 'monsters';
+
+function matchesRealm(entry: { campaign_id?: string | null; path: string; id: string }, realm: Exclude<RealmId, 'all'>): boolean {
+  if (entry.campaign_id === realm) return true;
+  if (entry.path.includes(realm)) return true;
+  if (realm === 'curse-of-strahd' && entry.id.includes('strahd')) return true;
+  return false;
+}
+
 export const CampaignHub: React.FC<CampaignHubProps> = ({
   onNavigate,
   onOpenCharacterBuilder,
   onOpenGraph
 }) => {
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'curse-of-strahd' | 'ra-golvek' | 'vyrun'>('all');
+  const [selectedFilter, setSelectedFilter] = useState<RealmId>('all');
+  const [activeDirectoryTab, setActiveDirectoryTab] = useState<CodexSectionTab>('chronicles');
 
-  const campaignEntries = archiveDb.entries.filter(e => e.category === 'campaigns' || e.campaign_id);
+  const allMonsters = useMemo(() => getAllMonsters(), []);
 
-  const filteredEntries = selectedFilter === 'all'
-    ? campaignEntries
-    : campaignEntries.filter(e => e.campaign_id === selectedFilter || e.path.includes(selectedFilter));
+  const chroniclesAndRules = useMemo(() => {
+    return archiveDb.entries
+      .filter(
+        e =>
+          (e.category === 'campaigns' || e.category === 'rules') &&
+          Boolean(e.campaign_id || e.category === 'campaigns') &&
+          !e.id.includes('/pantheon/')
+      )
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, []);
+
+  const realmDeities = useMemo(() => {
+    return archiveDb.entries
+      .filter(e => e.category === 'pantheons' && !e.id.endsWith('/index') && Boolean(e.campaign_id))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, []);
+
+  const realmMonsters = useMemo(() => {
+    return allMonsters
+      .filter(m => Boolean(m.campaign_id || m.path.includes('curse-of-strahd') || m.id.includes('strahd')))
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }, [allMonsters]);
+
+  const realmCounts = useMemo(() => {
+    const countFor = (realm: Exclude<RealmId, 'all'>) => ({
+      chronicles: chroniclesAndRules.filter(e => matchesRealm(e, realm)).length,
+      deities: realmDeities.filter(e => matchesRealm(e, realm)).length,
+      monsters: realmMonsters.filter(e => matchesRealm(e, realm)).length
+    });
+    return {
+      strahd: countFor('curse-of-strahd'),
+      raGolvek: countFor('ra-golvek'),
+      vyrun: countFor('vyrun')
+    };
+  }, [chroniclesAndRules, realmDeities, realmMonsters]);
+
+  const activePool =
+    activeDirectoryTab === 'chronicles'
+      ? chroniclesAndRules
+      : activeDirectoryTab === 'deities'
+        ? realmDeities
+        : realmMonsters;
+
+  const filteredEntries = useMemo(() => {
+    if (selectedFilter === 'all') return activePool;
+    return activePool.filter(e => matchesRealm(e, selectedFilter));
+  }, [activePool, selectedFilter]);
+
+  const tabCounts = useMemo(() => {
+    const filterList = <T extends { campaign_id?: string | null; path: string; id: string }>(list: T[]) =>
+      selectedFilter === 'all' ? list.length : list.filter(e => matchesRealm(e, selectedFilter)).length;
+    return {
+      chronicles: filterList(chroniclesAndRules),
+      deities: filterList(realmDeities),
+      monsters: filterList(realmMonsters)
+    };
+  }, [chroniclesAndRules, realmDeities, realmMonsters, selectedFilter]);
 
   return (
     <div className="max-w-6xl mx-auto space-y-8 pb-12">
       {/* Ancient Chronicles & Worlds Banner */}
       <div className="relative overflow-hidden rounded-2xl border border-amber-900/40 bg-gradient-to-b from-stone-900 via-stone-950 to-stone-950 p-6 md:p-9">
-        {/* Subtle decorative corner flourishes */}
-        <div className="absolute top-2 left-2 text-amber-700/40 text-xs font-serif select-none">╔</div>
-        <div className="absolute top-2 right-2 text-amber-700/40 text-xs font-serif select-none">╗</div>
-        <div className="absolute bottom-2 left-2 text-amber-700/40 text-xs font-serif select-none">╚</div>
-        <div className="absolute bottom-2 right-2 text-amber-700/40 text-xs font-serif select-none">╝</div>
+        <div className="absolute top-2 left-2 text-amber-700/40 text-xs font-serif select-none" aria-hidden="true">╔</div>
+        <div className="absolute top-2 right-2 text-amber-700/40 text-xs font-serif select-none" aria-hidden="true">╗</div>
+        <div className="absolute bottom-2 left-2 text-amber-700/40 text-xs font-serif select-none" aria-hidden="true">╚</div>
+        <div className="absolute bottom-2 right-2 text-amber-700/40 text-xs font-serif select-none" aria-hidden="true">╝</div>
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
           <div className="space-y-2">
@@ -51,15 +115,16 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               <span>The Grand Campaign Archives · 5th Edition</span>
             </div>
             <h1 className="font-fantasy text-3xl md:text-5xl font-bold tracking-tight text-amber-100">
-              Worlds of Blood & Myth
+              Worlds of Blood &amp; Myth
             </h1>
             <p className="text-stone-400 text-sm md:text-base max-w-2xl leading-relaxed font-sans">
-              Chronicles, regional house rules, dramatis personae, and cartographic notes from our running table sagas.
+              Chronicles, regional house rules, pantheons, and creatures from our running table sagas.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
+              type="button"
               onClick={onOpenCharacterBuilder}
               className="px-4 py-2.5 rounded-lg bg-amber-500 text-stone-950 hover:bg-amber-400 font-sans font-bold text-xs uppercase tracking-wider transition-colors flex items-center gap-2 border border-amber-400/40 cursor-pointer whitespace-nowrap shrink-0"
             >
@@ -67,6 +132,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               <span>Forge a Hero</span>
             </button>
             <button
+              type="button"
               onClick={() => onNavigate('pantheons')}
               className="px-4 py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-amber-800/60 text-amber-200 text-xs font-sans font-medium uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
             >
@@ -74,6 +140,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               <span>Pantheons</span>
             </button>
             <button
+              type="button"
               onClick={onOpenGraph}
               className="px-4 py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-200 text-xs font-sans font-medium uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
             >
@@ -86,15 +153,11 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
 
       {/* The Three Great Campaign Tomes */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* ========================================================= */}
-        {/* CURSE OF STRAHD - GOTHIC VAMPIRE HORROR TOME              */}
-        {/* ========================================================= */}
+        {/* CURSE OF STRAHD */}
         <div className="relative group rounded-2xl border border-rose-900/50 bg-gradient-to-b from-stone-950 via-rose-950/25 to-stone-950 p-6 flex flex-col justify-between space-y-6 hover:border-rose-700 transition-colors">
-          {/* Gothic Mist Accent Glow */}
           <div className="absolute inset-0 bg-radial from-rose-900/10 via-transparent to-transparent pointer-events-none rounded-2xl" />
 
           <div className="space-y-4 relative z-10">
-            {/* Header: Crest + Wax Seal */}
             <div className="flex items-center justify-between border-b border-rose-900/40 pb-3">
               <div className="flex items-center gap-2.5">
                 <RavenloftCrest className="w-7 h-7 text-rose-500" />
@@ -108,22 +171,27 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               <WaxSeal label="S" className="w-8 h-8" />
             </div>
 
-            {/* Title & Gothic Inscription */}
             <div>
               <h2 className="font-fantasy text-2xl font-bold tracking-wide text-rose-100 group-hover:text-rose-200 transition-colors">
                 Curse of Strahd
               </h2>
               <div className="font-serif italic text-xs text-rose-300/80 mt-1">
-                "I am the Ancient. I am the Land. My beginnings are lost in darkness..."
+                &quot;I am the Ancient. I am the Land. My beginnings are lost in darkness...&quot;
               </div>
             </div>
 
-            {/* Narrative Flavor Text */}
             <p className="text-xs text-stone-300 leading-relaxed font-sans">
               A mist-shrouded valley severed from the multiverse. Lord Strahd von Zarovich rules Barovia from the spires of Castle Ravenloft, hunting heroes who dared step into the fog.
             </p>
 
-            {/* Gothic Traits */}
+            <div className="text-[11px] font-sans text-stone-300 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span><strong className="font-mono tabular-nums text-rose-200">{realmCounts.strahd.chronicles}</strong> chronicles</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span><strong className="font-mono tabular-nums text-rose-200">{realmCounts.strahd.deities}</strong> powers</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span><strong className="font-mono tabular-nums text-rose-200">{realmCounts.strahd.monsters}</strong> monsters</span>
+            </div>
+
             <div className="grid grid-cols-2 gap-2 text-[11px] font-sans pt-1">
               <div className="bg-rose-950/50 border border-rose-900/40 rounded p-2 text-rose-200 flex items-center gap-1.5">
                 <GothicBat className="w-3.5 h-3.5 text-rose-400 shrink-0" />
@@ -136,9 +204,9 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             </div>
           </div>
 
-          {/* Action Buttons */}
           <div className="pt-4 border-t border-rose-900/50 space-y-2 relative z-10">
             <button
+              type="button"
               onClick={() => onNavigate('campaigns/curse-of-strahd/index')}
               className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 hover:from-rose-900 hover:to-rose-800 border border-rose-700/80 text-xs font-sans font-bold uppercase tracking-wider text-rose-100 transition-colors flex items-center justify-between cursor-pointer"
             >
@@ -150,6 +218,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => onNavigate('campaigns/curse-of-strahd/rules/alterations-to-magic')}
               className="w-full py-1.5 px-3 rounded-lg hover:bg-rose-950/50 text-[11px] font-sans text-rose-300/90 hover:text-rose-200 transition-colors flex items-center justify-between cursor-pointer"
             >
@@ -158,27 +227,34 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             </button>
 
             <button
-              onClick={() => onNavigate('campaigns/curse-of-strahd/pantheon/index')}
+              type="button"
+              onClick={() => onNavigate('pantheons?campaign=curse-of-strahd')}
               className="w-full py-1.5 px-3 rounded-lg hover:bg-rose-950/50 text-[11px] font-sans text-rose-300/90 hover:text-rose-100 transition-colors flex items-center justify-between cursor-pointer"
             >
-              <span>Faiths of Barovia (Morninglord & Night)</span>
+              <span>Faiths of Barovia</span>
               <span className="text-[10px] uppercase tracking-wider">Pantheon →</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('monsters?campaign=curse-of-strahd')}
+              className="w-full py-1.5 px-3 rounded-lg hover:bg-rose-950/50 text-[11px] font-sans text-rose-300/90 hover:text-rose-100 transition-colors flex items-center justify-between cursor-pointer"
+            >
+              <span>Barovian Bestiary &amp; Strahd</span>
+              <span className="text-[10px] uppercase tracking-wider">Monsters →</span>
             </button>
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* RA GOL'VEK - EPIC COSMIC CYCLE & DIVINE ACCORD            */}
-        {/* ========================================================= */}
+        {/* RA GOL'VEK */}
         <div className="relative group rounded-2xl border border-cyan-900/50 bg-gradient-to-b from-stone-950 via-cyan-950/20 to-stone-950 p-6 flex flex-col justify-between space-y-6 hover:border-cyan-700 transition-colors">
           <div className="space-y-4 relative z-10">
-            {/* Header */}
             <div className="flex items-center justify-between border-b border-cyan-900/40 pb-3">
               <div className="flex items-center gap-2.5">
                 <PantheonCrest className="w-6 h-6 text-cyan-400" />
                 <div>
                   <span className="font-sans tracking-wider uppercase text-[10px] text-cyan-400 font-bold block">
-                    Cosmic Cycle & High Magic
+                    Cosmic Cycle &amp; High Magic
                   </span>
                   <span className="text-[11px] text-stone-400 italic">Law of Recurrence</span>
                 </div>
@@ -188,19 +264,26 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               </div>
             </div>
 
-            {/* Title */}
             <div>
               <h2 className="font-fantasy text-2xl font-bold tracking-wide text-cyan-100 group-hover:text-cyan-200 transition-colors">
-                Ra Gol'vek
+                Ra Gol&apos;vek
               </h2>
               <div className="font-serif italic text-xs text-cyan-300/80 mt-1">
-                "Torn from a dying multiverse, bound to rebirth—until severed threads rewrite the end."
+                &quot;Torn from a dying multiverse, bound to rebirth—until severed threads rewrite the end.&quot;
               </div>
             </div>
 
             <p className="text-xs text-stone-300 leading-relaxed font-sans">
-              Four continents—Exoria, Omathu, Ayineawa, and Ulta—standing beneath bridged Deitric realms and the Entente's 2,000-year clock as heroes pulled from death confront a looming convergence.
+              Four continents—Exoria, Omathu, Ayineawa, and Ulta—standing beneath bridged Deitric realms and the Entente&apos;s 2,000-year clock as heroes pulled from death confront a looming convergence.
             </p>
+
+            <div className="text-[11px] font-sans text-stone-300 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span><strong className="font-mono tabular-nums text-cyan-200">{realmCounts.raGolvek.chronicles}</strong> chronicles</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span><strong className="font-mono tabular-nums text-cyan-200">{realmCounts.raGolvek.deities}</strong> powers</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span><strong className="font-mono tabular-nums text-cyan-200">{realmCounts.raGolvek.monsters}</strong> monsters</span>
+            </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px] font-sans pt-1">
               <div className="bg-cyan-950/50 border border-cyan-900/40 rounded p-2 text-cyan-200 flex items-center gap-1.5">
@@ -216,37 +299,46 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
 
           <div className="pt-4 border-t border-cyan-900/50 space-y-2 relative z-10">
             <button
+              type="button"
               onClick={() => onNavigate('campaigns/ra-golvek/index')}
               className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-cyan-950 via-cyan-900 to-cyan-950 hover:from-cyan-900 hover:to-cyan-800 border border-cyan-700/80 text-xs font-sans font-bold uppercase tracking-wider text-cyan-100 transition-colors flex items-center justify-between cursor-pointer"
             >
-              <span>Explore Ra Gol'vek</span>
+              <span>Explore Ra Gol&apos;vek</span>
               <ChevronRight className="w-4 h-4 text-cyan-400" />
             </button>
 
             <button
+              type="button"
               onClick={() => onNavigate('campaigns/ra-golvek/rules/index')}
               className="w-full py-1.5 px-3 rounded-lg hover:bg-cyan-950/50 text-[11px] font-sans text-cyan-300/90 hover:text-cyan-200 transition-colors flex items-center justify-between cursor-pointer"
             >
-              <span>Severed Fate, Entente & Rules</span>
+              <span>Severed Fate, Entente &amp; Rules</span>
               <span className="text-[10px] uppercase tracking-wider">Codex →</span>
             </button>
 
             <button
-              onClick={() => onNavigate('campaigns/ra-golvek/pantheon/index')}
+              type="button"
+              onClick={() => onNavigate('pantheons?campaign=ra-golvek')}
               className="w-full py-1.5 px-3 rounded-lg hover:bg-cyan-950/50 text-[11px] font-sans text-cyan-300/90 hover:text-cyan-100 transition-colors flex items-center justify-between cursor-pointer"
             >
-              <span>Deitric Realms & Pantheons</span>
+              <span>Deitric Realms &amp; Pantheons</span>
               <span className="text-[10px] uppercase tracking-wider">Pantheon →</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('monsters?campaign=ra-golvek')}
+              className="w-full py-1.5 px-3 rounded-lg hover:bg-cyan-950/50 text-[11px] font-sans text-cyan-300/90 hover:text-cyan-100 transition-colors flex items-center justify-between cursor-pointer"
+            >
+              <span>Ra Gol&apos;vek Bestiary</span>
+              <span className="text-[10px] uppercase tracking-wider">Monsters →</span>
             </button>
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* VYRUN - PRIMAL UNTAMED FRONTIER                           */}
-        {/* ========================================================= */}
+        {/* VYRUN */}
         <div className="relative group rounded-2xl border border-emerald-900/50 bg-gradient-to-b from-stone-950 via-emerald-950/20 to-stone-950 p-6 flex flex-col justify-between space-y-6 hover:border-emerald-700 transition-colors">
           <div className="space-y-4 relative z-10">
-            {/* Header */}
             <div className="flex items-center justify-between border-b border-emerald-900/40 pb-3">
               <div className="flex items-center gap-2.5">
                 <Flame className="w-6 h-6 text-emerald-400" />
@@ -262,19 +354,26 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               </div>
             </div>
 
-            {/* Title */}
             <div>
               <h2 className="font-fantasy text-2xl font-bold tracking-wide text-emerald-100 group-hover:text-emerald-200 transition-colors">
                 Vyrun
               </h2>
               <div className="font-serif italic text-xs text-emerald-300/80 mt-1">
-                "Beyond the border forts lie primordial ruins and beast-gods."
+                &quot;Beyond the border forts lie primordial ruins and beast-gods.&quot;
               </div>
             </div>
 
             <p className="text-xs text-stone-300 leading-relaxed font-sans">
               A dangerous wilderness frontier awaiting brave expeditions. Ancient megaliths, primeval beasts, and lost dungeons challenge those carving civilization from the wild.
             </p>
+
+            <div className="text-[11px] font-sans text-stone-300 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span><strong className="font-mono tabular-nums text-emerald-200">{realmCounts.vyrun.chronicles}</strong> chronicles</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span><strong className="font-mono tabular-nums text-emerald-200">{realmCounts.vyrun.deities}</strong> powers</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span><strong className="font-mono tabular-nums text-emerald-200">{realmCounts.vyrun.monsters}</strong> monsters</span>
+            </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px] font-sans pt-1">
               <div className="bg-emerald-950/50 border border-emerald-900/40 rounded p-2 text-emerald-200 flex items-center gap-1.5">
@@ -290,6 +389,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
 
           <div className="pt-4 border-t border-emerald-900/50 space-y-2 relative z-10">
             <button
+              type="button"
               onClick={() => onNavigate('campaigns/vyrun/index')}
               className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 hover:from-emerald-900 hover:to-emerald-800 border border-emerald-700/80 text-xs font-sans font-bold uppercase tracking-wider text-emerald-100 transition-colors flex items-center justify-between cursor-pointer"
             >
@@ -298,6 +398,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             </button>
 
             <button
+              type="button"
               onClick={() => onNavigate('campaigns/vyrun/rules/index')}
               className="w-full py-1.5 px-3 rounded-lg hover:bg-emerald-950/50 text-[11px] font-sans text-emerald-300/90 hover:text-emerald-200 transition-colors flex items-center justify-between cursor-pointer"
             >
@@ -306,11 +407,21 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             </button>
 
             <button
-              onClick={() => onNavigate('campaigns/vyrun/pantheon/index')}
+              type="button"
+              onClick={() => onNavigate('pantheons?campaign=vyrun')}
               className="w-full py-1.5 px-3 rounded-lg hover:bg-emerald-950/50 text-[11px] font-sans text-emerald-300/90 hover:text-emerald-100 transition-colors flex items-center justify-between cursor-pointer"
             >
               <span>The Reawakened Old Gods</span>
               <span className="text-[10px] uppercase tracking-wider">Pantheon →</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('monsters?campaign=vyrun')}
+              className="w-full py-1.5 px-3 rounded-lg hover:bg-emerald-950/50 text-[11px] font-sans text-emerald-300/90 hover:text-emerald-100 transition-colors flex items-center justify-between cursor-pointer"
+            >
+              <span>Vyrun Frontier Bestiary</span>
+              <span className="text-[10px] uppercase tracking-wider">Monsters →</span>
             </button>
           </div>
         </div>
@@ -318,33 +429,34 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
 
       <DndFleuronDivider variant="amber" />
 
-      {/* Campaign Archives Directory */}
+      {/* Categorized Campaign Archives Directory */}
       <div className="rounded-2xl border border-stone-800 bg-stone-900/80 p-6 md:p-8 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-800 pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-800 pb-4">
           <div className="flex items-center gap-3">
             <BookOpen className="w-5 h-5 text-amber-500" />
             <div>
               <h3 className="font-fantasy text-xl font-bold text-stone-100">
-                Campaign Lore, Characters & Sessions Codex
+                Campaign Chronicles, Powers &amp; Bestiary Directory
               </h3>
               <p className="text-xs text-stone-400 mt-0.5">
-                Filter documents by active campaign saga.
+                Browse realm lore &amp; rules cleanly separated from pantheon powers and monsters.
               </p>
             </div>
           </div>
 
-          {/* Campaign Filter Tabs */}
+          {/* Realm Filter Tabs */}
           <div className="flex flex-wrap items-center gap-1.5 bg-stone-950 p-1 rounded-xl border border-stone-800">
             {[
-              { id: 'all', label: 'All Chronicles' },
+              { id: 'all', label: 'All Realms' },
               { id: 'curse-of-strahd', label: 'Curse of Strahd' },
               { id: 'ra-golvek', label: "Ra Gol'vek" },
               { id: 'vyrun', label: 'Vyrun' }
             ].map(tab => (
               <button
                 key={tab.id}
-                onClick={() => setSelectedFilter(tab.id as typeof selectedFilter)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-sans transition-colors cursor-pointer ${
+                type="button"
+                onClick={() => setSelectedFilter(tab.id as RealmId)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-sans transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedFilter === tab.id
                     ? 'bg-amber-500 text-stone-950 font-bold'
                     : 'text-stone-400 hover:text-stone-200'
@@ -356,43 +468,89 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           </div>
         </div>
 
-        {/* Entries Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredEntries.map(entry => {
-            const isStrahdEntry = entry.campaign_id === 'curse-of-strahd' || entry.path.includes('curse-of-strahd');
-            return (
-              <button
-                key={entry.id}
-                onClick={() => onNavigate(entry.id)}
-                className={`p-3.5 rounded-xl border text-left transition-all space-y-1.5 group cursor-pointer ${
-                  isStrahdEntry
-                    ? 'bg-stone-950/80 border-rose-950/60 hover:border-rose-600 hover:bg-rose-950/20'
-                    : 'bg-stone-950/80 border-stone-800/80 hover:border-amber-500/50 hover:bg-stone-900'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="font-serif font-bold text-stone-200 group-hover:text-amber-300 text-sm transition-colors truncate">
-                    {entry.title}
-                  </h4>
-                  {isStrahdEntry ? (
-                    <span className="text-[10px] font-sans uppercase tracking-wider text-rose-400 shrink-0">
-                      Barovia
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-sans uppercase tracking-wider text-amber-400/90 shrink-0">
-                      {entry.campaign_id?.replace('-', ' ') || 'Chronicle'}
-                    </span>
-                  )}
-                </div>
-                {entry.summary && (
-                  <p className="text-xs text-stone-400 line-clamp-2 leading-relaxed">
-                    {entry.summary}
-                  </p>
-                )}
-              </button>
-            );
-          })}
+        {/* Category Sub-Tabs */}
+        <div className="flex flex-wrap items-center gap-2 text-xs font-sans">
+          <button
+            type="button"
+            onClick={() => setActiveDirectoryTab('chronicles')}
+            className={`px-3.5 py-1.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeDirectoryTab === 'chronicles'
+                ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
+                : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
+            }`}
+          >
+            Chronicles &amp; House Rules <span className="font-mono tabular-nums ml-1 text-[11px] opacity-80">({tabCounts.chronicles})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveDirectoryTab('deities')}
+            className={`px-3.5 py-1.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeDirectoryTab === 'deities'
+                ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
+                : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
+            }`}
+          >
+            Deities &amp; Powers <span className="font-mono tabular-nums ml-1 text-[11px] opacity-80">({tabCounts.deities})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveDirectoryTab('monsters')}
+            className={`px-3.5 py-1.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              activeDirectoryTab === 'monsters'
+                ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
+                : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
+            }`}
+          >
+            Realm Monsters <span className="font-mono tabular-nums ml-1 text-[11px] opacity-80">({tabCounts.monsters})</span>
+          </button>
         </div>
+
+        {/* Entries Grid */}
+        {filteredEntries.length === 0 ? (
+          <div className="p-8 text-center rounded-xl border border-dashed border-stone-800 bg-stone-950/60 text-xs font-sans text-stone-400">
+            No entries in this category for the selected realm.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredEntries.map(entry => {
+              const isStrahdEntry = matchesRealm(entry, 'curse-of-strahd');
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => onNavigate(entry.id)}
+                  className={`p-3.5 rounded-xl border text-left transition-all space-y-1.5 group cursor-pointer ${
+                    isStrahdEntry
+                      ? 'bg-stone-950/80 border-rose-950/60 hover:border-rose-600 hover:bg-rose-950/20'
+                      : 'bg-stone-950/80 border-stone-800/80 hover:border-amber-500/50 hover:bg-stone-900'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-serif font-bold text-stone-200 group-hover:text-amber-300 text-sm transition-colors truncate">
+                      {entry.title}
+                    </h4>
+                    {isStrahdEntry ? (
+                      <span className="text-[10px] font-sans uppercase tracking-wider text-rose-400 shrink-0">
+                        Barovia
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-sans uppercase tracking-wider text-amber-400/90 shrink-0">
+                        {entry.pantheon || entry.campaign_id?.replace(/-/g, ' ') || 'Chronicle'}
+                      </span>
+                    )}
+                  </div>
+                  {entry.summary && (
+                    <p className="text-xs text-stone-400 line-clamp-2 leading-relaxed">
+                      {entry.summary}
+                    </p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

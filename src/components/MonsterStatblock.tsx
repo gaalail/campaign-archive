@@ -1,10 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ArchiveEntry } from '../types/archive';
-import { WaxSeal, LanternIcon, TaperedRule } from './GothicIcons';
+import { WaxSeal, LanternIcon, TaperedRule, D20GothicIcon } from './GothicIcons';
 import { InlineContent } from './MarkdownView';
 import { useOptionalDice } from './DiceRoller';
 import { getEntryById, isCompanionEntry } from '../utils/archiveUtils';
-import { Link2 } from 'lucide-react';
+import { Link2, Heart, RotateCcw, ShieldAlert } from 'lucide-react';
 
 interface MonsterStatblockProps {
   entry: ArchiveEntry;
@@ -42,6 +42,239 @@ export interface ParsedMonsterData {
   legendaryActions: Array<{ name: string; desc: string }>;
   legendaryIntro?: string;
 }
+
+interface RollableSegment {
+  label?: string;
+  modStr?: string;
+  modNum?: number;
+  trailingNote?: string;
+  rawText?: string;
+}
+
+function parseRollableModifierSegments(raw?: string): RollableSegment[] {
+  if (!raw) return [];
+  const parts = raw.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+  return parts.map(part => {
+    const match = part.match(/^([A-Za-z][A-Za-z\s'’-]*?)\s*([+-]\d+)(.*)$/);
+    if (match) {
+      const modNum = parseInt(match[2], 10);
+      return {
+        label: match[1].trim(),
+        modStr: modNum >= 0 ? `+${modNum}` : `${modNum}`,
+        modNum,
+        trailingNote: match[3]?.trim() || undefined
+      };
+    }
+    return { rawText: part };
+  });
+}
+
+const ENCOUNTER_CONDITIONS = [
+  'Concentrating',
+  'Blinded',
+  'Charmed',
+  'Frightened',
+  'Grappled',
+  'Paralyzed',
+  'Poisoned',
+  'Prone',
+  'Restrained',
+  'Stunned'
+] as const;
+
+interface EncounterScratchpadProps {
+  creatureName: string;
+  rawHp: string;
+  isStrahd: boolean;
+  isCompanion: boolean;
+}
+
+const EncounterScratchpad: React.FC<EncounterScratchpadProps> = ({
+  creatureName,
+  rawHp,
+  isStrahd,
+  isCompanion
+}) => {
+  const parsedStartingHp = useMemo(() => {
+    const m = String(rawHp || '').trim().match(/^(\d+)/);
+    return m ? parseInt(m[1], 10) : null;
+  }, [rawHp]);
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [maxHp, setMaxHp] = useState<number>(parsedStartingHp ?? 20);
+  const [currentHp, setCurrentHp] = useState<number>(parsedStartingHp ?? 20);
+  const [tempHp, setTempHp] = useState<number>(0);
+  const [conditions, setConditions] = useState<string[]>([]);
+
+  const applyDelta = (delta: number) => {
+    if (delta < 0) {
+      let remainingDamage = Math.abs(delta);
+      if (tempHp > 0) {
+        const absorbed = Math.min(tempHp, remainingDamage);
+        setTempHp(prev => prev - absorbed);
+        remainingDamage -= absorbed;
+      }
+      if (remainingDamage > 0) {
+        setCurrentHp(prev => Math.max(0, prev - remainingDamage));
+      }
+    } else {
+      setCurrentHp(prev => Math.min(maxHp, prev + delta));
+    }
+  };
+
+  const toggleCondition = (cond: string) => {
+    setConditions(prev =>
+      prev.includes(cond) ? prev.filter(c => c !== cond) : [...prev, cond]
+    );
+  };
+
+  const hpPct = maxHp > 0 ? Math.max(0, Math.min(100, Math.round((currentHp / maxHp) * 100))) : 0;
+  const barTone =
+    hpPct <= 25
+      ? 'bg-rose-500'
+      : hpPct <= 50
+        ? 'bg-amber-500'
+        : 'bg-emerald-500';
+
+  return (
+    <div className="mt-4 pt-3 border-t border-stone-800/80">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setIsOpen(prev => !prev)}
+          className="inline-flex items-center gap-2 text-xs font-sans font-semibold text-stone-300 hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <Heart className={`w-3.5 h-3.5 ${isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-400' : 'text-amber-400'}`} />
+          <span>{isOpen ? 'Hide Encounter Scratchpad' : 'Encounter HP & Condition Scratchpad'}</span>
+          {(conditions.length > 0 || currentHp !== maxHp || tempHp > 0) && (
+            <span className="font-mono tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-stone-900 border border-stone-700 text-amber-300">
+              {currentHp}/{maxHp} HP{tempHp > 0 ? ` (+${tempHp})` : ''}{conditions.length > 0 ? ` · ${conditions.length} cond` : ''}
+            </span>
+          )}
+        </button>
+
+        {isOpen && (
+          <button
+            type="button"
+            onClick={() => {
+              const resetBase = parsedStartingHp ?? maxHp;
+              setMaxHp(resetBase);
+              setCurrentHp(resetBase);
+              setTempHp(0);
+              setConditions([]);
+            }}
+            className="inline-flex items-center gap-1 text-[11px] font-sans text-stone-400 hover:text-stone-200 cursor-pointer whitespace-nowrap shrink-0"
+            title={`Reset ${creatureName} scratchpad`}
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Reset</span>
+          </button>
+        )}
+      </div>
+
+      {isOpen && (
+        <div className="mt-3 p-3.5 rounded-xl bg-stone-950/90 border border-stone-800 space-y-3 font-sans">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <label className="text-[11px] uppercase tracking-wider font-bold text-stone-400">
+                  HP
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={9999}
+                  value={currentHp}
+                  onChange={e => setCurrentHp(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  aria-label={`${creatureName} current HP`}
+                  className="w-16 px-2 py-1 rounded bg-stone-900 border border-stone-700 text-xs font-mono tabular-nums text-stone-100 focus:outline-none focus:border-amber-500"
+                />
+                <span className="text-stone-400 font-mono text-xs">/</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={9999}
+                  value={maxHp}
+                  onChange={e => {
+                    const nextMax = Math.max(1, parseInt(e.target.value, 10) || 1);
+                    setMaxHp(nextMax);
+                    setCurrentHp(prev => Math.min(prev, nextMax));
+                  }}
+                  aria-label={`${creatureName} max HP`}
+                  className="w-16 px-2 py-1 rounded bg-stone-900 border border-stone-800 text-xs font-mono tabular-nums text-stone-300 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <label className="text-[11px] uppercase tracking-wider font-bold text-stone-400">
+                  Temp
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={999}
+                  value={tempHp}
+                  onChange={e => setTempHp(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                  aria-label={`${creatureName} temporary HP`}
+                  className="w-14 px-2 py-1 rounded bg-stone-900 border border-stone-800 text-xs font-mono tabular-nums text-cyan-300 focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              {[-10, -5, -1, +1, +5].map(delta => (
+                <button
+                  key={delta}
+                  type="button"
+                  onClick={() => applyDelta(delta)}
+                  className={`px-2 py-1 rounded text-xs font-mono tabular-nums font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    delta < 0
+                      ? 'bg-rose-950/50 border-rose-900/60 text-rose-200 hover:bg-rose-900/70'
+                      : 'bg-emerald-950/50 border-emerald-900/60 text-emerald-200 hover:bg-emerald-900/70'
+                  }`}
+                >
+                  {delta > 0 ? `+${delta}` : delta}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="h-1.5 w-full rounded bg-stone-900 overflow-hidden border border-stone-800">
+            <div className={`h-full transition-all duration-200 ${barTone}`} style={{ width: `${hpPct}%` }} />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-bold text-stone-400">
+              <ShieldAlert className="w-3 h-3 text-amber-400" />
+              <span>Conditions</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {ENCOUNTER_CONDITIONS.map(cond => {
+                const active = conditions.includes(cond);
+                return (
+                  <button
+                    key={cond}
+                    type="button"
+                    onClick={() => toggleCondition(cond)}
+                    className={`px-2 py-0.5 rounded text-[11px] font-sans font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      active
+                        ? cond === 'Concentrating'
+                          ? 'bg-cyan-950/60 border-cyan-500/60 text-cyan-200'
+                          : 'bg-rose-950/60 border-rose-500/60 text-rose-200'
+                        : 'bg-stone-900 border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
+                    }`}
+                  >
+                    {cond}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export function parseMonsterFromEntry(entry: ArchiveEntry): ParsedMonsterData {
   const body = entry.body || '';
@@ -177,7 +410,6 @@ export function parseMonsterFromEntry(entry: ArchiveEntry): ParsedMonsterData {
 
     // Ability scores table: | STR | DEX | CON | INT | WIS | CHA |
     if (line.includes('| STR |') || line.includes('|STR|')) {
-      // Find the row containing scores (skip separator)
       for (let j = i + 1; j < lines.length && j < i + 4; j++) {
         const row = lines[j].trim();
         if (row.startsWith('|') && !row.includes('---') && !row.includes('STR')) {
@@ -329,6 +561,19 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
     return resolved;
   }, [entry]);
 
+  const savingThrowSegments = useMemo(
+    () => parseRollableModifierSegments(data.savingThrows),
+    [data.savingThrows]
+  );
+
+  const skillSegments = useMemo(
+    () => parseRollableModifierSegments(data.skills),
+    [data.skills]
+  );
+
+  const dexInitMod = parseInt(data.stats.dex.mod, 10) || 0;
+  const dexInitLabel = dexInitMod >= 0 ? `+${dexInitMod}` : `${dexInitMod}`;
+
   const statList = [
     { label: 'STR', ...data.stats.str },
     { label: 'DEX', ...data.stats.dex },
@@ -346,47 +591,65 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
 
   return (
     <div
-      className={`rounded-xl border-y-4 shadow-[0_8px_30px_rgba(0,0,0,0.6)] font-serif p-5 sm:p-6 transition-all ${
+      className={`rounded-xl border font-sans transition-colors ${
+        isCompact ? 'p-4' : 'p-5 sm:p-6'
+      } ${
         isStrahd
-          ? 'bg-gradient-to-b from-[#181113] via-[#120d0f] to-[#0a0708] border-rose-900/80 shadow-[0_0_35px_rgba(136,19,55,0.25)]'
+          ? 'bg-stone-950/95 border-rose-900/70'
           : isCompanion
-            ? 'bg-gradient-to-b from-[#17151c] via-[#121017] to-[#0d0b10] border-violet-800/70'
-            : 'bg-gradient-to-b from-[#1c1815] via-[#161311] to-[#120f0d] border-amber-800/80'
+            ? 'bg-stone-950/95 border-violet-800/60'
+            : 'bg-stone-900/90 border-amber-800/60'
       } ${className}`}
     >
       {/* Top Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-amber-900/40 pb-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-800/80 pb-3">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            {isStrahd && <WaxSeal label="S" className="w-5 h-5 text-[9px]" />}
-            <h2 className={`font-fantasy text-2xl sm:text-3xl font-bold tracking-wide uppercase ${
-              isStrahd ? 'text-rose-200' : isCompanion ? 'text-violet-200' : 'text-amber-300'
-            }`}>
+            {isStrahd && <WaxSeal label="S" className="w-5 h-5 text-[9px] shrink-0" />}
+            <h2
+              className={`font-fantasy font-bold tracking-wide uppercase ${
+                isCompact ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'
+              } ${
+                isStrahd ? 'text-rose-200' : isCompanion ? 'text-violet-200' : 'text-amber-300'
+              }`}
+            >
               {data.name}
             </h2>
           </div>
-          <div className="text-xs italic text-stone-400 capitalize mt-0.5">
+          <div className="font-serif text-xs italic text-stone-400 capitalize mt-0.5">
             {data.sizeType}
           </div>
         </div>
 
-        {badgeText && (
-          <div className={`px-3 py-1 rounded text-xs font-bold font-sans tracking-wider uppercase border ${
-            isStrahd
-              ? 'bg-rose-950/70 text-rose-300 border-rose-900/80'
-              : isCompanion
-                ? 'bg-violet-950/70 text-violet-300 border-violet-800/70'
-                : 'bg-amber-950/70 text-amber-300 border-amber-900/80'
-          }`}>
-            {badgeText}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => dice?.roll(`1d20${dexInitLabel}`, `${data.name}: Initiative`)}
+            title={`Click to roll initiative (1d20${dexInitLabel})`}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-950 border border-stone-800 hover:border-amber-500/60 text-amber-300 hover:text-amber-200 text-xs font-mono tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <D20GothicIcon className="w-3.5 h-3.5 text-amber-400" />
+            <span>Init {dexInitLabel}</span>
+          </button>
+
+          {badgeText && (
+            <div className={`px-3 py-1 rounded-lg text-xs font-bold font-mono tabular-nums tracking-wider uppercase border whitespace-nowrap shrink-0 ${
+              isStrahd
+                ? 'bg-rose-950/70 text-rose-300 border-rose-900/70'
+                : isCompanion
+                  ? 'bg-violet-950/70 text-violet-300 border-violet-800/70'
+                  : 'bg-amber-950/70 text-amber-300 border-amber-900/70'
+            }`}>
+              {badgeText}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Summoned / Granted By Provenance Bar */}
       {grantedByEntries.length > 0 && (
-        <div className="mt-3 px-3 py-2 rounded-lg bg-stone-950/70 border border-violet-900/40 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[10px] uppercase tracking-widest font-sans font-bold text-violet-300 flex items-center gap-1.5">
+        <div className="mt-3 px-3 py-2 rounded-lg bg-stone-950/80 border border-violet-900/40 flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-[11px] uppercase tracking-wider font-sans font-bold text-violet-300 flex items-center gap-1.5">
             <LanternIcon className="w-3.5 h-3.5 text-violet-400" />
             <span>Summoned / Granted By:</span>
           </span>
@@ -396,7 +659,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
                 key={idx}
                 type="button"
                 onClick={() => onNavigate(gb.id!)}
-                className="px-2.5 py-0.5 rounded border border-violet-700/50 bg-violet-950/50 hover:bg-violet-900/60 hover:border-violet-400/60 text-violet-200 hover:text-white font-sans font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                className="px-2.5 py-0.5 rounded border border-violet-700/50 bg-violet-950/50 hover:bg-violet-900/60 hover:border-violet-400/60 text-violet-200 hover:text-white font-sans font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Link2 className="w-3 h-3 text-violet-400" />
                 <span>{gb.label}</span>
@@ -414,17 +677,17 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
       )}
 
       {/* 5e Tapered Rule */}
-      <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className="my-3" />
+      <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className={isCompact ? 'my-2.5' : 'my-3'} />
 
       {/* AC, HP, Speed Vitals */}
       <div className="space-y-1.5 text-xs pb-1 text-stone-300">
         <div className="flex flex-wrap items-baseline gap-1.5">
           <strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Armor Class:</strong>
-          <span className="text-stone-200 font-sans font-medium">{data.ac}</span>
+          <span className="text-stone-200 font-mono tabular-nums font-medium">{data.ac}</span>
         </div>
         <div className="flex flex-wrap items-baseline gap-1.5">
           <strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Hit Points:</strong>
-          <span className="text-stone-200 font-sans font-medium">{data.hp}</span>
+          <span className="text-stone-200 font-mono tabular-nums font-medium">{data.hp}</span>
         </div>
         <div className="flex flex-wrap items-baseline gap-1.5">
           <strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Speed:</strong>
@@ -435,7 +698,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
       <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className="mt-2.5 opacity-70" />
 
       {/* 6 Ability Scores Grid */}
-      <div className="my-3.5 grid grid-cols-3 sm:grid-cols-6 gap-2 text-center bg-stone-900/70 p-2.5 rounded-lg border border-amber-900/30">
+      <div className={`${isCompact ? 'my-2.5 p-2' : 'my-3.5 p-2.5'} grid grid-cols-3 sm:grid-cols-6 gap-2 text-center bg-stone-950/70 rounded-lg border border-stone-800`}>
         {statList.map((st) => (
           <button
             key={st.label}
@@ -458,12 +721,54 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
       <TaperedRule variant={isStrahd ? 'crimson' : isCompanion ? 'violet' : 'amber'} className="mb-3 opacity-70" />
 
       {/* Defenses, Senses & Languages */}
-      <div className="space-y-1 text-xs border-b border-amber-900/30 pb-3 text-stone-300">
+      <div className="space-y-1.5 text-xs border-b border-stone-800/80 pb-3 text-stone-300">
         {data.savingThrows && (
-          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Saving Throws:</strong> <span className="font-sans ml-1">{data.savingThrows}</span></div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Saving Throws:</strong>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {savingThrowSegments.map((seg, idx) =>
+                seg.label && seg.modStr ? (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => dice?.roll(`1d20${seg.modStr}`, `${data.name}: ${seg.label} Save`)}
+                    title={`Click to roll ${seg.label} save (1d20${seg.modStr})`}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-950 border border-stone-800 hover:border-amber-500/60 text-stone-200 hover:text-amber-200 font-mono tabular-nums text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <D20GothicIcon className="w-3 h-3 text-amber-400 shrink-0" />
+                    <span>{seg.label} {seg.modStr}</span>
+                    {seg.trailingNote && <span className="font-sans text-stone-400">{seg.trailingNote}</span>}
+                  </button>
+                ) : (
+                  <span key={idx} className="font-sans text-stone-300">{seg.rawText}</span>
+                )
+              )}
+            </div>
+          </div>
         )}
         {data.skills && (
-          <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Skills:</strong> <span className="font-sans ml-1">{data.skills}</span></div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Skills:</strong>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {skillSegments.map((seg, idx) =>
+                seg.label && seg.modStr ? (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => dice?.roll(`1d20${seg.modStr}`, `${data.name}: ${seg.label} Check`)}
+                    title={`Click to roll ${seg.label} check (1d20${seg.modStr})`}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-stone-950 border border-stone-800 hover:border-amber-500/60 text-stone-200 hover:text-amber-200 font-mono tabular-nums text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <D20GothicIcon className="w-3 h-3 text-amber-400 shrink-0" />
+                    <span>{seg.label} {seg.modStr}</span>
+                    {seg.trailingNote && <span className="font-sans text-stone-400">{seg.trailingNote}</span>}
+                  </button>
+                ) : (
+                  <span key={idx} className="font-sans text-stone-300">{seg.rawText}</span>
+                )
+              )}
+            </div>
+          </div>
         )}
         {data.damageVulnerabilities && (
           <div><strong className="text-amber-400 font-sans uppercase tracking-wider text-[11px] font-bold">Damage Vulnerabilities:</strong> <span className="font-sans ml-1">{data.damageVulnerabilities}</span></div>
@@ -487,10 +792,10 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
 
       {/* Special Traits */}
       {data.traits.length > 0 && (
-        <div className="my-3 space-y-2 border-b border-amber-900/30 pb-3">
+        <div className={`${isCompact ? 'my-2.5 pb-2.5' : 'my-3 pb-3'} space-y-2 border-b border-stone-800/80`}>
           {data.traits.map((tr, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
-              <strong className="text-amber-300 font-bold italic mr-1 text-[13px]">{tr.name}.</strong>
+              <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{tr.name}.</strong>
               <span className="font-sans">
                 <InlineContent text={tr.desc} onNavigate={onNavigate} />
               </span>
@@ -501,7 +806,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
 
       {/* Actions */}
       {data.actions.length > 0 && (
-        <div className="my-3 space-y-2.5">
+        <div className={`${isCompact ? 'my-2.5 space-y-2' : 'my-3 space-y-2.5'}`}>
           <div>
             <h3 className={`font-fantasy text-sm font-bold uppercase tracking-widest pb-1 flex items-center gap-1.5 ${
               isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-300' : 'text-amber-400'
@@ -512,7 +817,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
           </div>
           {data.actions.map((act, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
-              <strong className="text-amber-300 font-bold italic mr-1 text-[13px]">{act.name}.</strong>
+              <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{act.name}.</strong>
               <span className="font-sans">
                 <InlineContent text={act.desc} onNavigate={onNavigate} />
               </span>
@@ -523,7 +828,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
 
       {/* Bonus Actions */}
       {data.bonusActions.length > 0 && (
-        <div className="my-3 space-y-2.5 pt-2">
+        <div className={`${isCompact ? 'my-2.5 space-y-2' : 'my-3 space-y-2.5'} pt-2`}>
           <div>
             <h3 className={`font-fantasy text-sm font-bold uppercase tracking-widest pb-1 ${
               isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-300' : 'text-amber-400'
@@ -534,7 +839,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
           </div>
           {data.bonusActions.map((ba, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
-              <strong className="text-amber-300 font-bold italic mr-1 text-[13px]">{ba.name}.</strong>
+              <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{ba.name}.</strong>
               <span className="font-sans">
                 <InlineContent text={ba.desc} onNavigate={onNavigate} />
               </span>
@@ -545,7 +850,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
 
       {/* Legendary Actions */}
       {data.legendaryActions.length > 0 && (
-        <div className="my-3 space-y-2.5 pt-2">
+        <div className={`${isCompact ? 'my-2.5 space-y-2' : 'my-3 space-y-2.5'} pt-2`}>
           <div>
             <h3 className={`font-fantasy text-sm font-bold uppercase tracking-widest pb-1 ${
               isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-300' : 'text-amber-400'
@@ -561,13 +866,24 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
           )}
           {data.legendaryActions.map((la, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
-              <strong className="text-amber-300 font-bold italic mr-1 text-[13px]">{la.name}.</strong>
+              <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{la.name}.</strong>
               <span className="font-sans">
                 <InlineContent text={la.desc} onNavigate={onNavigate} />
               </span>
             </div>
           ))}
         </div>
+      )}
+
+      {/* Interactive Encounter HP & Condition Scratchpad (omitted in compact inspector previews) */}
+      {!isCompact && (
+        <EncounterScratchpad
+          key={entry.id}
+          creatureName={data.name}
+          rawHp={data.hp}
+          isStrahd={isStrahd}
+          isCompanion={isCompanion}
+        />
       )}
     </div>
   );

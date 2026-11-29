@@ -5,7 +5,11 @@ import {
   getSpellLevelLabel,
   getAllMonsters,
   getAllFamiliarsAndCompanions,
-  isCompanionEntry
+  isCompanionEntry,
+  getRecentEntryIds,
+  clearRecentEntries,
+  getEntryById,
+  getCampaignDisplayName
 } from '../utils/archiveUtils';
 import { ArchiveEntry } from '../types/archive';
 import {
@@ -14,7 +18,8 @@ import {
   BookOpen,
   Shield,
   Flame,
-  ArrowRight
+  ArrowRight,
+  Clock
 } from 'lucide-react';
 import { GothicBat, DragonShield, CrossedSwords, SpellTome, PantheonCrest } from './GothicIcons';
 import { DeitySymbolCrest } from './DeitySymbolCrest';
@@ -27,6 +32,54 @@ interface CommandPaletteModalProps {
 
 type FilterCategory = 'all' | 'spells' | 'monsters' | 'companions' | 'items' | 'rules' | 'classes' | 'races' | 'campaigns' | 'pantheons';
 
+function buildEntrySearchMeta(e: ArchiveEntry): string {
+  const parts: string[] = [];
+  if (e.subcategory) parts.push(e.subcategory);
+  if (e.parentClass) parts.push(e.parentClass);
+  if (e.source) parts.push(e.source);
+  if (e.prerequisite) parts.push(e.prerequisite);
+  if (e.degree) parts.push(e.degree);
+  if (typeof e.min_level === 'number') parts.push(`level ${e.min_level} lv ${e.min_level}`);
+  if (Array.isArray(e.tags) && e.tags.length > 0) parts.push(e.tags.join(' '));
+  if (e.campaign_id) parts.push(e.campaign_id, getCampaignDisplayName(e.campaign_id));
+
+  if (e.category === 'spells') {
+    parts.push(getSpellLevelLabel(e.level));
+    if (e.school) parts.push(e.school);
+    if (Array.isArray(e.classes) && e.classes.length > 0) parts.push(e.classes.join(' '));
+    if (Array.isArray(e.subclass_spell_lists) && e.subclass_spell_lists.length > 0) {
+      parts.push(e.subclass_spell_lists.join(' '));
+    }
+    if (e.casting_time) parts.push(e.casting_time);
+    if (e.ritual) parts.push('ritual');
+    if (e.concentration) parts.push('concentration');
+  } else if (e.category === 'pantheons') {
+    if (e.pantheon) parts.push(e.pantheon);
+    if (e.divine_rank) parts.push(e.divine_rank);
+    if (e.alignment) parts.push(e.alignment);
+    if (e.favored_weapon) parts.push(e.favored_weapon);
+    if (e.symbol) parts.push(e.symbol);
+    if (e.sin) parts.push(e.sin);
+    if (e.virtue) parts.push(e.virtue);
+    if (e.harbinger) parts.push(e.harbinger);
+    if (e.element) parts.push(e.element);
+    if (Array.isArray(e.domains) && e.domains.length > 0) parts.push(e.domains.join(' '));
+    if (Array.isArray(e.portfolios) && e.portfolios.length > 0) parts.push(e.portfolios.join(' '));
+  } else if (e.category === 'monsters' || isCompanionEntry(e)) {
+    if (e.cr !== undefined && e.cr !== null) parts.push(`cr ${e.cr}`);
+    if (e.monster_type) parts.push(e.monster_type);
+    if (e.creature_role) parts.push(e.creature_role);
+    if (e.size) parts.push(e.size);
+    if (e.alignment) parts.push(e.alignment);
+  } else if (e.category === 'items') {
+    if (e.rarity) parts.push(e.rarity);
+    if (e.item_type) parts.push(e.item_type);
+    if (e.attunement) parts.push('attunement');
+  }
+
+  return parts.join(' ').toLowerCase();
+}
+
 export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   isOpen,
   onClose,
@@ -35,29 +88,29 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<FilterCategory>('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Auto focus on open
+  // Auto focus & refresh recent trail on open
   useEffect(() => {
     if (isOpen) {
       setQuery('');
       setSelectedIndex(0);
+      setRecentIds(getRecentEntryIds());
       setTimeout(() => {
         inputRef.current?.focus();
       }, 50);
     }
   }, [isOpen]);
 
-  // Global Ctrl+K / Cmd+K handler
+  // Global Ctrl+K / Cmd+K & Escape handler
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (isOpen) {
           onClose();
-        } else {
-          // Open handled by parent or state
         }
       }
       if (isOpen && e.key === 'Escape') {
@@ -234,53 +287,113 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     }
   ], []);
 
-  // Filter & match entries
-  const results = useMemo(() => {
+  const searchIndex = useMemo(() => {
+    const basePool = [...toolShortcuts, ...archiveDb.entries.filter(e => !e.id.endsWith('/index'))];
+    return basePool.map(entry => ({
+      entry,
+      titleLower: entry.title.toLowerCase(),
+      aliasesLower: (entry.aliases || []).map(a => String(a).toLowerCase()),
+      metaLower: buildEntrySearchMeta(entry),
+      summaryLower: (entry.summary || '').toLowerCase(),
+      bodyLower: (entry.body || '').toLowerCase()
+    }));
+  }, [toolShortcuts]);
+
+  const recentEntries = useMemo(() => {
+    const resolved: ArchiveEntry[] = [];
+    const seen = new Set<string>();
+    for (const id of recentIds) {
+      const found = toolShortcuts.find(t => t.id === id) || getEntryById(id);
+      if (found && !seen.has(found.id) && found.id !== 'index') {
+        seen.add(found.id);
+        resolved.push(found);
+      }
+      if (resolved.length >= 6) break;
+    }
+    return resolved;
+  }, [recentIds, toolShortcuts]);
+
+  const { results, recentSectionCount } = useMemo(() => {
     const cleanQ = query.trim().toLowerCase();
-    let pool = [...toolShortcuts, ...archiveDb.entries.filter(e => !e.id.endsWith('/index'))];
+    let pool = searchIndex;
 
     if (categoryFilter === 'monsters') {
-      pool = pool.filter(e => e.category === 'monsters' && !isCompanionEntry(e));
+      pool = pool.filter(item => item.entry.category === 'monsters' && !isCompanionEntry(item.entry));
     } else if (categoryFilter === 'companions') {
-      pool = pool.filter(e => e.id === 'companions' || isCompanionEntry(e));
+      pool = pool.filter(item => item.entry.id === 'companions' || isCompanionEntry(item.entry));
     } else if (categoryFilter !== 'all') {
-      pool = pool.filter(e => e.category === categoryFilter);
+      pool = pool.filter(item => item.entry.category === categoryFilter);
     }
 
     if (!cleanQ) {
-      return pool.slice(0, 15);
+      if (categoryFilter === 'all' && recentEntries.length > 0) {
+        const recentSet = new Set(recentEntries.map(e => e.id));
+        const remainingTools = toolShortcuts.filter(t => !recentSet.has(t.id));
+        return {
+          results: [...recentEntries, ...remainingTools].slice(0, 14),
+          recentSectionCount: recentEntries.length
+        };
+      }
+      return {
+        results: pool.slice(0, 15).map(item => item.entry),
+        recentSectionCount: 0
+      };
     }
 
+    const tokens = cleanQ.split(/\s+/).filter(Boolean);
     const scored: { entry: ArchiveEntry; score: number }[] = [];
 
-    for (const e of pool) {
-      const titleLower = e.title.toLowerCase();
+    for (const item of pool) {
+      const { entry, titleLower, aliasesLower, metaLower, summaryLower, bodyLower } = item;
       let score = 0;
 
       if (titleLower === cleanQ) {
         score = 1000;
       } else if (titleLower.startsWith(cleanQ)) {
-        score = 500;
+        score = 620;
       } else if (titleLower.includes(cleanQ)) {
-        score = 200;
-      } else if (e.aliases?.some(a => a.toLowerCase().includes(cleanQ))) {
-        score = 150;
-      } else if (e.subcategory?.toLowerCase().includes(cleanQ)) {
-        score = 80;
-      } else if (e.tags?.some(t => t.toLowerCase().includes(cleanQ))) {
-        score = 60;
-      } else if (e.summary?.toLowerCase().includes(cleanQ)) {
-        score = 30;
+        score = 360;
+      } else if (aliasesLower.some(a => a === cleanQ)) {
+        score = 320;
+      } else if (aliasesLower.some(a => a.includes(cleanQ))) {
+        score = 220;
+      }
+
+      // Multi-token structured & body matching
+      let tokenScore = 0;
+      let allTokensMatched = true;
+      for (const tok of tokens) {
+        if (titleLower.includes(tok)) {
+          tokenScore += 140;
+        } else if (aliasesLower.some(a => a.includes(tok))) {
+          tokenScore += 95;
+        } else if (metaLower.includes(tok)) {
+          tokenScore += 75;
+        } else if (summaryLower.includes(tok)) {
+          tokenScore += 45;
+        } else if (bodyLower.includes(tok)) {
+          tokenScore += 18;
+        } else {
+          allTokensMatched = false;
+          break;
+        }
+      }
+
+      if (allTokensMatched) {
+        score = Math.max(score, tokenScore);
       }
 
       if (score > 0) {
-        scored.push({ entry: e, score });
+        scored.push({ entry, score });
       }
     }
 
     scored.sort((a, b) => b.score - a.score || a.entry.title.localeCompare(b.entry.title));
-    return scored.slice(0, 40).map(s => s.entry);
-  }, [query, categoryFilter, toolShortcuts]);
+    return {
+      results: scored.slice(0, 40).map(s => s.entry),
+      recentSectionCount: 0
+    };
+  }, [query, categoryFilter, searchIndex, recentEntries, toolShortcuts]);
 
   // Keep selected index in bounds
   useEffect(() => {
@@ -291,12 +404,18 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex(prev => (prev + 1) % Math.max(1, results.length));
-      scrollToIndex(selectedIndex + 1);
+      setSelectedIndex(prev => {
+        const next = (prev + 1) % Math.max(1, results.length);
+        scrollToIndex(next);
+        return next;
+      });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex(prev => (prev - 1 + results.length) % Math.max(1, results.length));
-      scrollToIndex(selectedIndex - 1);
+      setSelectedIndex(prev => {
+        const next = (prev - 1 + Math.max(1, results.length)) % Math.max(1, results.length);
+        scrollToIndex(next);
+        return next;
+      });
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (results[selectedIndex]) {
@@ -341,11 +460,14 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 px-3 bg-stone-950/80 backdrop-blur-md animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-10 sm:pt-20 px-3 bg-stone-950/80 backdrop-blur-md animate-in fade-in duration-150"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search Campaign Archive"
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-2xl bg-stone-900 border border-amber-900/70 rounded-2xl shadow-[0_24px_70px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-[80vh]"
+        className="w-full max-w-2xl bg-stone-900 border border-stone-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
       >
         {/* Search Input Bar */}
         <div className="p-3.5 bg-stone-950 border-b border-stone-800 flex items-center gap-3">
@@ -356,16 +478,19 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search spells, monsters, items, rules, classes (Ctrl+K)..."
-            className="flex-1 bg-transparent text-stone-100 placeholder-stone-500 text-sm md:text-base font-sans focus:outline-none"
+            placeholder="Search titles, spell schools, classes, deity domains, CR, rules (Ctrl+K)..."
+            aria-label="Search Campaign Archive"
+            className="flex-1 bg-transparent text-stone-100 placeholder:text-stone-500 text-sm md:text-base font-sans focus:outline-none"
           />
           {query && (
             <button
+              type="button"
               onClick={() => {
                 setQuery('');
                 inputRef.current?.focus();
               }}
-              className="p-1 text-stone-400 hover:text-stone-100"
+              aria-label="Clear search query"
+              className="p-1 text-stone-400 hover:text-stone-100 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -376,7 +501,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         </div>
 
         {/* Category Filters Row */}
-        <div className="px-3.5 py-2 bg-stone-950/60 border-b border-stone-800/80 flex items-center gap-1.5 overflow-x-auto text-[11px] font-sans">
+        <div className="px-3.5 py-2 bg-stone-950/70 border-b border-stone-800 flex items-center gap-1.5 overflow-x-auto text-[11px] font-sans">
           {[
             { id: 'all', label: `All (${counts.total})` },
             { id: 'spells', label: `Spells (${counts.spells})` },
@@ -391,8 +516,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           ].map(cat => (
             <button
               key={cat.id}
+              type="button"
               onClick={() => setCategoryFilter(cat.id as FilterCategory)}
-              className={`px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer font-mono tabular-nums ${
                 categoryFilter === cat.id
                   ? 'bg-amber-600 text-stone-950 font-bold'
                   : 'bg-stone-800/70 text-stone-300 hover:bg-stone-800 hover:text-white'
@@ -405,7 +531,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
         {/* Quick Launch Suggestions when query is empty */}
         {!query && (
-          <div className="px-3.5 py-2.5 bg-stone-950/40 border-b border-stone-800/60">
+          <div className="px-3.5 py-2.5 bg-stone-950/40 border-b border-stone-800/80">
             <div className="text-[10px] uppercase tracking-wider font-sans font-bold text-stone-400 mb-1.5">
               Quick Portals
             </div>
@@ -418,11 +544,12 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               ].map(portal => (
                 <button
                   key={portal.id}
+                  type="button"
                   onClick={() => {
                     onNavigate(portal.id);
                     onClose();
                   }}
-                  className="p-2 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-700/60 hover:bg-stone-800/80 text-left flex items-center gap-2 text-xs font-sans text-stone-300 hover:text-amber-200 transition-colors cursor-pointer"
+                  className="p-2 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-700/60 hover:bg-stone-800/80 text-left flex items-center gap-2 text-xs font-sans text-stone-300 hover:text-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {portal.icon}
                   <span className="truncate">{portal.label}</span>
@@ -433,16 +560,19 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         )}
 
         {/* Results List */}
-        <div ref={listRef} className="flex-1 overflow-y-auto p-2 space-y-1">
+        <div ref={listRef} className="flex-1 overflow-y-auto p-2 space-y-1 font-sans">
           {results.length === 0 ? (
-            <div className="text-center py-12 text-stone-400 text-sm font-serif">
-              <p>No archives matched "{query}".</p>
-              <p className="text-xs text-stone-400 mt-1">Try another title, spell school, or monster name.</p>
+            <div className="text-center py-12 text-stone-400 text-sm font-sans">
+              <p>No archives matched &ldquo;{query}&rdquo;.</p>
+              <p className="text-xs text-stone-400 mt-1">Try another title, spell school, class name, domain, or CR.</p>
             </div>
           ) : (
             results.map((entry, idx) => {
               const isSelected = idx === selectedIndex;
               const badge = getSourceBadgeInfo(entry.source_type, entry.source);
+
+              const showRecentHeader = recentSectionCount > 0 && idx === 0;
+              const showExploreHeader = recentSectionCount > 0 && idx === recentSectionCount;
 
               // Secondary detail
               let metaHint = '';
@@ -451,7 +581,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               } else if (isCompanionEntry(entry)) {
                 metaHint = `${entry.creature_role || 'Familiar'} • AC ${entry.ac ?? '—'}`;
               } else if (entry.category === 'monsters') {
-                metaHint = `CR ${entry.cr ?? '—'} • ${entry.frontmatter.type || 'Creature'}`;
+                metaHint = `CR ${entry.cr ?? '—'} • ${entry.monster_type || entry.frontmatter?.type || 'Creature'}`;
               } else if (entry.category === 'items') {
                 metaHint = `${entry.rarity || 'Common'} • ${entry.item_type || 'Item'}`;
               } else if (entry.category === 'classes') {
@@ -460,76 +590,102 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                 const doms = entry.domains?.slice(0, 2).join(', ');
                 metaHint = [entry.alignment, doms].filter(Boolean).join(' • ');
               } else if (entry.subcategory) {
-                metaHint = entry.subcategory;
+                metaHint = entry.parentClass ? `${entry.parentClass} • ${entry.subcategory}` : entry.subcategory;
               }
 
               return (
-                <div
-                  key={entry.id}
-                  data-result-item
-                  onClick={() => {
-                    onNavigate(entry.id);
-                    onClose();
-                  }}
-                  onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`p-2.5 rounded-xl cursor-pointer transition-all flex items-center justify-between gap-3 ${
-                    isSelected
-                      ? 'bg-amber-600/20 border border-amber-500/50 text-white'
-                      : 'hover:bg-stone-800/50 text-stone-300 border border-transparent'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {entry.category === 'pantheons' &&
-                    !entry.id.endsWith('/index') &&
-                    entry.entity_type !== 'catalogue' ? (
-                      <DeitySymbolCrest deity={entry} size="xs" decorative />
-                    ) : (
-                      <div className="p-1.5 rounded-lg bg-stone-950 border border-stone-800 shrink-0">
-                        {getCategoryIcon(entry.category)}
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="font-serif font-bold text-stone-100 text-sm truncate flex items-center gap-2">
-                        <span>{entry.title}</span>
-                        {metaHint && (
-                          <span className="text-[11px] font-sans font-normal text-stone-400 truncate hidden sm:inline">
-                            ({metaHint})
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-stone-400 truncate font-sans">
-                        <span className="capitalize text-amber-400/90 font-serif font-semibold mr-1.5">{entry.category}</span>
-                        {entry.summary ? (
-                          <span className="italic">{entry.summary}</span>
-                        ) : (
-                          <span className="font-mono text-[10px] text-stone-400">{entry.path}</span>
-                        )}
+                <React.Fragment key={`${idx < recentSectionCount ? 'recent-' : ''}${entry.id}`}>
+                  {showRecentHeader && (
+                    <div className="px-2.5 pt-1 pb-1 flex items-center justify-between text-[10px] uppercase tracking-wider font-sans font-bold text-stone-400">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="w-3 h-3 text-amber-400" />
+                        <span>Recently Viewed</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearRecentEntries();
+                          setRecentIds([]);
+                        }}
+                        className="text-[10px] font-sans font-medium normal-case text-stone-400 hover:text-amber-300 cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+
+                  {showExploreHeader && (
+                    <div className="px-2.5 pt-2.5 pb-1 text-[10px] uppercase tracking-wider font-sans font-bold text-stone-400 border-t border-stone-800/70 mt-1">
+                      <span>Tools &amp; Compendium Views</span>
+                    </div>
+                  )}
+
+                  <div
+                    data-result-item
+                    onClick={() => {
+                      onNavigate(entry.id);
+                      onClose();
+                    }}
+                    onMouseEnter={() => setSelectedIndex(idx)}
+                    className={`p-2.5 rounded-xl cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+                      isSelected
+                        ? 'bg-amber-600/20 border border-amber-500/50 text-white'
+                        : 'hover:bg-stone-800/50 text-stone-300 border border-transparent'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {entry.category === 'pantheons' &&
+                      !entry.id.endsWith('/index') &&
+                      entry.entity_type !== 'catalogue' ? (
+                        <DeitySymbolCrest deity={entry} size="xs" decorative />
+                      ) : (
+                        <div className="p-1.5 rounded-lg bg-stone-950 border border-stone-800 shrink-0">
+                          {getCategoryIcon(entry.category)}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-sans font-semibold text-stone-100 text-sm truncate flex items-center gap-2">
+                          <span>{entry.title}</span>
+                          {metaHint && (
+                            <span className="text-[11px] font-sans font-normal text-stone-400 truncate hidden sm:inline">
+                              ({metaHint})
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-stone-400 truncate font-sans">
+                          <span className="capitalize text-amber-400/90 font-semibold mr-1.5">{entry.category}</span>
+                          {entry.summary ? (
+                            <span className="text-stone-400">{entry.summary}</span>
+                          ) : (
+                            <span className="font-mono text-[10px] text-stone-400">{entry.path}</span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded border font-medium ${badge.bg} ${badge.text} ${badge.border}`}>
-                      {badge.label}
-                    </span>
-                    {isSelected && (
-                      <ArrowRight className="w-4 h-4 text-amber-400" />
-                    )}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded border font-sans font-medium ${badge.bg} ${badge.text} ${badge.border}`}>
+                        {badge.label}
+                      </span>
+                      {isSelected && (
+                        <ArrowRight className="w-4 h-4 text-amber-400" />
+                      )}
+                    </div>
                   </div>
-                </div>
+                </React.Fragment>
               );
             })
           )}
         </div>
 
         {/* Footer Shortcut Bar */}
-        <div className="p-2.5 bg-stone-950 border-t border-stone-800 flex items-center justify-between text-[11px] text-stone-400 font-mono">
+        <div className="p-2.5 bg-stone-950 border-t border-stone-800 flex items-center justify-between text-[11px] text-stone-400 font-mono tabular-nums">
           <div className="flex items-center gap-3">
             <span>↑↓ to navigate</span>
             <span>↵ to open</span>
             <span>ESC to close</span>
           </div>
-          <span className="text-amber-400/90 font-serif">{results.length} results</span>
+          <span className="text-amber-400/90 font-mono tabular-nums">{results.length} results</span>
         </div>
       </div>
     </div>

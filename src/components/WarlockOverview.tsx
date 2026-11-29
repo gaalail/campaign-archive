@@ -50,7 +50,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
   return (
     <section
       aria-label="Warlock Pact Architecture"
-      className="bg-stone-950/90 border border-stone-800 rounded-xl overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.45)]"
+      className="bg-stone-950/90 border border-stone-800 rounded-xl overflow-hidden shadow-lg"
     >
       {/* Top Archival Header Strip */}
       <div className="px-5 py-3.5 border-b border-stone-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -237,7 +237,7 @@ export const WarlockOverview: React.FC<WarlockOverviewProps> = ({
               >
                 {pactFociCount} foci
               </button>
-              <span className="text-stone-600" aria-hidden="true">·</span>
+              <span className="text-stone-400" aria-hidden="true">·</span>
               <button
                 type="button"
                 onClick={() => onSelectTab('options', 'familiars')}

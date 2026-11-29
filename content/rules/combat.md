@@ -1,6 +1,8 @@
 ---
 title: Combat Rules
 summary: Core 5e turn order, combat actions, opportunity attacks, and alternate On Hit / 1 Attack casting times.
+source: SRD 5.1
+source_type: SRD
 aliases:
   - rules/combat
   - rules/combat/index

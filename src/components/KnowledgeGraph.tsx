@@ -141,6 +141,72 @@ function getEdgeStyleDistance(type: EdgeType, baseDistance: number): number {
 const ALL_GRAPH_NODES: GraphNode[] = archiveDb.graph.nodes;
 const NODE_BY_ID = new Map<string, GraphNode>(ALL_GRAPH_NODES.map(n => [n.id, n]));
 const ENTRY_BY_ID = new Map(archiveDb.entries.map(e => [e.id, e]));
+const ACTIVE_CATEGORY_ORDER = CATEGORY_ORDER.filter(cat => ALL_GRAPH_NODES.some(n => n.category === cat));
+
+interface GraphPreset {
+  id: string;
+  label: string;
+  description: string;
+  mode: 'global' | 'local';
+  category: string;
+  focusId: string | null;
+  localDepth?: 1 | 2 | 3;
+  layers: LayerFilters;
+}
+
+const STRAHD_HOME_NODE_ID =
+  ALL_GRAPH_NODES.find(n => n.id === 'campaigns/curse-of-strahd/index')?.id ||
+  ALL_GRAPH_NODES.find(n => n.id.startsWith('campaigns/curse-of-strahd'))?.id ||
+  null;
+
+const GRAPH_PRESETS: GraphPreset[] = [
+  {
+    id: 'all-connected',
+    label: 'All Connected',
+    description: 'Overview of the highest-degree interconnected archive nodes',
+    mode: 'global',
+    category: 'all',
+    focusId: null,
+    layers: { mentions: true, subclasses: true, options: true, campaigns: true, pantheons: true, spells: false, showOrphans: false }
+  },
+  {
+    id: 'strahd-web',
+    label: 'Curse of Strahd Web',
+    description: 'Barovian lore, alterations to magic, monsters, and Ravenloft links',
+    mode: STRAHD_HOME_NODE_ID ? 'local' : 'global',
+    category: 'all',
+    focusId: STRAHD_HOME_NODE_ID,
+    localDepth: 2,
+    layers: { mentions: true, subclasses: true, options: false, campaigns: true, pantheons: true, spells: false, showOrphans: false }
+  },
+  {
+    id: 'pantheons-domains',
+    label: 'Pantheons & Domains',
+    description: 'Deities, sacred domains, campaign religions, and favored oaths',
+    mode: 'global',
+    category: 'pantheons',
+    focusId: null,
+    layers: { mentions: true, subclasses: true, options: false, campaigns: true, pantheons: true, spells: false, showOrphans: false }
+  },
+  {
+    id: 'class-subclass-tree',
+    label: 'Class & Subclass Tree',
+    description: 'Base classes mapped directly to their subclasses and archetypes',
+    mode: 'global',
+    category: 'classes',
+    focusId: null,
+    layers: { mentions: false, subclasses: true, options: false, campaigns: false, pantheons: false, spells: false, showOrphans: false }
+  },
+  {
+    id: 'arcane-spell-ecosystem',
+    label: 'Arcane Spell Ecosystem',
+    description: 'Spells connected across classes, patrons, domains, and lore',
+    mode: 'global',
+    category: 'spells',
+    focusId: null,
+    layers: { mentions: true, subclasses: true, options: false, campaigns: false, pantheons: false, spells: true, showOrphans: false }
+  }
+];
 
 const ALL_NORMALIZED_EDGES: NormalizedEdge[] = archiveDb.graph.edges
   .map(e => ({
@@ -329,6 +395,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(initialFocusId || null);
   const [showFiltersPanel, setShowFiltersPanel] = useState(false);
   const [showForcesPanel, setShowForcesPanel] = useState(false);
+  const [activePresetId, setActivePresetId] = useState<string | null>(initialFocusId ? null : 'all-connected');
   const [layoutVersion, setLayoutVersion] = useState(0);
 
   const [layers, setLayers] = useState<LayerFilters>({
@@ -1171,11 +1238,32 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     });
   }, []);
 
+  const applyPreset = useCallback((preset: GraphPreset) => {
+    setActivePresetId(preset.id);
+    setSearch('');
+    setSelectedCategory(preset.category);
+    setLayers(preset.layers);
+    if (preset.localDepth) setLocalDepth(preset.localDepth);
+    setSelectedNodeId(preset.focusId);
+    setGraphMode(preset.mode);
+    setLayoutVersion(v => v + 1);
+  }, []);
+
   const resetAll = () => {
+    setActivePresetId('all-connected');
     setSearch('');
     setSelectedCategory('all');
     setGraphMode('global');
     setSelectedNodeId(null);
+    setLayers({
+      mentions: true,
+      subclasses: true,
+      options: true,
+      campaigns: true,
+      pantheons: true,
+      spells: false,
+      showOrphans: false
+    });
     setLayoutVersion(v => v + 1);
   };
 
@@ -1246,6 +1334,11 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
   const hoveredNode = useMemo(
     () => (hoveredNodeId ? NODE_BY_ID.get(hoveredNodeId) || null : null),
+    [hoveredNodeId]
+  );
+
+  const hoveredEntry = useMemo(
+    () => (hoveredNodeId ? ENTRY_BY_ID.get(hoveredNodeId) || null : null),
     [hoveredNodeId]
   );
 
@@ -1380,7 +1473,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             {/* Category Selector */}
             <select
               value={selectedCategory}
-              onChange={e => setSelectedCategory(e.target.value)}
+              onChange={e => {
+                setSelectedCategory(e.target.value);
+                setActivePresetId(null);
+              }}
               className="bg-stone-950 border border-stone-800 text-xs text-stone-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none cursor-pointer"
               aria-label="Filter by category"
             >
@@ -1396,8 +1492,9 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               <option value="items">Items</option>
               <option value="monsters">Monsters</option>
               <option value="campaigns">Campaigns</option>
-              <option value="pantheons">Pantheons & Deities</option>
+              <option value="pantheons">Pantheons &amp; Deities</option>
               <option value="rules">Rules</option>
+              <option value="guide">Guide</option>
             </select>
 
             {/* Layer Filters & Forces Toggles */}
@@ -1477,6 +1574,31 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
               </button>
             </div>
           </div>
+        </div>
+
+        {/* Curated Exploration Presets */}
+        <div className="pt-2.5 border-t border-stone-800/80 flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-stone-400 mr-1">
+            Views:
+          </span>
+          {GRAPH_PRESETS.map(preset => {
+            const isActive = activePresetId === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset)}
+                title={preset.description}
+                className={`px-2.5 py-1 rounded-lg border text-xs font-sans font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
+                    : 'bg-stone-950 border-stone-800 text-stone-300 hover:text-stone-100 hover:border-stone-700'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Relationship Layers Drawer */}
@@ -1637,14 +1759,17 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         )}
 
         {/* Clickable Category Legend (Desktop) */}
-        <div className="absolute top-3 left-3 bg-stone-900/90 border border-stone-800 rounded-lg p-2.5 text-[11px] hidden md:block max-w-[230px]">
+        <div className="absolute top-3 left-3 bg-stone-900/90 border border-stone-800 rounded-lg p-2.5 text-[11px] hidden md:block max-w-[248px]">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
               Categories
             </span>
             {selectedCategory !== 'all' && (
               <button
-                onClick={() => setSelectedCategory('all')}
+                onClick={() => {
+                  setSelectedCategory('all');
+                  setActivePresetId(null);
+                }}
                 className="text-[10px] text-amber-400 hover:text-amber-300 cursor-pointer"
               >
                 Clear
@@ -1652,13 +1777,16 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             )}
           </div>
           <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-            {CATEGORY_ORDER.slice(0, 12).map(cat => {
+            {ACTIVE_CATEGORY_ORDER.map(cat => {
               const col = CATEGORY_COLORS[cat] || '#a8a29e';
               const active = selectedCategory === cat;
               return (
                 <button
                   key={cat}
-                  onClick={() => setSelectedCategory(prev => (prev === cat ? 'all' : cat))}
+                  onClick={() => {
+                    setSelectedCategory(prev => (prev === cat ? 'all' : cat));
+                    setActivePresetId(null);
+                  }}
                   className={`flex items-center gap-1.5 text-left capitalize transition-colors truncate cursor-pointer ${
                     active ? 'text-amber-300 font-semibold' : 'text-stone-300 hover:text-white'
                   }`}
@@ -1680,21 +1808,28 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
         {/* Hover Tooltip (No selected drawer open) */}
         {hoveredNode && !selectedNodeId && (
-          <div className="absolute bottom-3 left-3 bg-stone-900/95 border border-stone-700 rounded-lg px-3 py-2.5 pointer-events-none max-w-xs shadow-xl">
-            <div className="flex items-center gap-2">
-              <span
-                className="w-2 h-2 rounded-xs shrink-0"
-                style={{ backgroundColor: CATEGORY_COLORS[hoveredNode.category] || '#a8a29e' }}
-              />
-              <div className="text-sm font-semibold text-stone-100 font-fantasy leading-snug">
-                {hoveredNode.title}
+          <div className="absolute bottom-3 left-3 bg-stone-900/95 border border-stone-800 rounded-xl px-3 py-2.5 pointer-events-none max-w-xs shadow-lg">
+            <div className="flex items-center gap-2.5">
+              {hoveredEntry && hoveredEntry.category === 'pantheons' && !hoveredEntry.id.endsWith('/index') ? (
+                <DeitySymbolCrest deity={hoveredEntry} size="xs" decorative />
+              ) : (
+                <span
+                  className="w-2 h-2 rounded-xs shrink-0"
+                  style={{ backgroundColor: CATEGORY_COLORS[hoveredNode.category] || '#a8a29e' }}
+                />
+              )}
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-stone-100 font-fantasy leading-snug truncate">
+                  {hoveredNode.title}
+                </div>
+                <div className="text-[11px] text-stone-400 mt-0.5 capitalize font-mono tabular-nums">
+                  {hoveredNode.category.replace('-', ' ')}
+                  {hoveredNode.parentClass ? ` · ${hoveredNode.parentClass}` : ''}
+                  {hoveredEntry?.pantheon ? ` · ${hoveredEntry.pantheon}` : ''}
+                  {' · '}
+                  {hoveredNode.linkCount} links
+                </div>
               </div>
-            </div>
-            <div className="text-[11px] text-stone-400 mt-0.5 capitalize font-mono tabular-nums">
-              {hoveredNode.category.replace('-', ' ')}
-              {hoveredNode.parentClass ? ` · ${hoveredNode.parentClass}` : ''}
-              {' · '}
-              {hoveredNode.linkCount} total links
             </div>
           </div>
         )}

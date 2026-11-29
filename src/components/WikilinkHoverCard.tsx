@@ -11,18 +11,18 @@ interface WikilinkHoverCardProps {
   onNavigate: (id: string) => void;
 }
 
-export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, children, onNavigate }) => {
+export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, children }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number; placeAbove: boolean }>({ top: 0, left: 0, placeAbove: false });
   const triggerRef = useRef<HTMLSpanElement>(null);
   const timeoutRef = useRef<number | null>(null);
 
-  const handleMouseEnter = () => {
+  const openPopover = (delayMs: number) => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = window.setTimeout(() => {
       if (triggerRef.current) {
         const rect = triggerRef.current.getBoundingClientRect();
-        const popoverHeight = 220; // Estimated max height
+        const popoverHeight = 240;
         const spaceBelow = window.innerHeight - rect.bottom;
         const placeAbove = spaceBelow < popoverHeight && rect.top > popoverHeight;
 
@@ -32,15 +32,42 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
         setCoords({ top, left, placeAbove });
         setIsOpen(true);
       }
-    }, 180);
+    }, delayMs);
   };
 
-  const handleMouseLeave = () => {
+  const closePopover = (delayMs: number) => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    if (delayMs === 0) {
+      setIsOpen(false);
+      return;
+    }
     timeoutRef.current = window.setTimeout(() => {
       setIsOpen(false);
-    }, 150);
+    }, delayMs);
   };
+
+  const handleMouseEnter = () => openPopover(180);
+  const handleMouseLeave = () => closePopover(150);
+
+  const handleFocusCapture = () => openPopover(120);
+  const handleBlurCapture = (e: React.FocusEvent<HTMLSpanElement>) => {
+    const nextTarget = e.relatedTarget as Node | null;
+    if (nextTarget && triggerRef.current?.contains(nextTarget)) {
+      return;
+    }
+    closePopover(100);
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closePopover(0);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
 
   useEffect(() => {
     return () => {
@@ -100,9 +127,9 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
       return (
         <div className="grid grid-cols-3 gap-1 py-1.5 px-2 bg-stone-950/70 rounded border border-stone-800 text-[11px] font-sans">
           <div><span className="text-stone-400">Type:</span> <span className="text-rose-300 font-medium capitalize truncate block">{type}</span></div>
-          <div><span className="text-stone-400">AC:</span> <span className="text-stone-100 font-bold">{ac || '—'}</span></div>
-          <div><span className="text-stone-400">HP:</span> <span className="text-stone-100 font-bold">{hp || '—'}</span></div>
-          {cr && <div className="col-span-3 text-amber-400/90 font-mono text-[10px] mt-0.5">{cr}</div>}
+          <div><span className="text-stone-400">AC:</span> <span className="text-stone-100 font-bold tabular-nums">{ac || '—'}</span></div>
+          <div><span className="text-stone-400">HP:</span> <span className="text-stone-100 font-bold tabular-nums">{hp || '—'}</span></div>
+          {cr && <div className="col-span-3 text-amber-400/90 font-mono text-[10px] mt-0.5 tabular-nums">{cr}</div>}
         </div>
       );
     }
@@ -127,6 +154,55 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
         <div className="flex items-center justify-between py-1.5 px-2 bg-stone-950/70 rounded border border-stone-800 text-[11px] font-sans">
           <span className="text-stone-400">Hit Die: <strong className="text-stone-200 font-mono">{entry.hit_die || 'd8'}</strong></span>
           <span className="text-stone-400">Primary: <strong className="text-amber-300">{primaryStat}</strong></span>
+        </div>
+      );
+    }
+
+    if (entry.category === 'races' && !entry.id.endsWith('/index')) {
+      return (
+        <div className="grid grid-cols-3 gap-1.5 py-1.5 px-2 bg-stone-950/70 rounded border border-stone-800 text-[11px] font-sans">
+          <div><span className="text-stone-400 block text-[10px]">ASI</span><strong className="text-amber-200 truncate block">{entry.asi || '+2 / +1'}</strong></div>
+          <div><span className="text-stone-400 block text-[10px]">Size</span><strong className="text-stone-200">{entry.size || 'Medium'}</strong></div>
+          <div><span className="text-stone-400 block text-[10px]">Speed</span><strong className="text-emerald-300 tabular-nums">{entry.speed || '30 ft.'}</strong></div>
+        </div>
+      );
+    }
+
+    if ((entry.category === 'feats' || entry.id.startsWith('character-options/feats/')) && !entry.id.endsWith('/index')) {
+      const rawPrereq = entry.prerequisite || entry.frontmatter?.prerequisite;
+      const prereq = rawPrereq && String(rawPrereq).trim().toLowerCase() !== 'none' ? String(rawPrereq) : 'None';
+      return (
+        <div className="flex items-center justify-between gap-2 py-1.5 px-2 bg-stone-950/70 rounded border border-stone-800 text-[11px] font-sans">
+          <span className="text-stone-400 truncate">Prereq: <strong className="text-amber-200">{prereq}</strong></span>
+          <span className="text-stone-400 shrink-0">{entry.source || 'Feat'}</span>
+        </div>
+      );
+    }
+
+    if (entry.category === 'class-options' && !entry.id.endsWith('/index')) {
+      const pool = entry.subcategory ? entry.subcategory.replace(/-/g, ' ') : 'Class Option';
+      const minLv = entry.min_level ? `Lv ${entry.min_level}` : null;
+      return (
+        <div className="space-y-1 py-1.5 px-2 bg-stone-950/70 rounded border border-stone-800 text-[11px] font-sans">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-amber-300 capitalize font-medium truncate">{pool}</span>
+            {minLv && <span className="text-stone-200 font-mono tabular-nums shrink-0">{minLv}</span>}
+          </div>
+          {entry.prerequisite && (
+            <div className="text-stone-400 truncate">
+              Prereq: <strong className="text-stone-200">{entry.prerequisite}</strong>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (entry.category === 'backgrounds' && !entry.id.endsWith('/index')) {
+      const summaryLine = String(entry.summary || entry.frontmatter?.summary || '').split(';')[0];
+      return (
+        <div className="flex items-center justify-between gap-2 py-1.5 px-2 bg-stone-950/70 rounded border border-stone-800 text-[11px] font-sans">
+          <span className="text-amber-200 truncate">{summaryLine || 'Character Background'}</span>
+          <span className="text-stone-400 shrink-0">{entry.source || 'SRD'}</span>
         </div>
       );
     }
@@ -161,12 +237,15 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
       ref={triggerRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onFocusCapture={handleFocusCapture}
+      onBlurCapture={handleBlurCapture}
       className="inline"
     >
       {children}
 
       {isOpen && (
         <span
+          role="tooltip"
           style={{
             position: 'fixed',
             top: coords.placeAbove ? 'auto' : `${coords.top}px`,
@@ -177,7 +256,7 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
           }}
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
-          className="block animate-in fade-in zoom-in-95 duration-150 rounded-xl bg-stone-900 border border-amber-900/60 shadow-[0_12px_36px_rgba(0,0,0,0.85)] p-3 text-left pointer-events-auto backdrop-blur-md"
+          className="block animate-in fade-in zoom-in-95 duration-150 rounded-xl bg-stone-900 border border-amber-900/60 shadow-2xl p-3 text-left pointer-events-auto backdrop-blur-md"
         >
           {/* Header */}
           <div className="flex items-start justify-between gap-2 border-b border-stone-800 pb-2 mb-2">
@@ -207,9 +286,9 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
           )}
 
           {/* Footer prompt */}
-          <div className="mt-2.5 pt-2 border-t border-stone-800/80 flex items-center justify-between text-[10px] text-amber-500/80 font-mono">
+          <div className="mt-2.5 pt-2 border-t border-stone-800/80 flex items-center justify-between text-[10px] text-amber-400 font-mono">
             <span>Click link to view in Codex</span>
-            <ExternalLink className="w-3 h-3 text-amber-400 opacity-70" />
+            <ExternalLink className="w-3 h-3 text-amber-400 opacity-80" />
           </div>
         </span>
       )}

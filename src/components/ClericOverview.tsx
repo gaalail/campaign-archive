@@ -49,7 +49,7 @@ export const ClericOverview: React.FC<ClericOverviewProps> = ({
   return (
     <section
       aria-label="Cleric Sacred Architecture"
-      className="bg-stone-950/90 border border-stone-800 rounded-xl overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.45)]"
+      className="bg-stone-950/90 border border-stone-800 rounded-xl overflow-hidden shadow-lg"
     >
       {/* Top Archival Header Strip */}
       <div className="px-5 py-3.5 border-b border-stone-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

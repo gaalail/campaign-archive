@@ -733,4 +733,43 @@ export function isSubclassAlignedWithDeity(
   return false;
 }
 
+const RECENT_ENTRIES_KEY = 'codex_recent_entries';
+const MAX_RECENT_ENTRIES = 10;
 
+export function getRecentEntryIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECENT_ENTRIES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed
+          .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+          .slice(0, MAX_RECENT_ENTRIES)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecentEntryId(id: string): void {
+  if (typeof window === 'undefined' || !id) return;
+  const trimmed = id.trim();
+  if (!trimmed || trimmed === 'index' || trimmed === 'home') return;
+  try {
+    const existing = getRecentEntryIds().filter(prev => prev !== trimmed);
+    const next = [trimmed, ...existing].slice(0, MAX_RECENT_ENTRIES);
+    window.localStorage.setItem(RECENT_ENTRIES_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+export function clearRecentEntries(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(RECENT_ENTRIES_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}

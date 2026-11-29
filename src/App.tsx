@@ -5,14 +5,14 @@ import { CharacterBuilder } from './components/CharacterBuilder';
 import { CampaignHub } from './components/CampaignHub';
 import { ItemCatalogue } from './components/ItemCatalogue';
 import { KnowledgeGraph } from './components/KnowledgeGraph';
-import { getEntryById } from './utils/archiveUtils';
+import { getEntryById, recordRecentEntryId } from './utils/archiveUtils';
 import { SpellCatalogue } from './components/SpellCatalogue';
 import { BestiaryCatalogue } from './components/BestiaryCatalogue';
 import { PantheonCatalogue } from './components/PantheonCatalogue';
 import { ChangelogModal } from './components/ChangelogModal';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { DiceProvider } from './components/DiceRoller';
-import { Search } from 'lucide-react';
+import { Search, Menu } from 'lucide-react';
 import { QuillScroll } from './components/GothicIcons';
 
 export type AppView = 'reader' | 'builder' | 'graph' | 'items' | 'campaigns' | 'pantheons' | 'spells' | 'monsters' | 'companions';
@@ -112,6 +112,12 @@ export default function App() {
 
   const entry = useMemo(() => entryId ? getEntryById(entryId) : undefined, [entryId]);
 
+  useEffect(() => {
+    if (view === 'reader' && entry?.id && entry.id !== 'index') {
+      recordRecentEntryId(entry.id);
+    }
+  }, [view, entry]);
+
   // Synchronize with Browser History (Back / Forward buttons & URL Hash)
   useEffect(() => {
     const handleHashChange = () => {
@@ -183,36 +189,65 @@ export default function App() {
     navigate(nextView);
   }, [navigate]);
 
+  const mobileBarTitle =
+    view === 'reader'
+      ? (entry?.title || 'Campaign Archive')
+      : view === 'builder'
+        ? 'Character Builder'
+        : view === 'graph'
+          ? 'Knowledge Graph'
+          : view === 'pantheons'
+            ? 'Pantheons & Deities'
+            : view === 'companions'
+              ? 'Familiars & Companions'
+              : view.charAt(0).toUpperCase() + view.slice(1);
+
   return (
     <DiceProvider>
       <div className="min-h-screen bg-stone-950 text-stone-100 print:bg-white print:text-black">
-        {/* Mobile top bar */}
-        <div className="fixed top-3 left-3 right-3 z-50 flex items-center justify-between pointer-events-none md:hidden print:hidden">
-          <div className="flex items-center gap-2">
+        {/* Docked Sticky Mobile Top Bar */}
+        <header className="sticky top-0 z-40 md:hidden print:hidden bg-stone-950/95 backdrop-blur-md border-b border-stone-800 px-3 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
-              className="rounded-lg border border-stone-700 bg-stone-900 px-3 py-2 pointer-events-auto text-xs font-sans font-semibold text-stone-200 shadow-lg cursor-pointer whitespace-nowrap shrink-0"
+              type="button"
+              className="rounded-lg border border-stone-800 bg-stone-900 hover:border-amber-500/50 px-2.5 py-1.5 text-xs font-sans font-semibold text-stone-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation"
             >
-              Menu
+              <Menu className="w-3.5 h-3.5 text-amber-400" />
+              <span>Menu</span>
             </button>
             <button
-              className="rounded-lg border border-amber-900/60 bg-stone-900 px-3 py-2 pointer-events-auto text-xs font-sans font-semibold text-amber-300 shadow-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              type="button"
+              onClick={() => navigate('index')}
+              className="font-fantasy text-xs font-bold tracking-wide text-amber-200 truncate cursor-pointer text-left"
+              title="Return to Home Hub"
+            >
+              {mobileBarTitle}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              className="rounded-lg border border-stone-800 bg-stone-900 hover:border-amber-500/50 px-2.5 py-1.5 text-xs font-sans font-semibold text-amber-300 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               onClick={() => setCommandPaletteOpen(true)}
               aria-label="Quick search"
             >
               <Search className="w-3.5 h-3.5 text-amber-400" />
               <span>Search</span>
             </button>
+            <button
+              type="button"
+              className="rounded-lg border border-stone-800 bg-stone-900 hover:border-amber-500/50 px-2.5 py-1.5 text-xs font-sans font-semibold text-amber-300 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              onClick={() => setChangelogOpen(true)}
+              aria-label="What's New"
+            >
+              <QuillScroll className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden xs:inline">What&apos;s New</span>
+            </button>
           </div>
-          <button
-            className="rounded-lg border border-amber-900/60 bg-stone-900 px-3 py-2 pointer-events-auto text-xs font-sans font-semibold text-amber-300 shadow-lg flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            onClick={() => setChangelogOpen(true)}
-          >
-            <QuillScroll className="w-3.5 h-3.5 text-amber-400" />
-            <span>What's New</span>
-          </button>
-        </div>
+        </header>
 
         <Sidebar
           currentEntryId={entryId}
@@ -225,7 +260,7 @@ export default function App() {
           onOpenSearch={() => setCommandPaletteOpen(true)}
         />
         
-        <main className="md:ml-72 min-h-screen p-4 md:p-8 pt-16 md:pt-8 print:ml-0 print:p-0 print:min-h-0">
+        <main className="md:ml-72 min-h-screen p-4 md:p-8 print:ml-0 print:p-0 print:min-h-0">
           {view === 'reader' && entry && (
             <EntryDetail
               key={entry.id}
@@ -235,14 +270,15 @@ export default function App() {
             />
           )}
           {view === 'reader' && !entry && (
-            <div className="p-8 text-center text-stone-400 bg-stone-900 border border-stone-800 rounded-2xl max-w-lg mx-auto space-y-3">
-              <h2 className="font-serif text-xl font-bold text-amber-200">Chronicle Page Not Found</h2>
+            <div className="p-8 text-center text-stone-400 bg-stone-900 border border-stone-800 rounded-2xl max-w-lg mx-auto space-y-3 font-sans">
+              <h2 className="font-fantasy text-xl font-bold text-amber-200">Chronicle Page Not Found</h2>
               <p className="text-xs text-stone-400">
                 The requested entry <code className="text-amber-400 font-mono">{entryId}</code> could not be found in the current codex.
               </p>
               <button
+                type="button"
                 onClick={() => navigate('index')}
-                className="px-4 py-2 rounded-xl bg-amber-500 text-stone-950 font-bold text-xs hover:bg-amber-400"
+                className="px-4 py-2 rounded-xl bg-amber-500 text-stone-950 font-sans font-bold text-xs hover:bg-amber-400 cursor-pointer whitespace-nowrap shrink-0"
               >
                 Return to Home Hub
               </button>
@@ -253,6 +289,7 @@ export default function App() {
             <BestiaryCatalogue
               onSelectMonster={navigate}
               initialTab={view === 'companions' ? 'companions' : 'monsters'}
+              initialCampaign={routeParams.campaign || 'all'}
             />
           )}
           {view === 'builder' && (

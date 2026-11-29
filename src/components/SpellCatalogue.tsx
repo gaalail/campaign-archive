@@ -17,6 +17,8 @@ import {
   ArrowDown
 } from 'lucide-react';
 import { SpellTome, ArcaneSigil, HeraldicBanner, TaperedRule } from './GothicIcons';
+import { SpellUpcastBar } from './SpellUpcastBar';
+import { PinToggleButton } from './PinToggleButton';
 
 interface SpellCatalogueProps {
   onSelectSpell: (spellId: string) => void;
@@ -229,13 +231,16 @@ const SpellInspector: React.FC<SpellInspectorProps> = ({
         )}
       </dl>
 
+      {/* Spell Upcast & Roll Calculator */}
+      <SpellUpcastBar spell={spell} compact />
+
       {/* Incantation & Effect Body */}
       {spell.body && spell.body.trim().length > 0 && (
         <div className="pt-3 border-t border-stone-800/80 space-y-2">
           <div className="text-xs font-sans font-semibold text-stone-300">
             Spell Description
           </div>
-          <div className="max-h-[36vh] overflow-y-auto pr-2 text-sm">
+          <div className="max-h-[34vh] overflow-y-auto pr-2 text-sm">
             <MarkdownView
               content={spell.body}
               currentEntryId={spell.id}
@@ -247,7 +252,7 @@ const SpellInspector: React.FC<SpellInspectorProps> = ({
       )}
 
       {/* Action */}
-      <div className="pt-3 border-t border-stone-800/80 flex items-center justify-between gap-3">
+      <div className="pt-3 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-2.5">
         <button
           type="button"
           onClick={() => onSelectSpell(spell.id)}
@@ -257,6 +262,7 @@ const SpellInspector: React.FC<SpellInspectorProps> = ({
           <span>Open Full Spell Entry</span>
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
+        <PinToggleButton entryId={spell.id} entryTitle={spell.title} />
       </div>
     </div>
   );
