@@ -186,9 +186,10 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
       derived.level,
       spellMod,
       derived.rules.styleEffects,
-      isMartialArtist
+      isMartialArtist,
+      derived.rules.raceProfile.naturalWeapons
     );
-  }, [selectedClass, derived.modifiers, derived.proficiencyBonus, derived.level, spellMod, derived.rules.styleEffects, isMartialArtist]);
+  }, [selectedClass, derived.modifiers, derived.proficiencyBonus, derived.level, spellMod, derived.rules.styleEffects, isMartialArtist, derived.rules.raceProfile.naturalWeapons]);
 
   const allAttacks = useMemo(() => {
     const list = [...defaultAttacks];
@@ -330,11 +331,17 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
     if (clsLower.includes('monk') && derived.level >= 2) {
       addSupplement('Ki Points', derived.level, 'SR');
     }
-    if (clsLower.includes('cleric') && derived.level >= 2) {
-      addSupplement('Channel Divinity', derived.level >= 18 ? 3 : derived.level >= 6 ? 2 : 1, 'SR');
+    if (clsLower.includes('cleric') && derived.level >= 3) {
+      addSupplement('Channel Divinity', derived.level >= 18 ? 3 : 2, 'SR');
     }
     if (clsLower.includes('paladin')) {
-      addSupplement('Lay on Hands', derived.level * 5, 'LR', 'HP Pool');
+      const hasRestoringHands = selectedFeats.some(f => f.title.toLowerCase() === 'restoring hands');
+      addSupplement(
+        'Lay on Hands',
+        derived.level * (hasRestoringHands ? 6 : 5),
+        'LR',
+        hasRestoringHands ? 'HP Pool · Restoring Hands' : 'HP Pool'
+      );
       if (derived.level >= 3) {
         addSupplement('Channel Divinity', 1, 'SR');
       }
@@ -344,7 +351,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
     }
 
     return { trackableResources: trackable, passiveResources: passive };
-  }, [derived.rules.classProg.resources, derived.modifiers.cha, derived.level, state.usedResources, selectedClass]);
+  }, [derived.rules.classProg.resources, derived.modifiers.cha, derived.level, state.usedResources, selectedClass, selectedFeats]);
 
   const handleShortRestClick = () => {
     const isPact = derived.spellSlots.casterType === 'pact';
@@ -390,9 +397,12 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
       spellsByLevel.get(lvl)!.push(sp);
     });
 
+    const raceLabel = selectedRace
+      ? `${selectedRace.title}${derived.rules.raceProfile.activeSubrace ? ` (${derived.rules.raceProfile.activeSubrace.name})` : ''}`
+      : 'Unknown Ancestry';
     const lines = [
       `# ${state.name || 'Nameless Hero'}${state.genderOrTitle ? ` — ${state.genderOrTitle}` : ''}`,
-      `**Level ${derived.level} ${selectedRace?.title || 'Unknown Ancestry'} ${selectedClass?.title || 'Adventurer'}${selectedSubclass ? ` (${selectedSubclass.title})` : ''}** | ${state.alignment}`,
+      `**Level ${derived.level} ${raceLabel} ${selectedClass?.title || 'Adventurer'}${selectedSubclass ? ` (${selectedSubclass.title})` : ''}** | ${state.alignment}`,
       `**Background:** ${selectedBackground?.title || 'None'}${state.campaignId ? ` | **Campaign:** ${getCampaignDisplayName(state.campaignId)}` : ''}${selectedDeity ? ` | **Patron Deity:** ${selectedDeity.title}` : ''}`,
       '',
       '---',
@@ -463,7 +473,23 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
             '',
           ]
         : []),
-      `### Proficiencies, Languages & Resources`,
+      ...(derived.rules.raceProfile.traits.length > 0
+        ? [
+            `### Ancestry & Subrace Features`,
+            ...derived.rules.raceProfile.traits.map(t => `- **${t.name}:** ${t.summary}`),
+            '',
+          ]
+        : []),
+      `### Proficiencies, Senses & Resources`,
+      ...(derived.rules.raceProfile.creatureType && derived.rules.raceProfile.creatureType !== 'Humanoid'
+        ? [`- **Creature Type:** ${derived.rules.raceProfile.creatureType}`]
+        : []),
+      ...(derived.rules.raceProfile.darkvision
+        ? [`- **Darkvision:** ${derived.rules.raceProfile.darkvision} ft.`]
+        : []),
+      ...(derived.rules.raceProfile.resistances.length > 0
+        ? [`- **Damage Resistances:** ${derived.rules.raceProfile.resistances.join(', ')}`]
+        : []),
       ...(derived.rules.effectiveArmorProficiencies.length > 0
         ? [`- **Armor:** ${derived.rules.effectiveArmorProficiencies.join(', ')}`]
         : []),
@@ -715,7 +741,11 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs text-stone-400 pt-1 font-sans">
-              <span className="text-amber-300 font-semibold">{selectedRace?.title || 'Ancestry Unset'}</span>
+              <span className="text-amber-300 font-semibold">
+                {selectedRace
+                  ? `${selectedRace.title}${derived.rules.raceProfile.activeSubrace ? ` (${derived.rules.raceProfile.activeSubrace.name})` : ''}`
+                  : 'Ancestry Unset'}
+              </span>
               <span>•</span>
 
               {/* Level Stepper */}
@@ -1226,7 +1256,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               </div>
 
               {/* Innate Spells from Ancestry & Feats */}
-              {derived.rules.innateSpells.length > 0 && (
+              {(derived.rules.innateSpells.length > 0 || derived.rules.raceProfile.innateSpells.some(s => s.minLevel > derived.level)) && (
                 <div className="rounded-xl bg-stone-950/90 border border-violet-900/40 p-2.5 space-y-1.5">
                   <div className="text-[10px] uppercase font-mono text-violet-300">
                     Innate Spells (Ancestry / Feats)
@@ -1240,6 +1270,16 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                         {sp.name} <span className="text-[9px] text-violet-400">({sp.source})</span>
                       </span>
                     ))}
+                    {derived.rules.raceProfile.innateSpells
+                      .filter(s => s.minLevel > derived.level)
+                      .map((sp, i) => (
+                        <span
+                          key={`future_${sp.name}_${i}`}
+                          className="px-2 py-0.5 rounded bg-stone-900/80 border border-stone-800 text-[11px] text-stone-400"
+                        >
+                          {sp.name} <span className="text-[9px] text-stone-500">(Unlocks Lv {sp.minLevel})</span>
+                        </span>
+                      ))}
                   </div>
                 </div>
               )}
@@ -1736,10 +1776,31 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               derived.rules.effectiveWeapons.length > 0 ||
               derived.rules.effectiveTools.length > 0 ||
               derived.rules.effectiveLanguages.length > 0 ||
+              derived.rules.raceProfile.resistances.length > 0 ||
+              Boolean(derived.rules.raceProfile.darkvision) ||
+              derived.rules.raceProfile.creatureType !== 'Humanoid' ||
               trackableResources.length > 0 ||
               passiveResources.length > 0) && (
               <div className="rounded-xl bg-stone-950/90 border border-stone-800/90 p-3 space-y-2.5 text-[11px]">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-stone-300">
+                  {derived.rules.raceProfile.creatureType !== 'Humanoid' && (
+                    <div>
+                      <span className="text-stone-400 font-mono uppercase text-[10px]">Creature Type: </span>
+                      <span>{derived.rules.raceProfile.creatureType}</span>
+                    </div>
+                  )}
+                  {derived.rules.raceProfile.darkvision && (
+                    <div>
+                      <span className="text-stone-400 font-mono uppercase text-[10px]">Senses: </span>
+                      <span>Darkvision {derived.rules.raceProfile.darkvision} ft.</span>
+                    </div>
+                  )}
+                  {derived.rules.raceProfile.resistances.length > 0 && (
+                    <div>
+                      <span className="text-stone-400 font-mono uppercase text-[10px]">Resistances: </span>
+                      <span className="text-emerald-300">{derived.rules.raceProfile.resistances.join(', ')}</span>
+                    </div>
+                  )}
                   {derived.rules.effectiveArmorProficiencies.length > 0 && (
                     <div>
                       <span className="text-stone-400 font-mono uppercase text-[10px]">Armor: </span>
@@ -1873,21 +1934,41 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* Race Card */}
+              {/* Race & Subrace Ancestry Card */}
               {selectedRace && (
-                <div className="p-3 rounded-xl bg-stone-950 border border-stone-800 flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="text-[10px] uppercase font-bold text-stone-400 block">Ancestry</span>
-                    <span className="font-serif font-bold text-stone-200 text-xs truncate block">{selectedRace.title}</span>
-                    <p className="text-[11px] text-stone-400 line-clamp-1 mt-0.5">{selectedRace.summary}</p>
+                <div className="p-3 rounded-xl bg-stone-950 border border-stone-800 space-y-2 sm:col-span-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10px] uppercase font-bold text-stone-400 block">
+                        Ancestry{derived.rules.raceProfile.activeSubrace ? ` · ${derived.rules.raceProfile.activeSubrace.name}` : ''}
+                      </span>
+                      <span className="font-serif font-bold text-stone-200 text-xs block">
+                        {selectedRace.title}
+                        {derived.rules.raceProfile.activeSubrace ? ` (${derived.rules.raceProfile.activeSubrace.name})` : ''}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => onInspectEntry(selectedRace)}
+                      className="p-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-amber-400 hover:text-amber-200 transition-colors shrink-0 cursor-pointer print:hidden"
+                      title="Read full ancestry traits in rulebook"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => onInspectEntry(selectedRace)}
-                    className="p-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-amber-400 hover:text-amber-200 transition-colors shrink-0 cursor-pointer print:hidden"
-                    title="Read full ancestry traits in rulebook"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                  </button>
+                  {derived.rules.raceProfile.traits.length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 border-t border-stone-900">
+                      {derived.rules.raceProfile.traits.map(tr => (
+                        <div key={`${tr.source}_${tr.name}`} className="text-[11px] text-stone-300 leading-snug">
+                          <strong className={tr.source === 'subrace' ? 'text-emerald-300' : 'text-amber-300'}>
+                            {tr.name}:
+                          </strong>{' '}
+                          <span className="text-stone-400">{tr.summary}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : selectedRace.summary ? (
+                    <p className="text-[11px] text-stone-400">{selectedRace.summary}</p>
+                  ) : null}
                 </div>
               )}
 

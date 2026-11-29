@@ -3,7 +3,7 @@ import { archiveDb, getSubclassesForClass, getEntryById, getAllDeities, getDeiti
 import { readViewState, writeViewState } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { characterReducer } from './character-builder/characterReducer';
-import { INITIAL_CHARACTER_STATE, CharacterState, AbilityKey, SavedCharacterRecord, POINT_BUY_COSTS } from './character-builder/types';
+import { INITIAL_CHARACTER_STATE, CharacterState, AbilityKey, ABILITY_LABELS, SavedCharacterRecord, POINT_BUY_COSTS } from './character-builder/types';
 import { calculateDerivedStats } from './character-builder/builderUtils';
 import { getFeatMetadata } from './character-builder/rulesEngine';
 import { CharacterHud } from './character-builder/CharacterHud';
@@ -1030,7 +1030,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               return (
                 <div
                   key={r.id}
-                  className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 ${
+                  onClick={() => dispatch({ type: 'SELECT_RACE', payload: r.id })}
+                  className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 cursor-pointer ${
                     isSelected
                       ? 'border-amber-500 bg-amber-950/30 ring-1 ring-amber-500 shadow-md'
                       : 'border-stone-800 bg-stone-950 hover:border-stone-700'
@@ -1050,7 +1051,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
                   <div className="flex items-center justify-between pt-2 border-t border-stone-900 text-xs">
                     <button
-                      onClick={() => dispatch({ type: 'SELECT_RACE', payload: r.id })}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dispatch({ type: 'SELECT_RACE', payload: r.id });
+                      }}
                       className={`font-semibold hover:underline cursor-pointer ${
                         isSelected ? 'text-amber-400' : 'text-stone-300 hover:text-white'
                       }`}
@@ -1059,7 +1064,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     </button>
 
                     <button
-                      onClick={() => openInspector(r)}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openInspector(r);
+                      }}
                       className="text-stone-400 hover:text-amber-300 flex items-center gap-1 text-[11px] transition-colors cursor-pointer"
                       title="Inspect full ancestry traits in rulebook"
                     >
@@ -1072,40 +1081,92 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             })}
           </div>
 
-          {/* Ancestry Configurator: Subraces, Speeds, Innate Spells & Racial Skill Choices */}
-          {selectedRace && (
+          {/* Ancestry Configurator: ASIs, Subraces, Speeds, Resistances, Natural Weapons, Innate Spells & Traits */}
+          {selectedRace && (() => {
+            const rp = derived.rules.raceProfile;
+            const fixedAsiParts = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[])
+              .filter(ab => (rp.fixedAsi[ab] || 0) > 0)
+              .map(ab => `+${rp.fixedAsi[ab]} ${ABILITY_LABELS[ab].abbr}`);
+            const allInnate = rp.innateSpells;
+            return (
             <div className="rounded-xl border border-amber-900/40 bg-stone-950/90 p-4 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-900 pb-2.5">
-                <div>
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-900 pb-2.5">
+                <div className="space-y-1">
                   <h3 className="font-serif text-sm font-bold text-amber-200">
-                    {selectedRace.title} Ancestry Traits &amp; Morphologies
+                    {selectedRace.title}
+                    {rp.activeSubrace ? ` (${rp.activeSubrace.name})` : ''} — Ancestry Traits &amp; Morphologies
                   </h3>
-                  <p className="text-[11px] text-stone-400">
-                    Speed: <strong className="text-stone-200">{derived.speed}</strong>
-                    {' · '}Size: <strong className="text-stone-200">{derived.rules.raceProfile.size}</strong>
-                    {derived.rules.raceProfile.darkvision ? ` · Darkvision ${derived.rules.raceProfile.darkvision} ft.` : ''}
-                    {derived.rules.raceProfile.naturalArmorBase ? ` · Natural Armor ${derived.rules.raceProfile.naturalArmorBase} + DEX` : ''}
-                    {derived.rules.raceProfile.fixedSkills.length > 0 ? ` · Auto Skills: ${derived.rules.raceProfile.fixedSkills.join(', ')}` : ''}
-                    {derived.rules.raceProfile.languages.length > 0 ? ` · Languages: ${derived.rules.raceProfile.languages.join(', ')}` : ''}
+                  <p className="text-[11px] text-stone-300">
+                    <span className="text-amber-300 font-semibold">
+                      Ability Increases:{' '}
+                      {state.asiSystem === 'flexible'
+                        ? `+2 ${ABILITY_LABELS[state.racialBonuses.primary].abbr}, +1 ${ABILITY_LABELS[state.racialBonuses.secondary].abbr} (Flexible Override)`
+                        : [
+                            ...fixedAsiParts,
+                            rp.asiChoice ? `${rp.asiChoice.label}` : ''
+                          ].filter(Boolean).join(', ') || 'None'}
+                    </span>
+                    {rp.creatureType !== 'Humanoid' ? ` · Type: ${rp.creatureType}` : ''}
+                    {' · '}Speed: <strong className="text-stone-100">{derived.speed}</strong>
+                    {' · '}Size: <strong className="text-stone-100">{rp.size}</strong>
+                    {rp.darkvision ? ` · Darkvision ${rp.darkvision} ft.` : ''}
+                    {rp.naturalArmorBase ? ` · Natural Armor ${rp.naturalArmorBase} + DEX` : ''}
+                    {rp.resistances.length > 0 ? ` · Resistances: ${rp.resistances.join(', ')}` : ''}
+                    {rp.fixedSkills.length > 0 ? ` · Skills: ${rp.fixedSkills.join(', ')}` : ''}
+                    {rp.weapons.length > 0 ? ` · Weapons: ${rp.weapons.join(', ')}` : ''}
+                    {rp.tools.length > 0 ? ` · Tools: ${rp.tools.join(', ')}` : ''}
+                    {rp.languages.length > 0 ? ` · Languages: ${rp.languages.join(', ')}` : ''}
                   </p>
-                  {derived.rules.innateSpells.length > 0 && (
-                    <p className="text-[11px] text-violet-300 mt-1">
-                      Innate Spells: {derived.rules.innateSpells.map(s => s.name).join(', ')}
+                  {rp.naturalWeapons.length > 0 && (
+                    <p className="text-[11px] text-emerald-300">
+                      Natural Weapons:{' '}
+                      {rp.naturalWeapons
+                        .map(nw => `${nw.name} (${nw.damageDice} ${nw.damageType}${nw.note ? ` · ${nw.note}` : ''})`)
+                        .join('; ')}
+                    </p>
+                  )}
+                  {allInnate.length > 0 && (
+                    <p className="text-[11px] text-violet-300">
+                      Innate Magic:{' '}
+                      {allInnate
+                        .map(s =>
+                          derived.level >= s.minLevel
+                            ? `${s.name}${s.note ? ` (${s.note})` : ''}`
+                            : `${s.name} (Unlocks Lv ${s.minLevel})`
+                        )
+                        .join(' · ')}
                     </p>
                   )}
                 </div>
+
+                {state.asiSystem === 'flexible' && (
+                  <button
+                    type="button"
+                    onClick={() => dispatch({ type: 'SET_ASI_SYSTEM', payload: 'racial' })}
+                    className="px-2.5 py-1 rounded-lg bg-amber-950/70 hover:bg-amber-900/70 border border-amber-700/70 text-[11px] font-semibold text-amber-200 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Restore Race Archive ASIs
+                  </button>
+                )}
               </div>
 
-              {derived.rules.raceProfile.subraces.length > 0 && (
+              {rp.subraces.length > 0 && (
                 <div className="space-y-2">
                   <div className="text-xs font-serif font-semibold text-stone-300">
                     Choose Subrace / Variant:
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                    {derived.rules.raceProfile.subraces.map(sub => {
-                      const active = derived.rules.raceProfile.activeSubrace?.name === sub.name;
+                    {rp.subraces.map(sub => {
+                      const active = rp.activeSubrace?.name === sub.name;
+                      const subAsiParts = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[])
+                        .filter(ab => (sub.fixedAsi[ab] || 0) > 0)
+                        .map(ab => `+${sub.fixedAsi[ab]} ${ABILITY_LABELS[ab].abbr}`);
+                      if (sub.asiChoice) {
+                        subAsiParts.push(`+${sub.asiChoice.amount} ${sub.asiChoice.allowed.map(a => ABILITY_LABELS[a].abbr).join('/')}`);
+                      }
                       return (
                         <button
+                          type="button"
                           key={sub.name}
                           onClick={() => dispatch({ type: 'SELECT_SUBRACE', payload: sub.name })}
                           className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
@@ -1116,7 +1177,14 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span className="font-serif font-bold text-xs text-stone-100">{sub.name}</span>
-                            {active && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {subAsiParts.length > 0 && (
+                                <span className="font-mono text-[10px] font-bold text-amber-300 tabular-nums">
+                                  {subAsiParts.join(', ')}
+                                </span>
+                              )}
+                              {active && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                            </div>
                           </div>
                           <p className="text-[11px] text-stone-400 mt-1">{sub.summary}</p>
                         </button>
@@ -1126,26 +1194,69 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 </div>
               )}
 
-              {derived.rules.raceProfile.skillChoice && (
-                <div className="space-y-2">
+              {state.asiSystem === 'racial' && rp.asiChoice && (
+                <div className="space-y-2 p-3 rounded-xl bg-stone-900/70 border border-amber-900/40">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-serif font-semibold text-amber-200">
-                      {derived.rules.raceProfile.skillChoice.label}
+                      {rp.asiChoice.label}
                     </span>
-                    <span className="font-mono text-[11px] text-amber-400">
-                      {(state.racialSkillChoices || []).filter(s => derived.rules.raceProfile.skillChoice!.from.includes(s)).length} / {derived.rules.raceProfile.skillChoice.count} selected
+                    <span className="font-mono text-[11px] text-amber-400 tabular-nums">
+                      {(state.racialChoiceAbilities || []).filter(a => rp.asiChoice!.allowed.includes(a)).length} / {rp.asiChoice.count} selected
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {derived.rules.raceProfile.skillChoice.from.map(sk => {
+                    {rp.asiChoice.allowed.map(ab => {
+                      const active = (state.racialChoiceAbilities || []).includes(ab);
+                      return (
+                        <button
+                          type="button"
+                          key={ab}
+                          onClick={() => {
+                            const spec = rp.asiChoice!;
+                            const current = (state.racialChoiceAbilities || []).filter(k => spec.allowed.includes(k));
+                            if (current.includes(ab)) {
+                              dispatch({ type: 'SET_RACIAL_CHOICE_ABILITIES', payload: current.filter(k => k !== ab) });
+                            } else if (current.length < spec.count) {
+                              dispatch({ type: 'SET_RACIAL_CHOICE_ABILITIES', payload: [...current, ab] });
+                            } else {
+                              dispatch({ type: 'SET_RACIAL_CHOICE_ABILITIES', payload: [...current.slice(1), ab] });
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-amber-500 text-stone-950 border-amber-400'
+                              : 'bg-stone-950 text-stone-300 border-stone-800 hover:border-amber-700'
+                          }`}
+                        >
+                          +{rp.asiChoice.amount} {ABILITY_LABELS[ab].abbr}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {rp.skillChoice && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-serif font-semibold text-amber-200">
+                      {rp.skillChoice.label}
+                    </span>
+                    <span className="font-mono text-[11px] text-amber-400 tabular-nums">
+                      {(state.racialSkillChoices || []).filter(s => rp.skillChoice!.from.includes(s)).length} / {rp.skillChoice.count} selected
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {rp.skillChoice.from.map(sk => {
                       const active = (state.racialSkillChoices || []).includes(sk);
                       return (
                         <button
+                          type="button"
                           key={sk}
                           onClick={() =>
                             dispatch({
                               type: 'TOGGLE_RACIAL_SKILL',
-                              payload: { skill: sk, max: derived.rules.raceProfile.skillChoice!.count }
+                              payload: { skill: sk, max: rp.skillChoice!.count }
                             })
                           }
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
@@ -1161,8 +1272,35 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   </div>
                 </div>
               )}
+
+              {rp.traits.length > 0 && (
+                <div className="pt-2 border-t border-stone-900 space-y-2">
+                  <div className="text-[11px] font-serif font-semibold text-stone-300">
+                    Active Ancestry &amp; Subrace Features ({rp.traits.length}):
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {rp.traits.map(tr => (
+                      <div
+                        key={`${tr.source}_${tr.name}`}
+                        className="p-2.5 rounded-lg bg-stone-900/60 border border-stone-800/80 space-y-0.5"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-serif font-bold text-stone-100">{tr.name}</span>
+                          <span className={`font-mono text-[10px] uppercase shrink-0 ${
+                            tr.source === 'subrace' ? 'text-emerald-300' : 'text-amber-400'
+                          }`}>
+                            {tr.source === 'subrace' ? (rp.activeSubrace?.name || 'Subrace') : selectedRace.title}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-stone-400 leading-snug">{tr.summary}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+            );
+          })()}
 
           <div className="flex justify-end pt-4 border-t border-stone-800">
             <button
@@ -1227,7 +1365,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               return (
                 <div
                   key={c.id}
-                  className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 ${
+                  onClick={() => dispatch({ type: 'SELECT_CLASS', payload: c.id })}
+                  className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 cursor-pointer ${
                     isSelected
                       ? 'border-amber-500 bg-amber-950/30 ring-1 ring-amber-500 shadow-md'
                       : 'border-stone-800 bg-stone-950 hover:border-stone-700'
@@ -1252,7 +1391,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
                   <div className="flex items-center justify-between pt-2 border-t border-stone-900 text-xs">
                     <button
-                      onClick={() => dispatch({ type: 'SELECT_CLASS', payload: c.id })}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        dispatch({ type: 'SELECT_CLASS', payload: c.id });
+                      }}
                       className={`font-semibold hover:underline cursor-pointer ${
                         isSelected ? 'text-amber-400' : 'text-stone-300 hover:text-white'
                       }`}
@@ -1261,7 +1404,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     </button>
 
                     <button
-                      onClick={() => openInspector(c)}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openInspector(c);
+                      }}
                       className="text-stone-400 hover:text-amber-300 flex items-center gap-1 text-[11px] transition-colors cursor-pointer"
                       title="Inspect full class features & spell progression in rulebook"
                     >
@@ -1640,7 +1787,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   return (
                     <div
                       key={sub.id}
-                      className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 ${
+                      onClick={() => dispatch({ type: 'SELECT_SUBCLASS', payload: isSelected ? null : sub.id })}
+                      className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 cursor-pointer ${
                         isSelected
                           ? 'border-amber-500 bg-amber-950/30 ring-1 ring-amber-500 shadow-md'
                           : isDeityAligned
@@ -1666,7 +1814,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
                       <div className="flex items-center justify-between pt-2 border-t border-stone-900 text-xs">
                         <button
-                          onClick={() => dispatch({ type: 'SELECT_SUBCLASS', payload: isSelected ? null : sub.id })}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dispatch({ type: 'SELECT_SUBCLASS', payload: isSelected ? null : sub.id });
+                          }}
                           className={`font-semibold hover:underline cursor-pointer ${
                             isSelected ? 'text-amber-400' : 'text-stone-300 hover:text-white'
                           }`}
@@ -1681,7 +1833,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                         </button>
 
                         <button
-                          onClick={() => openInspector(sub)}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openInspector(sub);
+                          }}
                           className="text-stone-400 hover:text-amber-300 flex items-center gap-1 text-[11px] transition-colors cursor-pointer"
                           title="Read tenets, archetype spells, and mechanics in rulebook"
                         >
@@ -1775,7 +1931,10 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 return (
                   <div
                     key={style.id}
-                    className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 ${
+                    onClick={() =>
+                      dispatch({ type: 'SELECT_FIGHTING_STYLE', payload: isSelected ? null : style.id })
+                    }
+                    className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 cursor-pointer ${
                       isSelected
                         ? 'border-emerald-500 bg-emerald-950/30 ring-1 ring-emerald-500'
                         : 'border-stone-800 bg-stone-900/60 hover:border-stone-700'
@@ -1789,9 +1948,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     </div>
                     <div className="flex items-center justify-between pt-1 border-t border-stone-800/70 text-[10px]">
                       <button
-                        onClick={() =>
-                          dispatch({ type: 'SELECT_FIGHTING_STYLE', payload: isSelected ? null : style.id })
-                        }
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          dispatch({ type: 'SELECT_FIGHTING_STYLE', payload: isSelected ? null : style.id });
+                        }}
                         className={`font-semibold hover:underline cursor-pointer ${
                           isSelected ? 'text-emerald-300' : 'text-stone-300 hover:text-white'
                         }`}
@@ -1799,7 +1960,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                         {isSelected ? 'Selected' : 'Choose Style'}
                       </button>
                       <button
-                        onClick={() => openInspector(style)}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openInspector(style);
+                        }}
                         className="text-stone-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
                       >
                         <BookOpen className="w-3 h-3" />
@@ -1861,7 +2026,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 return (
                   <div
                     key={b.id}
-                    className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 ${
+                    onClick={() => dispatch({ type: 'SELECT_BACKGROUND', payload: b.id })}
+                    className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 cursor-pointer ${
                       isSelected
                         ? 'border-amber-500 bg-amber-950/30 ring-1 ring-amber-500 shadow-md'
                         : 'border-stone-800 bg-stone-950 hover:border-stone-700'
@@ -1881,7 +2047,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
                     <div className="flex items-center justify-between pt-2 border-t border-stone-900 text-xs">
                       <button
-                        onClick={() => dispatch({ type: 'SELECT_BACKGROUND', payload: b.id })}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          dispatch({ type: 'SELECT_BACKGROUND', payload: b.id });
+                        }}
                         className={`font-semibold hover:underline cursor-pointer ${
                           isSelected ? 'text-amber-400' : 'text-stone-300 hover:text-white'
                         }`}
@@ -1890,7 +2060,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                       </button>
 
                       <button
-                        onClick={() => openInspector(b)}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openInspector(b);
+                        }}
                         className="text-stone-400 hover:text-amber-300 flex items-center gap-1 text-[11px] transition-colors cursor-pointer"
                         title="Inspect background narrative features"
                       >

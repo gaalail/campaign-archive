@@ -123,19 +123,29 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
     }
 
     case 'SELECT_RACE':
-      if (state.raceId === action.payload) return state;
+      if (state.raceId === action.payload && state.asiSystem === 'racial') return state;
+      if (state.raceId === action.payload) {
+        return {
+          ...state,
+          asiSystem: 'racial',
+          racialChoiceAbilities: []
+        };
+      }
       return {
         ...state,
         raceId: action.payload,
         subrace: null,
+        asiSystem: 'racial',
         racialChoiceAbilities: [],
         racialSkillChoices: []
       };
 
     case 'SELECT_SUBRACE':
+      if (state.subrace === action.payload && state.asiSystem === 'racial') return state;
       return {
         ...state,
         subrace: action.payload,
+        asiSystem: 'racial',
         racialChoiceAbilities: [],
         racialSkillChoices: []
       };

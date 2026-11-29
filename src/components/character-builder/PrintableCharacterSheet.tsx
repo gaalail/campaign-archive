@@ -585,13 +585,29 @@ export const PrintableCharacterSheet: React.FC<PrintableCharacterSheetProps> = (
               </div>
               <div className="p-2 space-y-1.5 text-[8px] leading-snug">
                 {selectedRace && (
-                  <div className="border-b border-gray-200 pb-1">
+                  <div className="border-b border-gray-200 pb-1 space-y-0.5">
                     <div className="font-bold uppercase text-[7.5px]">
                       Ancestry: {selectedRace.title}
                       {derived.rules.raceProfile.activeSubrace ? ` (${derived.rules.raceProfile.activeSubrace.name})` : ''}
+                      {derived.rules.raceProfile.creatureType && derived.rules.raceProfile.creatureType !== 'Humanoid'
+                        ? ` · ${derived.rules.raceProfile.creatureType}`
+                        : ''}
                       {derived.rules.raceProfile.darkvision ? ` · Darkvision ${derived.rules.raceProfile.darkvision} ft.` : ''}
                     </div>
-                    {selectedRace.traits && selectedRace.traits.length > 0 ? (
+                    {derived.rules.raceProfile.resistances.length > 0 && (
+                      <div className="text-[7.5px] text-gray-800">
+                        <strong>Resistances:</strong> {derived.rules.raceProfile.resistances.join(', ')}
+                      </div>
+                    )}
+                    {derived.rules.raceProfile.traits.length > 0 ? (
+                      <div className="space-y-0.5">
+                        {derived.rules.raceProfile.traits.map((tr) => (
+                          <div key={`${tr.source}_${tr.name}`}>
+                            <strong>{tr.name}:</strong> {tr.summary}
+                          </div>
+                        ))}
+                      </div>
+                    ) : selectedRace.traits && selectedRace.traits.length > 0 ? (
                       <div>{selectedRace.traits.join(' · ')}</div>
                     ) : selectedRace.summary ? (
                       <div>{selectedRace.summary}</div>

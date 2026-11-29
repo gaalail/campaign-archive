@@ -352,7 +352,11 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
             <ArcaneSigil className="w-4 h-4 text-amber-400 shrink-0" />
             <div>
               <h3 className="font-serif text-sm font-bold text-stone-100">
-                Ancestry Ability Increases ({selectedRace?.title || 'No Race Selected'})
+                Ancestry Ability Increases (
+                {selectedRace
+                  ? `${selectedRace.title}${rules.raceProfile.activeSubrace ? ` — ${rules.raceProfile.activeSubrace.name}` : ''}`
+                  : 'No Race Selected'}
+                )
               </h3>
               <p className="text-[11px] text-stone-400 font-sans">
                 {state.asiSystem === 'racial'
@@ -394,18 +398,25 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap gap-2 text-xs font-mono">
-                  {abilities
-                    .filter((ab) => (rules.raceProfile.fixedAsi[ab] || 0) > 0)
-                    .map((ab) => (
-                      <span
-                        key={ab}
-                        className="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/60 text-amber-300 font-bold"
-                      >
-                        +{rules.raceProfile.fixedAsi[ab]} {ABILITY_LABELS[ab].abbr} (Fixed)
-                      </span>
-                    ))}
-                </div>
+                {abilities.some((ab) => (rules.raceProfile.fixedAsi[ab] || 0) > 0) && (
+                  <div className="flex flex-wrap gap-2 text-xs font-mono">
+                    {abilities
+                      .filter((ab) => (rules.raceProfile.fixedAsi[ab] || 0) > 0)
+                      .map((ab) => (
+                        <span
+                          key={ab}
+                          className="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/60 text-amber-300 font-bold"
+                        >
+                          +{rules.raceProfile.fixedAsi[ab]} {ABILITY_LABELS[ab].abbr} (Fixed)
+                        </span>
+                      ))}
+                  </div>
+                )}
+                {!abilities.some((ab) => (rules.raceProfile.fixedAsi[ab] || 0) > 0) && !rules.raceProfile.asiChoice && (
+                  <div className="text-xs text-stone-400">
+                    This lineage does not grant fixed ability increases under archive rules.
+                  </div>
+                )}
 
                 {rules.raceProfile.asiChoice && (
                   <div className="p-3 rounded-xl bg-stone-900/70 border border-amber-900/40 space-y-2">

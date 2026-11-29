@@ -21,6 +21,7 @@ import {
   archiveDb
 } from '../utils/archiveUtils';
 import { MarkdownView, InlineContent, extractMarkdownHeadings } from './MarkdownView';
+import { getRaceRuleProfile } from './character-builder/rulesEngine';
 import { SpellCatalogue } from './SpellCatalogue';
 import { MonsterStatblock } from './MonsterStatblock';
 import { BestiaryCatalogue } from './BestiaryCatalogue';
@@ -1092,23 +1093,27 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
         )}
 
         {/* Dedicated Race Heritage Card */}
-        {isRace && (
+        {isRace && (() => {
+          const raceRuleProfile = getRaceRuleProfile(entry, null, 1);
+          const subraceDefs = raceRuleProfile.subraces;
+          return (
           <div className="bg-stone-950/90 border border-amber-900/50 rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-900/30 pb-3">
               <div className="flex items-center gap-2.5">
                 <Dna className="w-5 h-5 text-amber-400" />
                 <div className="font-fantasy text-lg font-bold text-amber-200 tracking-wide">
-                  {entry.title} Heritage & Racial Traits
+                  {entry.title} Heritage &amp; Racial Traits
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-amber-800/60 bg-amber-950/40 text-amber-300">
-                  Player Race
-                </span>
-                {entry.subraces && entry.subraces.length > 0 && (
-                  <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-emerald-900/70 bg-emerald-950/40 text-emerald-300">
-                    {entry.subraces.length} Subrace{entry.subraces.length > 1 ? 's' : ''}
-                  </span>
+              <div className="flex items-center gap-2 text-xs font-sans text-stone-300">
+                <span className="font-semibold text-amber-300">{raceRuleProfile.creatureType}</span>
+                {subraceDefs.length > 0 && (
+                  <>
+                    <span aria-hidden="true" className="text-stone-500">·</span>
+                    <span className="font-semibold text-emerald-300 tabular-nums">
+                      {subraceDefs.length} Subrace{subraceDefs.length > 1 ? 's' : ''}
+                    </span>
+                  </>
                 )}
               </div>
             </div>
@@ -1123,13 +1128,13 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
                 <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Size</dt>
                 <dd className="text-stone-200 font-sans font-medium text-xs">
-                  {entry.size || 'Medium'}
+                  {entry.size || raceRuleProfile.size || 'Medium'}
                 </dd>
               </div>
               <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
                 <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Base Speed</dt>
                 <dd className="text-emerald-300 font-sans font-semibold text-xs">
-                  {entry.speed || '30 ft.'}
+                  {entry.speed || `${raceRuleProfile.speeds.walk} ft.`}
                 </dd>
               </div>
               <div className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
@@ -1145,7 +1150,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               <div className="pt-2 border-t border-amber-900/30 space-y-2">
                 <div className="text-[11px] font-sans uppercase tracking-wider text-stone-400 font-bold flex items-center gap-1.5">
                   <ArcaneSigil className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Racial Traits & Talents (<span className="font-mono tabular-nums">{entry.traits.length}</span>)</span>
+                  <span>Racial Traits &amp; Talents (<span className="font-mono tabular-nums">{entry.traits.length}</span>)</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {entry.traits.map(trait => (
@@ -1160,27 +1165,44 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               </div>
             )}
 
-            {/* Subraces Badges if any */}
-            {entry.subraces && entry.subraces.length > 0 && (
+            {/* Subrace Lineages (from Rules Engine) */}
+            {subraceDefs.length > 0 && (
               <div className="pt-2 border-t border-amber-900/30 space-y-2">
                 <div className="text-[11px] font-sans uppercase tracking-wider text-emerald-400 font-bold flex items-center gap-1.5">
                   <Compass className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Subrace Lineages ({entry.subraces.length})</span>
+                  <span>Subrace Lineages ({subraceDefs.length})</span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {entry.subraces.map(sub => (
-                    <span
-                      key={sub}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-950/40 border border-emerald-800/40 text-emerald-200 font-sans text-xs font-semibold"
-                    >
-                      {sub}
-                    </span>
-                  ))}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {subraceDefs.map(sub => {
+                    const asiParts: string[] = Object.entries(sub.fixedAsi)
+                      .filter(([, val]) => (val || 0) > 0)
+                      .map(([k, val]) => `+${val} ${k.toUpperCase()}`);
+                    if (sub.asiChoice) {
+                      asiParts.push(`+${sub.asiChoice.amount} ${sub.asiChoice.allowed.map(a => a.toUpperCase()).join('/')}`);
+                    }
+                    return (
+                      <div
+                        key={sub.name}
+                        className="p-2.5 rounded-lg bg-emerald-950/30 border border-emerald-900/50 space-y-0.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-serif font-bold text-emerald-200 text-xs">{sub.name}</span>
+                          {asiParts.length > 0 && (
+                            <span className="font-mono text-[10px] font-bold text-amber-300 tabular-nums shrink-0">
+                              {asiParts.join(', ')}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-stone-300 leading-snug">{sub.summary}</p>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {/* Dedicated Feat Ledger Card */}
         {isFeat && (() => {

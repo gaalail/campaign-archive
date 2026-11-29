@@ -61,7 +61,9 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
                   title="Jump to Step 1: Ancestry / Race"
                   className="text-amber-200/90 hover:text-amber-100 hover:underline underline-offset-4 font-medium cursor-pointer"
                 >
-                  {selectedRace?.title || 'Choose Race'}
+                  {selectedRace
+                    ? `${selectedRace.title}${derived.rules.raceProfile.activeSubrace ? ` (${derived.rules.raceProfile.activeSubrace.name})` : ''}`
+                    : 'Choose Race'}
                 </button>
                 <span aria-hidden="true" className="text-stone-400">·</span>
                 <button
@@ -147,6 +149,9 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
               {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[]).map((ability) => {
                 const score = derived.finalAbilities[ability];
                 const mod = derived.modifiers[ability];
+                const totalBonus =
+                  (derived.rules.abilityBonuses.racial[ability] || 0) +
+                  (derived.rules.abilityBonuses.feats[ability] || 0);
                 const isProfSave = derived.savingThrows[ability]?.proficient;
                 const isPrimary = selectedClass?.frontmatter?.primary_ability?.toLowerCase()?.includes(ability) ||
                                   selectedClass?.frontmatter?.primary_stat?.toLowerCase()?.includes(ability);
@@ -168,10 +173,18 @@ export const CharacterHud: React.FC<CharacterHudProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-sm md:text-base font-mono font-bold text-stone-100">
-                      {score}
+                    <div className="text-sm md:text-base font-mono font-bold tabular-nums text-stone-100 flex items-baseline justify-center gap-1">
+                      <span>{score}</span>
+                      {totalBonus > 0 && (
+                        <span
+                          className="text-[10px] font-mono text-emerald-400 font-semibold"
+                          title={`Includes +${totalBonus} from Ancestry & Feats`}
+                        >
+                          +{totalBonus}
+                        </span>
+                      )}
                     </div>
-                    <div className={`text-[11px] md:text-xs font-mono font-semibold ${
+                    <div className={`text-[11px] md:text-xs font-mono font-semibold tabular-nums ${
                       mod >= 0 ? 'text-amber-400' : 'text-stone-400'
                     }`}>
                       {formatModifier(mod)}

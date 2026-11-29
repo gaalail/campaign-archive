@@ -29,6 +29,20 @@ export interface SkillChoiceSpec {
   label: string;
 }
 
+export interface RacialTraitSpec {
+  name: string;
+  summary: string;
+  source: 'race' | 'subrace';
+}
+
+export interface NaturalWeaponSpec {
+  name: string;
+  damageDice: string;
+  damageType: string;
+  abilityMode: 'str' | 'dex' | 'finesse';
+  note?: string;
+}
+
 export interface SubraceDefinition {
   name: string;
   summary: string;
@@ -40,6 +54,11 @@ export interface SubraceDefinition {
   weapons?: string[];
   tools?: string[];
   hpPerLevel?: number;
+  darkvision?: number | null;
+  speeds?: Partial<SpeedProfile>;
+  resistances?: string[];
+  naturalWeapons?: NaturalWeaponSpec[];
+  traits?: Omit<RacialTraitSpec, 'source'>[];
   innateSpells?: { name: string; minLevel: number; ability?: string; note?: string }[];
   grantsBonusFeat?: number;
 }
@@ -48,11 +67,15 @@ export interface RaceRuleProfile {
   raceTitle: string;
   subraces: SubraceDefinition[];
   activeSubrace: SubraceDefinition | null;
+  creatureType: string;
   fixedAsi: Partial<AbilityScores>;
   asiChoice: AsiChoiceSpec | null;
   size: string;
   speeds: SpeedProfile;
   darkvision: number | null;
+  resistances: string[];
+  naturalWeapons: NaturalWeaponSpec[];
+  traits: RacialTraitSpec[];
   languages: string[];
   fixedSkills: string[];
   skillChoice: SkillChoiceSpec | null;
@@ -250,6 +273,7 @@ export function getRaceRuleProfile(
   const lower = title.toLowerCase();
 
   let subraces: SubraceDefinition[] = [];
+  let creatureType = 'Humanoid';
   let fixedAsi: Partial<AbilityScores> = {};
   let asiChoice: AsiChoiceSpec | null = null;
   let size = raceEntry?.size || 'Medium';
@@ -263,22 +287,67 @@ export function getRaceRuleProfile(
   let tools: string[] = [];
   let hpPerLevel = 0;
   let naturalArmorBase: number | null = null;
+  let resistances: string[] = [];
+  let naturalWeapons: NaturalWeaponSpec[] = [];
+  let traits: RacialTraitSpec[] = [];
   let innateSpells: { name: string; minLevel: number; ability?: string; note?: string }[] = [];
   let grantsBonusFeat = 0;
 
+  const pushRaceTraits = (list: Omit<RacialTraitSpec, 'source'>[]) => {
+    traits.push(...list.map((t) => ({ ...t, source: 'race' as const })));
+  };
+
   if (lower === 'aengel') {
+    creatureType = 'Celestial';
     fixedAsi = { str: 1, con: 1, cha: 1 };
     speeds = { walk: 30, fly: 30 };
     languages = ['Common', 'Celestial', '+1 Choice'];
+    pushRaceTraits([
+      {
+        name: 'Aengelic Infusion',
+        summary: 'Weapon and spell hits deal +1d4 radiant damage (+1d8 at 11th, +2d8 at 20th level).',
+      },
+      {
+        name: 'Dimmed Resistance',
+        summary: '1/long rest: reroll a failed saving throw against a spell or magical effect (must take second roll).',
+      },
+      { name: 'Celestial Heritage', summary: 'Creature type is Celestial; flying speed 30 ft.' },
+    ]);
   } else if (lower === 'cnidaran') {
     fixedAsi = { con: 1 };
     speeds = { walk: 30, swim: 30 };
     languages = ['Common', '+1 Choice'];
+    pushRaceTraits([
+      { name: 'Amphibious', summary: 'Can breathe air and water; 30 ft. swimming speed.' },
+    ]);
     subraces = [
       {
         name: 'Nematocyst',
         summary: '+1 DEX, +1 CON · 1d4 finesse natural weapon + poison resistance & paralyzing neurotoxin',
         fixedAsi: { dex: 1, con: 1 },
+        resistances: ['Poison'],
+        naturalWeapons: [
+          {
+            name: 'Nematocyst Appendage',
+            damageDice: '1d4',
+            damageType: 'piercing (finesse natural weapon)',
+            abilityMode: 'finesse',
+          },
+        ],
+        traits: [
+          {
+            name: 'Nematocyst Natural Weapon',
+            summary: 'Barbed finesse natural weapon dealing 1d4 + STR or DEX piercing damage.',
+          },
+          {
+            name: 'Neurotoxin',
+            summary: 'Bonus action (PB/long rest): coat weapon or inject on hit; target makes CON save (DC 8 + CON + PB) or is paralyzed until start of your next turn.',
+          },
+          {
+            name: 'Toxic Adaptation',
+            summary: 'Resistance to poison damage and advantage on saving throws against being poisoned.',
+          },
+        ],
       },
       {
         name: 'Shimmerskin',
@@ -286,12 +355,23 @@ export function getRaceRuleProfile(
         fixedAsi: { cha: 2 },
         innateSpells: [
           { name: 'Minor Illusion', minLevel: 1, ability: 'CHA' },
-          { name: 'Charm Person', minLevel: 3, ability: 'CHA' },
-          { name: 'Suggestion', minLevel: 5, ability: 'CHA' },
+          { name: 'Charm Person', minLevel: 3, ability: 'CHA', note: '1/long rest, no S/M' },
+          { name: 'Suggestion', minLevel: 5, ability: 'CHA', note: '1/long rest, no S/M' },
+        ],
+        traits: [
+          {
+            name: 'Shimmerskin',
+            summary: 'Bonus action (1/long rest): shimmer for 10 minutes to gain advantage on all Charisma checks.',
+          },
+          {
+            name: 'Hypnotic Phosphorescence',
+            summary: 'Minor Illusion cantrip; Charm Person (Lv 3) and Suggestion (Lv 5) 1/long rest via CHA (no somatic/material components).',
+          },
         ],
       },
     ];
   } else if (lower === 'cyclopian') {
+    creatureType = 'Humanoid (Aberration)';
     fixedAsi = { int: 2 };
     asiChoice = {
       id: 'race_cyclopian',
@@ -309,23 +389,59 @@ export function getRaceRuleProfile(
       from: ['Arcana', 'History', 'Insight', 'Investigation', 'Medicine', 'Perception', 'Religion', 'Stealth'],
       label: 'Knowledge Seeker (choose 2)',
     };
+    pushRaceTraits([
+      {
+        name: 'Savant of Secrets',
+        summary: 'Action (1/long rest): 1-minute cyclotrance granting advantage on Perception, Investigation, and Insight checks.',
+      },
+      {
+        name: 'Thought for Food',
+        summary: 'Discovering significant new information halves rations needed and grants advantage on CON saves until next long rest.',
+      },
+      { name: 'Top Shelf', summary: 'Climbing speed 20 ft.' },
+    ]);
   } else if (lower === 'dragonborn') {
     fixedAsi = { str: 2, cha: 1 };
     speeds = { walk: 30 };
     darkvision = null;
     languages = ['Common', 'Draconic'];
+    resistances = ['Draconic Ancestry Type'];
+    pushRaceTraits([
+      {
+        name: 'Draconic Ancestry & Resistance',
+        summary: 'Choose a dragon lineage for elemental damage resistance and breath shape.',
+      },
+      {
+        name: 'Breath Weapon',
+        summary: 'Action (1/short rest): 2d6 elemental damage (3d6 Lv 6, 4d6 Lv 11, 5d6 Lv 16), save DC 8 + CON + PB.',
+      },
+    ]);
   } else if (lower === 'dwarf') {
     fixedAsi = { con: 2 };
     speeds = { walk: 25 };
     languages = ['Common', 'Dwarvish'];
     weapons = ['Battleaxe', 'Handaxe', 'Light Hammer', 'Warhammer'];
     tools = ["Artisan's Tools (Smith's / Brewer's / Mason's)"];
+    resistances = ['Poison'];
+    pushRaceTraits([
+      {
+        name: 'Dwarven Resilience',
+        summary: 'Resistance to poison damage and advantage on saving throws against poison.',
+      },
+      {
+        name: 'Stonecunning',
+        summary: 'Double proficiency bonus on History checks related to the origin of stonework.',
+      },
+    ]);
     subraces = [
       {
         name: 'Hill Dwarf',
         summary: '+1 WIS · Dwarven Toughness (+1 Max HP per level)',
         fixedAsi: { wis: 1 },
         hpPerLevel: 1,
+        traits: [
+          { name: 'Dwarven Toughness', summary: 'Maximum hit points increase by +1 at every level.' },
+        ],
       },
     ];
   } else if (lower === 'elf') {
@@ -333,6 +449,14 @@ export function getRaceRuleProfile(
     speeds = { walk: 30 };
     languages = ['Common', 'Elvish'];
     fixedSkills = ['Perception'];
+    pushRaceTraits([
+      {
+        name: 'Fey Ancestry',
+        summary: 'Advantage on saving throws against being charmed; magic cannot put you to sleep.',
+      },
+      { name: 'Trance', summary: 'Meditate 4 hours daily for the benefits of 8 hours of sleep.' },
+      { name: 'Keen Senses', summary: 'Proficiency in Perception.' },
+    ]);
     subraces = [
       {
         name: 'High Elf',
@@ -341,6 +465,16 @@ export function getRaceRuleProfile(
         weapons: ['Longsword', 'Shortsword', 'Shortbow', 'Longbow'],
         languages: ['+1 Extra Language'],
         innateSpells: [{ name: '1 Wizard Cantrip (High Elf)', minLevel: 1, ability: 'INT' }],
+        traits: [
+          {
+            name: 'Elf Weapon Training',
+            summary: 'Proficiency with longsword, shortsword, shortbow, and longbow.',
+          },
+          {
+            name: 'High Elf Cantrip',
+            summary: 'Know 1 Wizard cantrip of your choice (Intelligence is spellcasting ability).',
+          },
+        ],
       },
     ];
   } else if (lower === 'gnome') {
@@ -348,12 +482,28 @@ export function getRaceRuleProfile(
     size = 'Small';
     speeds = { walk: 25 };
     languages = ['Common', 'Gnomish'];
+    pushRaceTraits([
+      {
+        name: 'Gnome Cunning',
+        summary: 'Advantage on all Intelligence, Wisdom, and Charisma saving throws against magic.',
+      },
+    ]);
     subraces = [
       {
         name: 'Rock Gnome',
         summary: "+1 CON · Tinker's Tools & Artificer's Lore",
         fixedAsi: { con: 1 },
         tools: ["Tinker's Tools"],
+        traits: [
+          {
+            name: "Artificer's Lore",
+            summary: 'Add twice proficiency bonus to History checks on magic items, alchemy, or tech.',
+          },
+          {
+            name: 'Tinker',
+            summary: "Proficiency with Tinker's Tools; build Tiny clockwork toys, lighters, or music boxes.",
+          },
+        ],
       },
     ];
   } else if (lower === 'gobboc') {
@@ -371,12 +521,39 @@ export function getRaceRuleProfile(
     darkvision = null;
     languages = ['Common', '+1 Choice'];
     innateSpells = [{ name: 'Polymorph (Chicken Form, 1/long rest)', minLevel: 1, ability: 'CHA' }];
+    pushRaceTraits([
+      {
+        name: "Coward's Creed",
+        summary: 'After hitting with a melee attack, take the Disengage action as a bonus action.',
+      },
+      { name: 'Feathered', summary: 'Take only half damage from falling.' },
+      {
+        name: 'Headless Chicken',
+        summary: 'When dropped to 0 HP (not killed outright), move up to your speed without provoking opportunity attacks before falling unconscious.',
+      },
+      {
+        name: 'Commune with Fowl Folk',
+        summary: 'Communicate simple ideas to feathered beasts/monstrosities with advantage on CHA checks to influence them.',
+      },
+    ]);
   } else if (lower === 'golynn') {
     fixedAsi = { con: 2, str: 1 };
     speeds = { walk: 30, burrow: 15 };
     darkvision = null;
     languages = ['Common', 'Terran'];
     naturalArmorBase = 13;
+    pushRaceTraits([
+      { name: 'Natural Armor', summary: 'Unarmored or minimum AC equals 13 + DEX (shields apply).' },
+      { name: 'Powerful Build', summary: 'Count as one size larger for carry weight, push, drag, and lift.' },
+      {
+        name: 'Drill Dervish',
+        summary: 'Burrowing beneath a Large or smaller creature forces a STR save (DC 8 + STR + PB) or knocks it prone.',
+      },
+      {
+        name: 'Tremorsense',
+        summary: '5 ft. tremorsense on shared ground; extend to 20 ft. until end of next turn as an action.',
+      },
+    ]);
   } else if (lower === 'half-elf') {
     fixedAsi = { cha: 2 };
     asiChoice = {
@@ -395,22 +572,51 @@ export function getRaceRuleProfile(
       from: ALL_SKILL_NAMES,
       label: 'Skill Versatility (choose 2)',
     };
+    pushRaceTraits([
+      {
+        name: 'Fey Ancestry',
+        summary: 'Advantage on saving throws against being charmed; magic cannot put you to sleep.',
+      },
+      { name: 'Skill Versatility', summary: 'Proficiency in two skills of your choice.' },
+    ]);
   } else if (lower === 'half-orc') {
     fixedAsi = { str: 2, con: 1 };
     speeds = { walk: 30 };
     languages = ['Common', 'Orc'];
     fixedSkills = ['Intimidation'];
+    pushRaceTraits([
+      {
+        name: 'Relentless Endurance',
+        summary: '1/long rest: when reduced to 0 HP but not killed outright, drop to 1 HP instead.',
+      },
+      {
+        name: 'Savage Attacks',
+        summary: 'On a melee critical hit, roll one weapon damage die one additional time.',
+      },
+      { name: 'Menacing', summary: 'Proficiency in Intimidation.' },
+    ]);
   } else if (lower === 'halfling') {
     fixedAsi = { dex: 2 };
     size = 'Small';
     speeds = { walk: 25 };
     darkvision = null;
     languages = ['Common', 'Halfling'];
+    pushRaceTraits([
+      { name: 'Lucky', summary: 'Reroll 1s on any d20 attack roll, ability check, or saving throw.' },
+      { name: 'Brave', summary: 'Advantage on saving throws against being frightened.' },
+      { name: 'Halfling Nimbleness', summary: 'Move through the space of any creature larger than you.' },
+    ]);
     subraces = [
       {
         name: 'Lightfoot Halfling',
         summary: '+1 CHA · Naturally Stealthy behind larger creatures',
         fixedAsi: { cha: 1 },
+        traits: [
+          {
+            name: 'Naturally Stealthy',
+            summary: 'Attempt to hide even when obscured only by a creature at least one size larger.',
+          },
+        ],
       },
     ];
   } else if (lower === 'human') {
@@ -422,6 +628,9 @@ export function getRaceRuleProfile(
         name: 'Standard Human',
         summary: '+1 to all six ability scores (STR, DEX, CON, INT, WIS, CHA)',
         fixedAsi: { str: 1, dex: 1, con: 1, int: 1, wis: 1, cha: 1 },
+        traits: [
+          { name: 'Human Versatility', summary: 'All six ability scores increase by +1.' },
+        ],
       },
       {
         name: 'Variant Human',
@@ -442,6 +651,12 @@ export function getRaceRuleProfile(
           label: 'Variant Human Skill (choose 1)',
         },
         grantsBonusFeat: 1,
+        traits: [
+          {
+            name: 'Variant Human Lineage',
+            summary: '+1 to two different ability scores, proficiency in 1 skill, and 1 bonus Feat at 1st level.',
+          },
+        ],
       },
     ];
   } else if (lower === 'light-touched') {
@@ -449,16 +664,37 @@ export function getRaceRuleProfile(
     speeds = { walk: 30 };
     darkvision = null;
     languages = ['Common', '+1 Choice'];
+    resistances = ['Radiant'];
     innateSpells = [
       { name: 'Dancing Lights', minLevel: 1, ability: 'CHA' },
       { name: 'Light', minLevel: 1, ability: 'CHA' },
       { name: 'Daylight (1/day)', minLevel: 5, ability: 'CHA' },
     ];
+    pushRaceTraits([
+      {
+        name: 'Glowing Bodies',
+        summary: 'Resistance to radiant damage; glowing birthmark sheds light unless covered (Stealth disadvantage in darkness if uncovered).',
+      },
+      {
+        name: 'Radiant Form',
+        summary: 'Bonus action (1/short rest): until end of next turn, gain radiant immunity, resistance to nonmagical B/P/S, and squeeze through 1-inch spaces.',
+      },
+      {
+        name: 'Strangers to Darkness',
+        summary: 'Suffers exhaustion & -1 Max HP per day after 3 consecutive days without daylight.',
+      },
+    ]);
     subraces = [
       {
         name: 'Goldenborn',
         summary: '+1 CON · Wrath of the Light (+1d4 to +1d10 radiant melee damage)',
         fixedAsi: { con: 1 },
+        traits: [
+          {
+            name: 'Wrath of the Light',
+            summary: 'Bonus action (1/short rest): melee attacks deal +1d4 radiant for 1 min (+1d6 Lv 6, +1d8 Lv 12, +1d10 Lv 18; maximized in Radiant Form).',
+          },
+        ],
       },
       {
         name: 'Iridescent Ones',
@@ -479,6 +715,12 @@ export function getRaceRuleProfile(
           label: 'Social Beings (Insight or Persuasion)',
         },
         tools: ["Artisan's Tool (Choice)"],
+        traits: [
+          {
+            name: 'Prismatic & Social Beings',
+            summary: 'Shift glowing color as a bonus action; proficiency in 1 artisan tool and Insight or Persuasion.',
+          },
+        ],
       },
       {
         name: 'Silver Born',
@@ -492,12 +734,29 @@ export function getRaceRuleProfile(
           distinct: true,
           label: 'Silver Born +1 (WIS or INT)',
         },
+        traits: [
+          {
+            name: 'Radiant Magic',
+            summary: 'Convert any damaging spell to radiant damage; +1 spell save DC for naturally radiant spells.',
+          },
+        ],
       },
     ];
   } else if (lower === 'lotol') {
     fixedAsi = { wis: 2, con: 1 };
     speeds = { walk: 30, notes: ['Adaptive Polymorphism (swim 30 ft. or climb 30 ft. option)'] };
     languages = ['Common', 'Aquan'];
+    pushRaceTraits([
+      {
+        name: 'Oblivious',
+        summary: 'Advantage on Wisdom saving throws against being charmed, frightened, or madness.',
+      },
+      { name: 'Slippery Skin', summary: 'Advantage on checks and saves to escape a grapple.' },
+      {
+        name: 'Adaptive Polymorphism',
+        summary: 'Manifest swim 30 ft. + gills, climb 30 ft., Darkvision 60 ft., or Shocking Skin mucus.',
+      },
+    ]);
   } else if (lower === 'mycelian') {
     fixedAsi = { con: 2 };
     asiChoice = {
@@ -517,6 +776,25 @@ export function getRaceRuleProfile(
       from: ALL_SKILL_NAMES,
       label: 'Muscle Memory (up to 2 skills/tools)',
     };
+    resistances = ['Choice (Acid / Cold / Fire / Lightning / Poison)'];
+    naturalWeapons = [
+      {
+        name: 'Fungal Tendrils',
+        damageDice: '1d6',
+        damageType: 'bludgeoning/piercing/slashing (natural weapon)',
+        abilityMode: 'str',
+      },
+    ];
+    pushRaceTraits([
+      {
+        name: 'Symbiotic Assimilation',
+        summary: 'Choose host adaptations: elemental resistance, Darkvision 60 ft., 1d6 natural weapon, or 2 skills/tools.',
+      },
+      {
+        name: 'Spore Spray & Insporeation',
+        summary: 'Reaction spore burst when hit within 10 ft.; bolster allies via fungal spores.',
+      },
+    ]);
   } else if (lower === 'ombrask') {
     fixedAsi = { dex: 2 };
     asiChoice = {
@@ -531,14 +809,32 @@ export function getRaceRuleProfile(
     speeds = { walk: 30 };
     languages = ['Common (written)', 'Undercommon (written)'];
     fixedSkills = ['Stealth'];
+    resistances = ['Radiant'];
     innateSpells = [{ name: 'Invisibility (1/long rest)', minLevel: 5, ability: 'CON' }];
+    pushRaceTraits([
+      {
+        name: 'Lightbender',
+        summary: 'Resistance to radiant damage and advantage on saving throws against being blinded.',
+      },
+      { name: 'Trackless', summary: 'Leave no footprints; proficiency in Stealth.' },
+      { name: 'Voice Thief', summary: 'Store and mimic up to PB stolen voices.' },
+    ]);
   } else if (lower === 'oozekin') {
     fixedAsi = { con: 2, str: 1 };
     size = 'Medium / Small';
     speeds = { walk: 30, notes: ['Cube 20 ft. / Puddle climb 20 ft.'] };
     languages = ['Common', 'Primordial (Aquan)'];
+    resistances = ['Acid'];
     innateSpells = [{ name: 'Acid Splash', minLevel: 1, ability: 'CON' }];
+    pushRaceTraits([
+      { name: 'Acidic Flesh', summary: 'Resistance to acid damage; know the Acid Splash cantrip (CON).' },
+      {
+        name: 'Reshapeable',
+        summary: 'Shift between humanoid, Gelatinous Cube form, and fluid Puddle form (20 ft. climb, 1-inch squeeze).',
+      },
+    ]);
   } else if (lower === 'opteran') {
+    creatureType = 'Humanoid / Fey';
     fixedAsi = { cha: 2 };
     asiChoice = {
       id: 'race_opteran',
@@ -552,18 +848,54 @@ export function getRaceRuleProfile(
     speeds = level >= 5 ? { walk: 30, fly: 20, notes: ['Fly 20 ft. (no medium/heavy armor)'] } : { walk: 25 };
     darkvision = null;
     languages = ['Common', 'Sylvan'];
+    if (level < 5) {
+      pushRaceTraits([
+        { name: 'Many-Footed (Larval)', summary: 'Advantage on checks and saves against being knocked prone or moved.' },
+        {
+          name: 'String Shot (Larval)',
+          summary: 'Action (PB/short rest): web target within 15 ft. (DEX save DC 8 + CHA + PB or restrained).',
+        },
+      ]);
+    } else {
+      pushRaceTraits([
+        { name: 'Flight (Adult Lv 5+)', summary: '20 ft. flying speed while not wearing medium or heavy armor.' },
+        {
+          name: 'Radiant Wings (Adult Lv 5+)',
+          summary: 'Advantage on CHA checks to influence/persuade/perform for creatures that see your wings; shed light as bonus action.',
+        },
+      ]);
+    }
   } else if (lower === 'peri') {
+    creatureType = 'Fey';
     fixedAsi = { cha: 2 };
     speeds = { walk: 30 };
     languages = ['Common', 'Elvish', 'Sylvan'];
     fixedSkills = ['Insight', 'Perception'];
     tools = ["Teamaker's Tools", "1 Artisan's Tool"];
+    pushRaceTraits([
+      { name: 'Fey Endurance', summary: 'Advantage on saving throws against spells and other magical effects.' },
+      {
+        name: 'Tea Expert',
+        summary: "Proficiency with teamaker's tools + 1 artisan tool; detect poisons by aroma.",
+      },
+      { name: 'Empathy & Marked Senses', summary: 'Proficiency in Insight and Perception.' },
+    ]);
     subraces = [
       {
         name: 'Curiosity Peri',
         summary: '+1 INT · Eidetic recall & Comprehend Languages (1/short rest)',
         fixedAsi: { int: 1 },
         innateSpells: [{ name: 'Comprehend Languages (1/short rest)', minLevel: 1 }],
+        traits: [
+          {
+            name: 'Truthful Memory',
+            summary: '1/minute: make a Perception check on something perceived within the last minute.',
+          },
+          {
+            name: 'Shared Tongue',
+            summary: 'Cast Comprehend Languages 1/short or long rest.',
+          },
+        ],
       },
       {
         name: 'Love Peri',
@@ -571,12 +903,26 @@ export function getRaceRuleProfile(
         fixedAsi: { wis: 1 },
         fixedSkills: ['Performance'],
         innateSpells: [{ name: 'Charm Person (1/short rest)', minLevel: 1, ability: 'CHA' }],
+        traits: [
+          { name: 'Aesthetic of Good', summary: 'Proficiency in Performance.' },
+          {
+            name: 'Charming Glamor',
+            summary: 'Cast Charm Person 1/short or long rest (CHA).',
+          },
+        ],
       },
       {
         name: 'Valor Peri',
         summary: '+1 STR · Proficiency with Greataxe, Greatsword, Longbow & Maul',
         fixedAsi: { str: 1 },
         weapons: ['Greataxe', 'Greatsword', 'Longbow', 'Maul'],
+        traits: [
+          { name: 'Brave', summary: 'Advantage on saving throws against being frightened.' },
+          {
+            name: 'Tests of Bravery',
+            summary: 'Proficiency with greataxe, greatsword, longbow, and maul.',
+          },
+        ],
       },
     ];
   } else if (lower === 'rakin') {
@@ -584,11 +930,22 @@ export function getRaceRuleProfile(
     size = 'Small';
     speeds = { walk: 30, climb: 30 };
     languages = ['Common', '+1 Choice'];
+    pushRaceTraits([
+      { name: 'Keen Climber', summary: 'Small size with 30 ft. walking and 30 ft. climbing speed.' },
+    ]);
     subraces = [
       {
         name: 'Urkin (Raccoon-Kin)',
-        summary: 'Sleight of Hand or Stealth proficiency · Thieves’ Cant · Nimble Dodge',
+        summary: "+1 INT or CHA · Sleight of Hand or Stealth · Thieves' Cant · Nimble Dodge",
         fixedAsi: {},
+        asiChoice: {
+          id: 'race_urkin',
+          count: 1,
+          amount: 1,
+          allowed: ['int', 'cha'],
+          distinct: true,
+          label: 'Urkin +1 (INT or CHA)',
+        },
         skillChoice: {
           id: 'race_urkin_skill',
           count: 1,
@@ -596,16 +953,54 @@ export function getRaceRuleProfile(
           label: 'Urkin Skill (Sleight of Hand or Stealth)',
         },
         languages: ["Thieves' Cant"],
+        traits: [
+          {
+            name: 'Urban Infiltrator',
+            summary: "Proficiency in Sleight of Hand or Stealth; learn Thieves' Cant.",
+          },
+          {
+            name: 'Nimble Dodge',
+            summary: 'Reaction (1/short rest): advantage on a DEX save for half damage, then move up to your speed without opportunity attacks.',
+          },
+        ],
       },
       {
         name: 'Posskin (Possum-Kin)',
-        summary: 'Poison resistance & Play Dead reaction',
-        fixedAsi: {},
+        summary: '+1 CON · Sharp Jaws (1d6) · Poison resistance & Play Dead reaction',
+        fixedAsi: { con: 1 },
+        resistances: ['Poison'],
+        naturalWeapons: [
+          {
+            name: 'Sharp Jaws',
+            damageDice: '1d6',
+            damageType: 'piercing/slashing (bite)',
+            abilityMode: 'str',
+          },
+        ],
+        traits: [
+          { name: 'Sharp Jaws', summary: 'Bite natural weapon dealing 1d6 + STR piercing or slashing damage.' },
+          {
+            name: "Scavenger's Constitution",
+            summary: 'Resistance to poison damage and advantage on saves against poison and disease.',
+          },
+          {
+            name: 'Play Dead',
+            summary: 'Reaction (1/short rest) when reduced to half HP or lower: feign death for 1 hour with resistance to all damage except psychic.',
+          },
+        ],
       },
       {
         name: 'Tanukin (Tanuki-Kin)',
-        summary: 'Deception or Persuasion proficiency · Minor Illusion, Disguise Self (Lv3), Alter Self (Lv5)',
+        summary: '+1 WIS or CHA · Deception or Persuasion · Minor Illusion, Disguise Self (Lv3), Alter Self (Lv5)',
         fixedAsi: {},
+        asiChoice: {
+          id: 'race_tanukin',
+          count: 1,
+          amount: 1,
+          allowed: ['wis', 'cha'],
+          distinct: true,
+          label: 'Tanukin +1 (WIS or CHA)',
+        },
         skillChoice: {
           id: 'race_tanukin_skill',
           count: 1,
@@ -614,12 +1009,21 @@ export function getRaceRuleProfile(
         },
         innateSpells: [
           { name: 'Minor Illusion', minLevel: 1, ability: 'CHA/WIS' },
-          { name: 'Disguise Self', minLevel: 3, ability: 'CHA/WIS' },
-          { name: 'Alter Self', minLevel: 5, ability: 'CHA/WIS' },
+          { name: 'Disguise Self', minLevel: 3, ability: 'CHA/WIS', note: '1/long rest' },
+          { name: 'Alter Self', minLevel: 5, ability: 'CHA/WIS', note: '1/long rest' },
+        ],
+        traits: [
+          { name: 'Silver Tongue', summary: 'Proficiency in Deception or Persuasion.' },
+          { name: 'Wild Speech', summary: 'Communicate simple ideas with Small or smaller beasts.' },
+          {
+            name: 'Tanukin Magic',
+            summary: 'Minor Illusion cantrip; Disguise Self (Lv 3) & Alter Self (Lv 5) 1/long rest (CHA or WIS).',
+          },
         ],
       },
     ];
   } else if (lower === 'redeemed fiend') {
+    creatureType = 'Fiend (Holy Pact)';
     fixedAsi = { wis: 2 };
     speeds = { walk: 30 };
     skillChoice = {
@@ -628,12 +1032,45 @@ export function getRaceRuleProfile(
       from: ALL_SKILL_NAMES,
       label: "Fiend's Lifestyle (choose 2 skills)",
     };
+    pushRaceTraits([
+      {
+        name: 'Holy Pact & Fiendish Heritage',
+        summary: 'Treated as Humanoid for beneficial spells; advantage on saves against being charmed and frightened.',
+      },
+      {
+        name: 'Unpopular',
+        summary: 'Disadvantage on Persuasion checks with suspicious commonfolk while in true form.',
+      },
+    ]);
     subraces = [
       {
         name: 'Redeemed Succubus/Incubus',
-        summary: '+1 CHA · Invigorating Kiss & Shapechanger · Common + Abyssal/Infernal',
+        summary: "+1 CHA · Demon's Claws (1d6) · Invigorating Kiss & Shapechanger · Common + Abyssal/Infernal",
         fixedAsi: { cha: 1 },
         languages: ['Common', 'Abyssal or Infernal'],
+        naturalWeapons: [
+          {
+            name: "Demon's Claws",
+            damageDice: '1d6',
+            damageType: 'slashing (claws)',
+            abilityMode: 'str',
+          },
+        ],
+        traits: [
+          { name: "Demon's Claws", summary: 'Bonus action: manifest 1d6 slashing claws in true form.' },
+          {
+            name: "Fiend's Wings",
+            summary: 'Double jump distance; glide 60 ft./round with no falling damage.',
+          },
+          {
+            name: 'Invigorating Kiss',
+            summary: 'Action: kiss a creature to heal CHA mod HP (min 1; 1/long rest per target).',
+          },
+          {
+            name: 'Shapechanger',
+            summary: 'Action (1/short rest): polymorph into Small or Medium humanoid or true form.',
+          },
+        ],
       },
       {
         name: 'Redeemed Chain Devil',
@@ -648,6 +1085,25 @@ export function getRaceRuleProfile(
           label: 'Chain Devil +1 (STR or CON)',
         },
         languages: ['Common', 'Infernal'],
+        naturalWeapons: [
+          {
+            name: "Devil's Chains",
+            damageDice: '1d8',
+            damageType: 'slashing (reach 10 ft., finesse, grapple)',
+            abilityMode: 'finesse',
+          },
+        ],
+        traits: [
+          {
+            name: "Devil's Chains",
+            summary: 'Simple melee weapon with reach and finesse dealing 1d8 slashing + grapple (DC 8 + STR + PB).',
+          },
+          { name: "Devil's Eyes", summary: "Magical darkness doesn't impede your darkvision." },
+          {
+            name: 'Heartening Mask',
+            summary: 'Bonus action (1/short rest): grant ally within 30 ft. advantage on next save or repeat save against ongoing effect.',
+          },
+        ],
       },
     ];
   } else if (lower === 'stranger') {
@@ -662,15 +1118,33 @@ export function getRaceRuleProfile(
     };
     speeds = { walk: 30 };
     languages = ['Common', 'Abyssal', 'Infernal', '+1 Choice'];
+    pushRaceTraits([
+      {
+        name: 'Voice of Thunder',
+        summary: 'Advantage on Charisma (Intimidation) checks when using your crackling thunderous voice.',
+      },
+      {
+        name: 'Curse and Strength',
+        summary: 'Roll or pick 1 ancestral Strength and 1 ancestral Curse; Medicine checks to stabilize you have disadvantage.',
+      },
+    ]);
   } else if (lower === 'tiefling') {
     fixedAsi = { int: 1, cha: 2 };
     speeds = { walk: 30 };
     languages = ['Common', 'Infernal'];
+    resistances = ['Fire'];
     innateSpells = [
       { name: 'Thaumaturgy', minLevel: 1, ability: 'CHA' },
       { name: 'Hellish Rebuke (2nd-lvl, 1/long rest)', minLevel: 3, ability: 'CHA' },
       { name: 'Darkness (1/long rest)', minLevel: 5, ability: 'CHA' },
     ];
+    pushRaceTraits([
+      { name: 'Hellish Resistance', summary: 'Resistance to fire damage.' },
+      {
+        name: 'Infernal Legacy',
+        summary: 'Thaumaturgy cantrip; Hellish Rebuke (Lv 3) & Darkness (Lv 5) 1/long rest (CHA).',
+      },
+    ]);
   } else if (raceEntry) {
     // Fallback generic markdown parser for future homebrew races added to the archive
     const asiMatch = body.match(/\*\*Ability [Ss]core [Ii]ncrease:?\*\*\s*([^\n]+)/i);
@@ -706,6 +1180,13 @@ export function getRaceRuleProfile(
     if (activeSubrace.weapons) weapons = [...new Set([...weapons, ...activeSubrace.weapons])];
     if (activeSubrace.tools) tools = [...new Set([...tools, ...activeSubrace.tools])];
     if (activeSubrace.hpPerLevel) hpPerLevel += activeSubrace.hpPerLevel;
+    if (activeSubrace.darkvision !== undefined) darkvision = activeSubrace.darkvision;
+    if (activeSubrace.speeds) speeds = { ...speeds, ...activeSubrace.speeds };
+    if (activeSubrace.resistances) resistances = [...new Set([...resistances, ...activeSubrace.resistances])];
+    if (activeSubrace.naturalWeapons) naturalWeapons = [...naturalWeapons, ...activeSubrace.naturalWeapons];
+    if (activeSubrace.traits) {
+      traits = [...traits, ...activeSubrace.traits.map((t) => ({ ...t, source: 'subrace' as const }))];
+    }
     if (activeSubrace.innateSpells) innateSpells = [...innateSpells, ...activeSubrace.innateSpells];
     if (activeSubrace.grantsBonusFeat) grantsBonusFeat += activeSubrace.grantsBonusFeat;
   }
@@ -714,11 +1195,15 @@ export function getRaceRuleProfile(
     raceTitle: title,
     subraces,
     activeSubrace,
+    creatureType,
     fixedAsi,
     asiChoice,
     size,
     speeds,
     darkvision,
+    resistances,
+    naturalWeapons,
+    traits,
     languages,
     fixedSkills,
     skillChoice,
@@ -1357,6 +1842,10 @@ export function parseClassAndSubclassProgression(
 // ---------- Feats (All 41) & Fighting Styles (All 30) Mechanical Evaluators ----------
 
 export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
+  'alternate eldritch adept': {
+    extraClassOptions: 1,
+    notes: ['Grants 1 Eldritch Invocation bound to an occult trinket'],
+  },
   'alternate fighting initiate': {
     asiChoice: { count: 1, amount: 1, allowed: ['str', 'dex', 'con'], distinct: true, label: '+1 STR, DEX, or CON' },
     grantsFightingStyle: true,
@@ -1414,6 +1903,10 @@ export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
   'pain-bearer': {
     fixedAsi: { con: 1 },
   },
+  'planar scion': {
+    asiChoice: { count: 1, amount: 1, allowed: ['int', 'wis', 'cha'], distinct: true, label: '+1 INT, WIS, or CHA' },
+    notes: ['+1 planar Infused Spell & 1st-level school spell'],
+  },
   'prudent': {
     fixedSkills: ['Perception', 'Insight'],
     expertiseIfProficient: true,
@@ -1421,6 +1914,9 @@ export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
   },
   'redeemed and accepted': {
     fixedAsi: { cha: 1 },
+  },
+  'restoring hands': {
+    notes: ['Lay on Hands range 15 ft. & pool equals Paladin level × 6'],
   },
   'savage training': {
     extraClassOptions: 2,
