@@ -1,5 +1,5 @@
 import React, { useReducer, useState, useMemo, useEffect, useRef } from 'react';
-import { archiveDb, getSubclassesForClass, getEntryById, getAllDeities, getDeitiesForCampaign, getCampaignDisplayName, CLASS_OPTION_POOL_META, getSubclassTerminology, isSubclassAlignedWithDeity, resolveDeityOathEntry } from '../utils/archiveUtils';
+import { archiveDb, getSubclassesForClass, getEntryById, getAllDeities, getDeitiesForCampaign, getCampaignDisplayName, CLASS_OPTION_POOL_META, getSubclassTerminology, isSubclassAlignedWithDeity, resolveDeityOathEntry, matchesSpellClassFilter } from '../utils/archiveUtils';
 import { readViewState, writeViewState } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { characterReducer } from './character-builder/characterReducer';
@@ -139,7 +139,18 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               customArmor: parsed.armor || INITIAL_CHARACTER_STATE.customArmor,
               shieldEquipped: parsed.shield ?? INITIAL_CHARACTER_STATE.shieldEquipped,
               hpModifierBonus: Number(parsed.hpBonus) || 0,
+              abilityMode:
+                parsed.abilityMode === 'standard' || parsed.abilityMode === 'manual'
+                  ? parsed.abilityMode
+                  : INITIAL_CHARACTER_STATE.abilityMode,
               equipment: Array.isArray(parsed.equipment) ? parsed.equipment : INITIAL_CHARACTER_STATE.equipment,
+              equippedMagicItemIds: Array.isArray(parsed.equippedMagicItems) ? parsed.equippedMagicItems : [],
+              attunedItemIds: Array.isArray(parsed.attunedItems) ? parsed.attunedItems.slice(0, 3) : [],
+              usedSpellSlots: parsed.usedSpellSlots && typeof parsed.usedSpellSlots === 'object' ? parsed.usedSpellSlots : {},
+              usedResources: parsed.usedResources && typeof parsed.usedResources === 'object' ? parsed.usedResources : {},
+              currentHp: typeof parsed.currentHp === 'number' ? parsed.currentHp : null,
+              tempHp: Number(parsed.tempHp) || 0,
+              hitDiceSpent: Number(parsed.hitDiceSpent) || 0,
               customAttacks: Array.isArray(parsed.customAttacks) ? parsed.customAttacks : [],
               notes: parsed.notes || '',
               step: 6
@@ -178,7 +189,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               dispatch({ type: 'SELECT_CAMPAIGN', payload: d.campaign_id });
             }
             dispatch({ type: 'SELECT_DEITY', payload: d.id });
-            if (!initialParams.class && !initialParams.subclass && !initialParams.race) {
+            if (!initialParams.class && !initialParams.subclass && !initialParams.race && !initialParams.fightingStyle && !initialParams.classOption && !initialParams.item) {
               dispatch({ type: 'SET_STEP', payload: 2 });
             }
           }
@@ -205,7 +216,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           const r = getEntryById(initialParams.race);
           if (r) {
             dispatch({ type: 'SELECT_RACE', payload: r.id });
-            dispatch({ type: 'SET_STEP', payload: 2 });
+            dispatch({ type: 'SET_STEP', payload: 1 });
           }
         } else if (initialParams.background) {
           const bg = getEntryById(initialParams.background);
@@ -216,8 +227,33 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
         } else if (initialParams.feat) {
           const f = getEntryById(initialParams.feat);
           if (f) {
-            dispatch({ type: 'TOGGLE_FEAT', payload: f.id });
+            dispatch({ type: 'ENSURE_FEAT', payload: f.id });
             dispatch({ type: 'SET_STEP', payload: 5 });
+          }
+        } else if (initialParams.fightingStyle) {
+          const fs = getEntryById(initialParams.fightingStyle);
+          if (fs) {
+            dispatch({ type: 'SELECT_FIGHTING_STYLE', payload: fs.id });
+            dispatch({ type: 'SET_STEP', payload: 3 });
+          }
+        } else if (initialParams.classOption) {
+          const opt = getEntryById(initialParams.classOption);
+          if (opt) {
+            dispatch({ type: 'ENSURE_CLASS_OPTION', payload: opt.id });
+            dispatch({ type: 'SET_STEP', payload: 3 });
+          }
+        } else if (initialParams.item) {
+          const itemEntry = getEntryById(initialParams.item);
+          if (itemEntry) {
+            dispatch({ type: 'ENSURE_MAGIC_ITEM', payload: itemEntry.id });
+            dispatch({ type: 'SET_STEP', payload: 6 });
+          }
+        }
+
+        if (initialParams.step) {
+          const requestedStep = Number(initialParams.step);
+          if (Number.isFinite(requestedStep) && requestedStep >= 1 && requestedStep <= 6) {
+            dispatch({ type: 'SET_STEP', payload: requestedStep });
           }
         }
 
@@ -484,19 +520,23 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
   }, [classOptionsForClass, classOptPoolFilter, classOptSearch]);
 
   const classMatchedSpellCount = useMemo(() => {
-    if (!selectedClass) return 0;
-    const clsLower = selectedClass.title.toLowerCase();
-    return allSpells.filter(sp => (sp.classes || []).some(c => c.toLowerCase() === clsLower)).length;
-  }, [allSpells, selectedClass]);
+    if (!selectedClass && !selectedSubclass) return 0;
+    return allSpells.filter(
+      sp =>
+        (selectedClass ? matchesSpellClassFilter(sp, selectedClass.title) : false) ||
+        (selectedSubclass ? matchesSpellClassFilter(sp, selectedSubclass.title) : false)
+    ).length;
+  }, [allSpells, selectedClass, selectedSubclass]);
 
   const filteredSpells = useMemo(() => {
     const q = spellSearch.toLowerCase().trim();
-    const clsLower = selectedClass?.title.toLowerCase() || '';
     const enforceClass = spellClassOnly && classMatchedSpellCount > 0;
 
     return allSpells.filter(sp => {
-      if (enforceClass && !(sp.classes || []).some(c => c.toLowerCase() === clsLower)) {
-        return false;
+      if (enforceClass) {
+        const matchesClass = selectedClass ? matchesSpellClassFilter(sp, selectedClass.title) : false;
+        const matchesSubclass = selectedSubclass ? matchesSpellClassFilter(sp, selectedSubclass.title) : false;
+        if (!matchesClass && !matchesSubclass) return false;
       }
       if (spellLevelFilter !== 'all' && (sp.level ?? 0) !== spellLevelFilter) {
         return false;
@@ -507,7 +547,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
       }
       return true;
     });
-  }, [allSpells, selectedClass, spellClassOnly, classMatchedSpellCount, spellLevelFilter, spellSearch]);
+  }, [allSpells, selectedClass, selectedSubclass, spellClassOnly, classMatchedSpellCount, spellLevelFilter, spellSearch]);
 
   // Roster helpers
   const saveCurrentHeroToRoster = (asNew = false) => {
@@ -802,7 +842,8 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
       inspectedEntry.id === state.deityId ||
       state.selectedFeatIds.includes(inspectedEntry.id) ||
       state.selectedClassOptionIds.includes(inspectedEntry.id) ||
-      state.selectedSpellIds.includes(inspectedEntry.id)
+      state.selectedSpellIds.includes(inspectedEntry.id) ||
+      (state.equippedMagicItemIds || []).includes(inspectedEntry.id)
     );
   }, [inspectedEntry, state]);
 
@@ -1872,14 +1913,26 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 <span className="text-[10px] font-mono text-violet-300">Auto-included on sheet</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {derived.rules.subclassSpellsUnlocked.map(sp => (
-                  <span
-                    key={sp.name}
-                    className="px-2 py-0.5 rounded bg-violet-950/60 border border-violet-800/60 text-[11px] text-violet-200"
-                  >
-                    {sp.name}
-                  </span>
-                ))}
+                {derived.rules.subclassSpellsUnlocked.map(sp =>
+                  sp.entry ? (
+                    <button
+                      key={sp.name}
+                      type="button"
+                      onClick={() => openInspector(sp.entry!)}
+                      className="px-2 py-0.5 rounded bg-violet-950/60 hover:bg-violet-900/70 border border-violet-800/60 hover:border-violet-500 text-[11px] text-violet-200 hover:text-white transition-colors cursor-pointer"
+                      title={`Inspect ${sp.entry.title}`}
+                    >
+                      {sp.name}
+                    </button>
+                  ) : (
+                    <span
+                      key={sp.name}
+                      className="px-2 py-0.5 rounded bg-violet-950/60 border border-violet-800/60 text-[11px] text-violet-200"
+                    >
+                      {sp.name}
+                    </span>
+                  )
+                )}
               </div>
             </div>
           )}
@@ -2365,11 +2418,27 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             {derived.rules.innateSpells.length > 0 && (
               <div className="rounded-lg bg-violet-950/20 border border-violet-900/40 px-3 py-2 text-[11px] text-violet-200 flex flex-wrap items-center gap-1.5">
                 <span className="font-mono uppercase text-[10px] text-violet-400">Innate Spells:</span>
-                {derived.rules.innateSpells.map((sp, i) => (
-                  <span key={`${sp.name}_${i}`} className="px-2 py-0.5 rounded bg-violet-950/60 border border-violet-800/50">
-                    {sp.name} ({sp.source})
-                  </span>
-                ))}
+                {derived.rules.innateSpells.map((sp, i) => {
+                  const cleanName = sp.name.toLowerCase().replace(/`[^`]*`/g, '').replace(/\([^)]*\)/g, '').replace(/&/g, 'and').replace(/\s+/g, ' ').trim();
+                  const spellEntry = allSpells.find(
+                    s => s.title.toLowerCase().replace(/&/g, 'and').replace(/\s+/g, ' ').trim() === cleanName
+                  );
+                  return spellEntry ? (
+                    <button
+                      key={`${sp.name}_${i}`}
+                      type="button"
+                      onClick={() => openInspector(spellEntry)}
+                      className="px-2 py-0.5 rounded bg-violet-950/60 hover:bg-violet-900/70 border border-violet-800/50 hover:border-violet-500 text-violet-200 hover:text-white transition-colors cursor-pointer"
+                      title={`Inspect ${spellEntry.title}`}
+                    >
+                      {sp.name} ({sp.source})
+                    </button>
+                  ) : (
+                    <span key={`${sp.name}_${i}`} className="px-2 py-0.5 rounded bg-violet-950/60 border border-violet-800/50">
+                      {sp.name} ({sp.source})
+                    </span>
+                  );
+                })}
               </div>
             )}
 
@@ -2610,6 +2679,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           else if (entry.category === 'class-options') dispatch({ type: 'TOGGLE_CLASS_OPTION', payload: entry.id });
           else if (entry.category === 'spells') dispatch({ type: 'TOGGLE_SPELL', payload: entry.id });
           else if (entry.category === 'feats') dispatch({ type: 'TOGGLE_FEAT', payload: entry.id });
+          else if (entry.category === 'items') dispatch({ type: 'TOGGLE_MAGIC_ITEM', payload: entry.id });
           else if (entry.category === 'pantheons') {
             if (entry.campaign_id && entry.campaign_id !== state.campaignId) {
               dispatch({ type: 'SELECT_CAMPAIGN', payload: entry.campaign_id });

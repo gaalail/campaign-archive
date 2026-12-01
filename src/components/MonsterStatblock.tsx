@@ -168,17 +168,29 @@ const EncounterScratchpad: React.FC<EncounterScratchpadProps> = ({
           )}
         </button>
 
-        {isOpen && (
-          <button
-            type="button"
-            onClick={() => encounter.resetCreatureVitals(monsterId, safeIdx, defaultMaxHp)}
-            className="inline-flex items-center gap-1 text-[11px] font-sans text-stone-400 hover:text-stone-200 cursor-pointer whitespace-nowrap shrink-0"
-            title={`Reset ${creatureName} vitals`}
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Reset{instanceCount > 1 ? ` #${safeIdx + 1}` : ''}</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {!isCompanion && stagedCount === 0 && (
+            <button
+              type="button"
+              onClick={() => encounter.addMonster(monsterId, defaultMaxHp)}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-sans font-semibold text-amber-300 hover:text-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title={`Stage ${creatureName} in the DM Encounter Workbench`}
+            >
+              <span>+ Stage in Encounter</span>
+            </button>
+          )}
+          {isOpen && (
+            <button
+              type="button"
+              onClick={() => encounter.resetCreatureVitals(monsterId, safeIdx, defaultMaxHp)}
+              className="inline-flex items-center gap-1 text-[11px] font-sans text-stone-400 hover:text-stone-200 cursor-pointer whitespace-nowrap shrink-0"
+              title={`Reset ${creatureName} vitals`}
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset{instanceCount > 1 ? ` #${safeIdx + 1}` : ''}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {isOpen && (

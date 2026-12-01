@@ -19,7 +19,7 @@ import { BookOpen, MapPin, ChevronRight, Network, Flame } from 'lucide-react';
 
 interface CampaignHubProps {
   onNavigate: (id: string) => void;
-  onOpenCharacterBuilder: () => void;
+  onOpenCharacterBuilder: (campaignId?: string) => void;
   onOpenGraph: () => void;
 }
 
@@ -148,7 +148,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
-              onClick={onOpenCharacterBuilder}
+              onClick={() => onOpenCharacterBuilder()}
               className="px-4 py-2.5 rounded-lg bg-amber-500 text-stone-950 hover:bg-amber-400 font-sans font-bold text-xs uppercase tracking-wider transition-colors flex items-center gap-2 border border-amber-400/40 cursor-pointer whitespace-nowrap shrink-0"
             >
               <CrossedSwords className="w-4 h-4" />
@@ -284,6 +284,15 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               <span>Barovian Bestiary &amp; Strahd</span>
               <span className="text-[10px] uppercase tracking-wider">Monsters →</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenCharacterBuilder('curse-of-strahd')}
+              className="w-full py-1.5 px-3 rounded-lg hover:bg-rose-950/50 text-[11px] font-sans text-rose-200 hover:text-white font-medium transition-colors flex items-center justify-between cursor-pointer"
+            >
+              <span>Create Barovian Hero</span>
+              <span className="text-[10px] uppercase tracking-wider">Builder →</span>
+            </button>
           </div>
         </div>
 
@@ -392,6 +401,15 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
               <span>Ra Gol&apos;vek Bestiary</span>
               <span className="text-[10px] uppercase tracking-wider">Monsters →</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenCharacterBuilder('ra-golvek')}
+              className="w-full py-1.5 px-3 rounded-lg hover:bg-cyan-950/50 text-[11px] font-sans text-cyan-200 hover:text-white font-medium transition-colors flex items-center justify-between cursor-pointer"
+            >
+              <span>Create Ra Gol&apos;vek Hero</span>
+              <span className="text-[10px] uppercase tracking-wider">Builder →</span>
+            </button>
           </div>
         </div>
 
@@ -499,6 +517,15 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
             >
               <span>Vyrun Frontier Bestiary</span>
               <span className="text-[10px] uppercase tracking-wider">Monsters →</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenCharacterBuilder('vyrun')}
+              className="w-full py-1.5 px-3 rounded-lg hover:bg-emerald-950/50 text-[11px] font-sans text-emerald-200 hover:text-white font-medium transition-colors flex items-center justify-between cursor-pointer"
+            >
+              <span>Create Vyrun Pioneer</span>
+              <span className="text-[10px] uppercase tracking-wider">Builder →</span>
             </button>
           </div>
         </div>

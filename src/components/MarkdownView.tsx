@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { resolveWikilink, getSourceBadgeInfo } from '../utils/archiveUtils';
+import { resolveWikilink, getSourceBadgeInfo, resolveVirtualRouteTarget } from '../utils/archiveUtils';
 import { AlertTriangle, Info, Lightbulb, ShieldAlert, ChevronDown, ChevronRight, ExternalLink, Hash, Check } from 'lucide-react';
 import { SpellCatalogue } from './SpellCatalogue';
 import { CompendiumEmbed } from './CompendiumEmbed';
@@ -788,27 +788,15 @@ function renderRichText(text: string, onNavigate: (id: string) => void, rollCont
             </WikilinkHoverCard>
           );
         } else {
-          const lowerTarget = target.toLowerCase();
-          if (
-            lowerTarget === 'character-builder' ||
-            lowerTarget === 'builder' ||
-            lowerTarget === 'spells' ||
-            lowerTarget === 'items' ||
-            lowerTarget === 'campaigns' ||
-            lowerTarget === 'rules' ||
-            lowerTarget === 'monsters' ||
-            lowerTarget === 'companions' ||
-            lowerTarget === 'familiars-and-companions' ||
-            lowerTarget === 'index' ||
-            lowerTarget === 'home'
-          ) {
+          const virtualRoute = resolveVirtualRouteTarget(target);
+          if (virtualRoute) {
             node = (
               <a
                 key={key}
-                href={`#${lowerTarget}`}
+                href={`#${virtualRoute}`}
                 onClick={(e) => {
                   e.preventDefault();
-                  onNavigate(lowerTarget);
+                  onNavigate(virtualRoute);
                 }}
                 className="font-semibold text-amber-400 hover:text-amber-200 underline decoration-amber-500/50 hover:decoration-amber-300 transition-colors cursor-pointer inline"
               >
@@ -859,11 +847,28 @@ function renderRichText(text: string, onNavigate: (id: string) => void, rollCont
             </a>
           );
         } else {
-          node = (
-            <span key={key} className="text-amber-300 font-medium inline">
-              {renderFormattingWithSentinels(label, codeTokens, linkNodes, `ml-${key}`)}
-            </span>
-          );
+          const virtualRoute = resolveVirtualRouteTarget(cleanTarget);
+          if (virtualRoute) {
+            node = (
+              <a
+                key={key}
+                href={`#${virtualRoute}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate(virtualRoute);
+                }}
+                className="font-semibold text-amber-400 hover:text-amber-200 underline decoration-amber-500/50 hover:decoration-amber-300 transition-colors cursor-pointer inline"
+              >
+                {renderFormattingWithSentinels(label, codeTokens, linkNodes, `ml-${key}`)}
+              </a>
+            );
+          } else {
+            node = (
+              <span key={key} className="text-amber-300 font-medium inline">
+                {renderFormattingWithSentinels(label, codeTokens, linkNodes, `ml-${key}`)}
+              </span>
+            );
+          }
         }
       }
     }

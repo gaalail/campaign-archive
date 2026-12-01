@@ -580,7 +580,15 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
         armor: state.customArmor,
         shield: state.shieldEquipped,
         hpBonus: state.hpModifierBonus,
+        abilityMode: state.abilityMode,
         equipment: state.equipment,
+        equippedMagicItems: state.equippedMagicItemIds,
+        attunedItems: state.attunedItemIds,
+        usedSpellSlots: state.usedSpellSlots,
+        usedResources: state.usedResources,
+        currentHp: state.currentHp,
+        tempHp: state.tempHp,
+        hitDiceSpent: state.hitDiceSpent,
         customAttacks: state.customAttacks,
         notes: state.notes
       };
@@ -1262,24 +1270,62 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                     Innate Spells (Ancestry / Feats)
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {derived.rules.innateSpells.map((sp, i) => (
-                      <span
-                        key={`${sp.name}_${i}`}
-                        className="px-2 py-0.5 rounded bg-violet-950/60 border border-violet-800/50 text-[11px] text-violet-200"
-                      >
-                        {sp.name} <span className="text-[9px] text-violet-400">({sp.source})</span>
-                      </span>
-                    ))}
+                    {derived.rules.innateSpells.map((sp, i) => {
+                      const cleanName = sp.name.toLowerCase().replace(/`[^`]*`/g, '').replace(/\([^)]*\)/g, '').replace(/&/g, 'and').replace(/\s+/g, ' ').trim();
+                      const spellEntry = archiveDb.entries.find(
+                        e =>
+                          e.category === 'spells' &&
+                          !e.id.endsWith('/index') &&
+                          e.title.toLowerCase().replace(/&/g, 'and').replace(/\s+/g, ' ').trim() === cleanName
+                      );
+                      return spellEntry ? (
+                        <button
+                          key={`${sp.name}_${i}`}
+                          type="button"
+                          onClick={() => onInspectEntry(spellEntry)}
+                          className="px-2 py-0.5 rounded bg-violet-950/60 hover:bg-violet-900/70 border border-violet-800/50 hover:border-violet-500 text-[11px] text-violet-200 hover:text-white transition-colors cursor-pointer"
+                          title={`Inspect ${spellEntry.title}`}
+                        >
+                          {sp.name} <span className="text-[9px] text-violet-300">({sp.source})</span>
+                        </button>
+                      ) : (
+                        <span
+                          key={`${sp.name}_${i}`}
+                          className="px-2 py-0.5 rounded bg-violet-950/60 border border-violet-800/50 text-[11px] text-violet-200"
+                        >
+                          {sp.name} <span className="text-[9px] text-violet-400">({sp.source})</span>
+                        </span>
+                      );
+                    })}
                     {derived.rules.raceProfile.innateSpells
                       .filter(s => s.minLevel > derived.level)
-                      .map((sp, i) => (
-                        <span
-                          key={`future_${sp.name}_${i}`}
-                          className="px-2 py-0.5 rounded bg-stone-900/80 border border-stone-800 text-[11px] text-stone-400"
-                        >
-                          {sp.name} <span className="text-[9px] text-stone-500">(Unlocks Lv {sp.minLevel})</span>
-                        </span>
-                      ))}
+                      .map((sp, i) => {
+                        const cleanName = sp.name.toLowerCase().replace(/`[^`]*`/g, '').replace(/\([^)]*\)/g, '').replace(/&/g, 'and').replace(/\s+/g, ' ').trim();
+                        const spellEntry = archiveDb.entries.find(
+                          e =>
+                            e.category === 'spells' &&
+                            !e.id.endsWith('/index') &&
+                            e.title.toLowerCase().replace(/&/g, 'and').replace(/\s+/g, ' ').trim() === cleanName
+                        );
+                        return spellEntry ? (
+                          <button
+                            key={`future_${sp.name}_${i}`}
+                            type="button"
+                            onClick={() => onInspectEntry(spellEntry)}
+                            className="px-2 py-0.5 rounded bg-stone-900/80 hover:bg-stone-800 border border-stone-800 hover:border-violet-600/60 text-[11px] text-stone-300 hover:text-violet-200 transition-colors cursor-pointer"
+                            title={`Inspect ${spellEntry.title}`}
+                          >
+                            {sp.name} <span className="text-[9px] text-stone-400">(Unlocks Lv {sp.minLevel})</span>
+                          </button>
+                        ) : (
+                          <span
+                            key={`future_${sp.name}_${i}`}
+                            className="px-2 py-0.5 rounded bg-stone-900/80 border border-stone-800 text-[11px] text-stone-400"
+                          >
+                            {sp.name} <span className="text-[9px] text-stone-500">(Unlocks Lv {sp.minLevel})</span>
+                          </span>
+                        );
+                      })}
                   </div>
                 </div>
               )}

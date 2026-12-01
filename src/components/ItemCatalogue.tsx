@@ -21,6 +21,7 @@ import { PinToggleButton } from './PinToggleButton';
 
 interface ItemCatalogueProps {
   onSelectItem: (id: string) => void;
+  onEquipInBuilder?: (id: string) => void;
 }
 
 type ViewMode = 'directory' | 'table';
@@ -58,6 +59,7 @@ function getRarityRank(rarity?: string | null): number {
 interface ItemInspectorProps {
   item: ArchiveEntry;
   onSelectItem: (id: string) => void;
+  onEquipInBuilder?: (id: string) => void;
   onClose?: () => void;
   onPrev?: () => void;
   onNext?: () => void;
@@ -68,6 +70,7 @@ interface ItemInspectorProps {
 const ItemInspector: React.FC<ItemInspectorProps> = ({
   item,
   onSelectItem,
+  onEquipInBuilder,
   onClose,
   onPrev,
   onNext,
@@ -222,15 +225,27 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
 
       {/* Primary Action */}
       <div className="pt-3 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-2.5">
-        <button
-          type="button"
-          onClick={() => onSelectItem(item.id)}
-          className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-sans font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Open Full Relic Entry</span>
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onSelectItem(item.id)}
+            className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-sans font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Open Full Relic Entry</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+          {onEquipInBuilder && (
+            <button
+              type="button"
+              onClick={() => onEquipInBuilder(item.id)}
+              className="px-3.5 py-2 rounded-lg bg-stone-900 hover:bg-amber-500/20 border border-stone-700 hover:border-amber-500/60 text-amber-300 hover:text-amber-200 text-xs font-sans font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>Equip in Builder</span>
+            </button>
+          )}
+        </div>
         <PinToggleButton entryId={item.id} entryTitle={item.title} />
       </div>
     </div>
@@ -265,7 +280,7 @@ const DEFAULT_ITEM_STATE: ItemCatalogueSavedState = {
   tableSortDirection: 'asc'
 };
 
-export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem }) => {
+export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEquipInBuilder }) => {
   const initialSnapshot = useMemo(
     () => readViewState<ItemCatalogueSavedState>('items_standalone', DEFAULT_ITEM_STATE),
     []
@@ -847,6 +862,7 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem }) =>
               <ItemInspector
                 item={activeItem}
                 onSelectItem={onSelectItem}
+                onEquipInBuilder={onEquipInBuilder}
                 onPrev={canGoPrev ? goPrevItem : undefined}
                 onNext={canGoNext ? goNextItem : undefined}
                 positionLabel={activeIndex >= 0 ? `${activeIndex + 1} / ${filteredItems.length}` : undefined}
@@ -1029,6 +1045,14 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem }) =>
                 setMobileInspectorOpen(false);
                 onSelectItem(id);
               }}
+              onEquipInBuilder={
+                onEquipInBuilder
+                  ? id => {
+                      setMobileInspectorOpen(false);
+                      onEquipInBuilder(id);
+                    }
+                  : undefined
+              }
               onClose={() => setMobileInspectorOpen(false)}
               onPrev={canGoPrev ? goPrevItem : undefined}
               onNext={canGoNext ? goNextItem : undefined}

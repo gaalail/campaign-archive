@@ -597,13 +597,22 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
           {filteredFeats.map((feat) => {
             const isSelected = state.selectedFeatIds.includes(feat.id);
             const meta = getFeatMetadata(feat);
+            const selectedSpellTitles = (state.selectedSpellIds || [])
+              .map(id => derived.rules.subclassSpellsUnlocked.find(s => s.entry?.id === id)?.name || id.split('/').pop()?.replace(/-/g, ' ') || '')
+              .concat(derived.rules.innateSpells.map(s => s.name));
             const prereqStatus = checkFeatPrerequisite(
               feat,
               derived.finalAbilities,
               selectedRace?.title || '',
               selectedClass?.title || '',
               rules.effectiveSkills,
-              rules.classProg.hasSpellcastingAtLevel
+              rules.classProg.hasSpellcastingAtLevel,
+              {
+                level: derived.level,
+                alignment: state.alignment,
+                selectedSpellTitles,
+                subclassTitle: state.subclassId?.split('/').pop()?.replace(/-/g, ' ') || ''
+              }
             );
 
             // Brief automation badge label

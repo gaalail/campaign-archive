@@ -13,9 +13,11 @@ export type CharacterAction =
   | { type: 'SELECT_BACKGROUND'; payload: string | null }
   | { type: 'SELECT_FEAT'; payload: string | null }
   | { type: 'TOGGLE_FEAT'; payload: string }
+  | { type: 'ENSURE_FEAT'; payload: string }
   | { type: 'SET_FEAT_ABILITY_CHOICE'; payload: { featId: string; ability: AbilityKey } }
   | { type: 'SELECT_FIGHTING_STYLE'; payload: string | null }
   | { type: 'TOGGLE_CLASS_OPTION'; payload: string }
+  | { type: 'ENSURE_CLASS_OPTION'; payload: string }
   | { type: 'TOGGLE_SPELL'; payload: string }
   | { type: 'SET_SPELLCASTING_ABILITY'; payload: AbilityKey | null }
   | { type: 'SELECT_CAMPAIGN'; payload: string | null }
@@ -47,6 +49,7 @@ export type CharacterAction =
   | { type: 'ADD_EQUIPMENT'; payload: string }
   | { type: 'REMOVE_EQUIPMENT'; payload: number }
   | { type: 'TOGGLE_MAGIC_ITEM'; payload: string }
+  | { type: 'ENSURE_MAGIC_ITEM'; payload: string }
   | { type: 'TOGGLE_ATTUNEMENT'; payload: string }
   | { type: 'SET_NOTES'; payload: string }
   | { type: 'ADD_ATTACK'; payload: CustomAttack }
@@ -201,6 +204,16 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
       };
     }
 
+    case 'ENSURE_FEAT': {
+      if (state.selectedFeatIds.includes(action.payload)) return state;
+      const next = [...state.selectedFeatIds, action.payload];
+      return {
+        ...state,
+        selectedFeatIds: next,
+        featId: next[0] || null
+      };
+    }
+
     case 'SET_FEAT_ABILITY_CHOICE':
       return {
         ...state,
@@ -220,6 +233,14 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
         selectedClassOptionIds: exists
           ? state.selectedClassOptionIds.filter(id => id !== action.payload)
           : [...state.selectedClassOptionIds, action.payload]
+      };
+    }
+
+    case 'ENSURE_CLASS_OPTION': {
+      if (state.selectedClassOptionIds.includes(action.payload)) return state;
+      return {
+        ...state,
+        selectedClassOptionIds: [...state.selectedClassOptionIds, action.payload]
       };
     }
 
@@ -465,6 +486,15 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
           attunedItemIds: (state.attunedItemIds || []).filter(i => i !== id)
         };
       }
+      return {
+        ...state,
+        equippedMagicItemIds: [...(state.equippedMagicItemIds || []), id]
+      };
+    }
+
+    case 'ENSURE_MAGIC_ITEM': {
+      const id = action.payload;
+      if ((state.equippedMagicItemIds || []).includes(id)) return state;
       return {
         ...state,
         equippedMagicItemIds: [...(state.equippedMagicItemIds || []), id]

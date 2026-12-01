@@ -139,6 +139,8 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
   const [workbenchOpen, setWorkbenchOpen] = useState(initialSnapshot.workbenchOpen);
   const [workbenchInView, setWorkbenchInView] = useState(true);
   const [wbInstanceMap, setWbInstanceMap] = useState<Record<string, number>>({});
+  const [skipDefeated, setSkipDefeated] = useState(true);
+  const [partySyncNotice, setPartySyncNotice] = useState<string | null>(null);
 
   const listContainerRef = useRef<HTMLDivElement>(null);
   const workbenchRef = useRef<HTMLElement>(null);
@@ -462,10 +464,61 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
     });
   }, [encounterRosterResolved, encounter.sortByInitiative]);
 
-  const orderedTurnIds = useMemo(
-    () => sortedEncounterRoster.map(r => r.entry.id),
-    [sortedEncounterRoster]
-  );
+  const orderedTurnIds = useMemo(() => {
+    const allIds = sortedEncounterRoster.map(r => r.entry.id);
+    if (!skipDefeated) return allIds;
+    const standingIds = sortedEncounterRoster
+      .filter(({ entry, count }) => {
+        const defHp = getCreatureDefaultHp(entry);
+        for (let idx = 0; idx < count; idx++) {
+          if (encounter.getVitals(entry.id, idx, defHp).currentHp > 0) return true;
+        }
+        return false;
+      })
+      .map(r => r.entry.id);
+    return standingIds.length > 0 ? standingIds : allIds;
+  }, [sortedEncounterRoster, skipDefeated, encounter]);
+
+  const savedHeroesRoster = useMemo(() => {
+    if (typeof window === 'undefined') return [] as Array<{ level: number }>;
+    try {
+      const raw = window.localStorage.getItem('gothic_codex_character_roster_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .map((rec: { state?: { level?: number } }) => ({
+          level: Math.max(1, Math.min(20, Number(rec?.state?.level) || 1))
+        }))
+        .filter((x: { level: number }) => Number.isFinite(x.level));
+    } catch {
+      return [];
+    }
+  }, [workbenchOpen]);
+
+  const syncPartyFromSavedHeroes = () => {
+    try {
+      const raw = window.localStorage.getItem('gothic_codex_character_roster_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      const heroes = Array.isArray(parsed)
+        ? parsed
+            .map((rec: { state?: { level?: number } }) => Number(rec?.state?.level) || 1)
+            .filter((lvl: number) => Number.isFinite(lvl) && lvl >= 1 && lvl <= 20)
+        : [];
+      if (heroes.length === 0) {
+        setPartySyncNotice('No saved heroes in Builder Roster yet');
+      } else {
+        const nextSize = Math.max(1, Math.min(12, heroes.length));
+        const avgLevel = Math.max(1, Math.min(20, Math.round(heroes.reduce((a, b) => a + b, 0) / heroes.length)));
+        encounter.setPartySize(nextSize);
+        encounter.setPartyLevel(avgLevel);
+        setPartySyncNotice(`Synced ${heroes.length} hero${heroes.length > 1 ? 'es' : ''} (Avg Lv ${avgLevel})`);
+      }
+      window.setTimeout(() => setPartySyncNotice(null), 3000);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const encounterSummary = useMemo(
     () => evaluateEncounter(encounterRosterResolved, encounter.partySize, encounter.partyLevel),
@@ -555,9 +608,18 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
 
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
       const isVisible = activeTab === 'monsters' && filteredEntries.some(e => e.id === nextId);
-      if (isVisible) {
-        setSelectedCreatureId(nextId);
+      if (!isVisible) {
+        setActiveTab('monsters');
+        setSelectedCampaign('all');
+        clearUrlCampaignParam();
+        setSelectedType('all');
+        setSelectedCr('all');
+        setSearchQuery('');
       }
+      setSelectedCreatureId(nextId);
+      window.setTimeout(() => {
+        scrollActiveListItemIntoView(listContainerRef.current, nextId);
+      }, 30);
     }
   };
 
@@ -757,6 +819,24 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                 </select>
               </label>
 
+              {savedHeroesRoster.length > 0 && (
+                <button
+                  type="button"
+                  onClick={syncPartyFromSavedHeroes}
+                  title="Auto-calculate party size and average level from Saved Heroes in Builder"
+                  className="px-2.5 py-1.5 rounded-lg border border-stone-800 bg-stone-950 hover:border-amber-500/60 text-stone-200 hover:text-amber-200 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Users className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Sync Roster ({savedHeroesRoster.length})</span>
+                </button>
+              )}
+
+              {partySyncNotice && (
+                <span className="text-[11px] font-sans text-emerald-300 px-2 py-1 rounded bg-emerald-950/50 border border-emerald-800/50">
+                  {partySyncNotice}
+                </span>
+              )}
+
               {dice && encounterRosterResolved.length > 0 && (
                 <button
                   type="button"
@@ -867,18 +947,32 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => encounter.setSortByInitiative(!encounter.sortByInitiative)}
-                className={`px-2.5 py-1 rounded border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  encounter.sortByInitiative
-                    ? 'bg-emerald-950/50 border-emerald-700/70 text-emerald-300'
-                    : 'bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-600'
-                }`}
-              >
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                <span>Order: {encounter.sortByInitiative ? 'Initiative' : 'Staged'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSkipDefeated(prev => !prev)}
+                  className={`px-2.5 py-1 rounded border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    skipDefeated
+                      ? 'bg-amber-950/40 border-amber-700/60 text-amber-200'
+                      : 'bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-600'
+                  }`}
+                  title="Skip creatures whose staged instances are all at 0 HP when stepping turns"
+                >
+                  <span>{skipDefeated ? 'Skip 0 HP: On' : 'Skip 0 HP: Off'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => encounter.setSortByInitiative(!encounter.sortByInitiative)}
+                  className={`px-2.5 py-1 rounded border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    encounter.sortByInitiative
+                      ? 'bg-emerald-950/50 border-emerald-700/70 text-emerald-300'
+                      : 'bg-stone-900 border-stone-800 text-stone-300 hover:border-stone-600'
+                  }`}
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5" />
+                  <span>Order: {encounter.sortByInitiative ? 'Initiative' : 'Staged'}</span>
+                </button>
+              </div>
             </div>
           )}
 
@@ -907,6 +1001,9 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                       ? 'bg-amber-500'
                       : 'bg-emerald-500';
                 const isActiveTurn = encounter.activeTurnMonsterId === entry.id;
+                const allDefeated = Array.from({ length: count }, (_, idx) =>
+                  encounter.getVitals(entry.id, idx, defaultMaxHp).currentHp
+                ).every(hp => hp <= 0);
 
                 return (
                   <div
@@ -914,7 +1011,9 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                     className={`p-3 rounded-lg border flex flex-col justify-between gap-2.5 text-xs font-sans transition-colors ${
                       isActiveTurn
                         ? 'border-amber-500/80 ring-1 ring-amber-500/30 bg-amber-950/15'
-                        : 'border-stone-800 bg-stone-950/90'
+                        : allDefeated
+                          ? 'border-stone-800/70 bg-stone-950/60 opacity-75'
+                          : 'border-stone-800 bg-stone-950/90'
                     }`}
                   >
                     {/* Header row */}
@@ -926,6 +1025,11 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                               Active Turn
                             </span>
                           )}
+                          {allDefeated && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-950/70 border border-rose-800/60 text-rose-300 text-[10px] font-bold uppercase tracking-wider shrink-0">
+                              Defeated
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
@@ -934,7 +1038,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                             }}
                             className="text-left min-w-0 group cursor-pointer"
                           >
-                            <span className="font-semibold text-stone-100 group-hover:text-amber-300 truncate transition-colors block">
+                            <span className={`font-semibold group-hover:text-amber-300 truncate transition-colors block ${allDefeated ? 'text-stone-400 line-through' : 'text-stone-100'}`}>
                               {entry.title}
                             </span>
                           </button>
@@ -969,8 +1073,8 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
 
                     {/* Initiative + Instance Selector */}
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      {dice && (
-                        <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        {dice && (
                           <button
                             type="button"
                             onClick={() => rollMonsterInitiative(entry)}
@@ -979,13 +1083,24 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                             <D20GothicIcon className="w-3 h-3 text-amber-400" />
                             <span>Init {initMod >= 0 ? `+${initMod}` : initMod}</span>
                           </button>
-                          {initiative !== null && (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-700/50 text-[10px] font-mono tabular-nums text-emerald-300 font-bold">
-                              {initiative}
-                            </span>
-                          )}
-                        </div>
-                      )}
+                        )}
+                        <input
+                          type="number"
+                          min={-10}
+                          max={50}
+                          placeholder="Init"
+                          value={initiative ?? ''}
+                          onChange={e => {
+                            const rawVal = e.target.value.trim();
+                            encounter.setCreatureInitiative(
+                              entry.id,
+                              rawVal === '' ? null : parseInt(rawVal, 10)
+                            );
+                          }}
+                          aria-label={`${entry.title} initiative`}
+                          className="w-12 px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 focus:border-amber-500 text-[10px] font-mono tabular-nums text-emerald-300 font-bold text-center focus:outline-none"
+                        />
+                      </div>
 
                       {count > 1 && (
                         <div className="flex flex-wrap items-center gap-1">

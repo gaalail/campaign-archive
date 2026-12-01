@@ -472,11 +472,118 @@ const SUBCLASS_SPELL_LIST_ALIASES: Record<string, string[]> = {
   'oath of the ancients': ['ancient oath', 'oath of the ancients'],
   'oath of devotion': ['devotion oath', 'oath of devotion'],
   'oath of vengeance': ['vengeance oath', 'oath of vengeance'],
+  'oath of the exorcist': ['exorcist', 'oath of the exorcist'],
+  'exorcist': ['exorcist', 'oath of the exorcist'],
   'archfey': ['archfey patron', 'archfey'],
   'fiend': ['fiend patron', 'fiend'],
   'life domain': ['life', 'life domain'],
   'life': ['life domain', 'life'],
+  'circle of the land': ['coast land', 'land', 'circle of the land'],
+  'coast land': ['coast land', 'land', 'circle of the land'],
+  'land': ['coast land', 'land', 'circle of the land'],
+  'mysticism domain': ['mystic', 'mysticism domain'],
+  'mystic': ['mystic', 'mysticism domain'],
+  'necromancer': ['necromancer', 'school of necromancy'],
+  'school of necromancy': ['necromancer', 'school of necromancy'],
+  'path of the warden': ['path of the warden', 'warden'],
 };
+
+const VIRTUAL_ROUTE_ALIASES: Record<string, string> = {
+  'character-builder': 'builder',
+  'character builder': 'builder',
+  'hero builder': 'builder',
+  'builder': 'builder',
+  'spells': 'spells',
+  'grimoire': 'spells',
+  'items': 'items',
+  'armory': 'items',
+  'campaigns': 'campaigns',
+  'rules': 'rules',
+  'monsters': 'monsters',
+  'bestiary': 'monsters',
+  'companions': 'companions',
+  'familiars': 'companions',
+  'familiars and companions': 'companions',
+  'familiars-and-companions': 'companions',
+  'pantheons': 'pantheons',
+  'deities': 'pantheons',
+  'graph': 'graph',
+  'knowledge graph': 'graph',
+  'knowledge-graph': 'graph',
+  'index': 'index',
+  'home': 'index'
+};
+
+export function resolveVirtualRouteTarget(target: string): string | null {
+  if (!target) return null;
+  const cleaned = target
+    .split('#')[0]
+    .split('?')[0]
+    .replace(/\\+$/, '')
+    .trim()
+    .toLowerCase();
+  if (VIRTUAL_ROUTE_ALIASES[cleaned]) return VIRTUAL_ROUTE_ALIASES[cleaned];
+  const spaceNorm = cleaned.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ');
+  return VIRTUAL_ROUTE_ALIASES[spaceNorm] || null;
+}
+
+export function resolveSubclassFromSpellListLabel(label: string): ArchiveEntry | undefined {
+  const raw = label.trim();
+  if (!raw) return undefined;
+  const lower = raw.toLowerCase();
+
+  const candidates = new Set<string>([lower]);
+  if (SUBCLASS_SPELL_LIST_ALIASES[lower]) {
+    SUBCLASS_SPELL_LIST_ALIASES[lower].forEach(c => candidates.add(c));
+  }
+  for (const [key, vals] of Object.entries(SUBCLASS_SPELL_LIST_ALIASES)) {
+    if (vals.includes(lower)) {
+      candidates.add(key);
+      vals.forEach(v => candidates.add(v));
+    }
+  }
+  if (lower.endsWith(' oath')) {
+    const base = lower.replace(/\s+oath$/, '').trim();
+    candidates.add(`oath of ${base}`);
+    candidates.add(`oath of the ${base}`);
+    candidates.add(`oath of ${base}s`);
+  }
+  if (lower.endsWith(' patron')) {
+    candidates.add(lower.replace(/\s+patron$/, '').trim());
+    candidates.add(`the ${lower.replace(/\s+patron$/, '').trim()}`);
+  }
+  if (lower.endsWith(' land')) {
+    candidates.add('circle of the land');
+  }
+
+  for (const cand of candidates) {
+    const direct = entriesByNormalizedTitle.get(cand);
+    if (direct && direct.category === 'subclasses') return direct;
+  }
+
+  const allSubclasses = archiveDb.entries.filter(
+    e => e.category === 'subclasses' && !e.id.endsWith('/index')
+  );
+  for (const cand of candidates) {
+    const found = allSubclasses.find(s => {
+      const st = s.title.toLowerCase();
+      return (
+        st === cand ||
+        st === `${cand} domain` ||
+        st === `domain of ${cand}` ||
+        st === `oath of ${cand}` ||
+        st === `oath of the ${cand}` ||
+        st === `way of the ${cand}` ||
+        st === `path of the ${cand}` ||
+        st === `the ${cand}` ||
+        (cand.endsWith(' oath') && st === `oath of the ${cand.replace(/\s+oath$/, '').trim()}`)
+      );
+    });
+    if (found) return found;
+  }
+
+  return resolveDeityOathEntry(raw);
+}
 
 export function matchesSpellClassFilter(spell: ArchiveEntry, className: string): boolean {
   const normalized = className.trim().toLowerCase();

@@ -18,6 +18,7 @@ import {
   getSubclassTerminology,
   CLASS_OPTION_POOL_META,
   resolveDeityOathEntry,
+  resolveSubclassFromSpellListLabel,
   archiveDb
 } from '../utils/archiveUtils';
 import { MarkdownView, InlineContent, extractMarkdownHeadings } from './MarkdownView';
@@ -74,7 +75,7 @@ import {
 import { DeitySymbolCrest } from './DeitySymbolCrest';
 import { SpellUpcastBar } from './SpellUpcastBar';
 import { PinToggleButton } from './PinToggleButton';
-import { useEncounterBuilder } from '../utils/encounterUtils';
+import { useEncounterBuilder, getCreatureDefaultHp } from '../utils/encounterUtils';
 
 function stripDuplicateDivineProfile(body: string): string {
   return body
@@ -263,7 +264,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   const isRace = entry.category === 'races' && !entry.id.endsWith('/index');
   const isBackground = entry.category === 'backgrounds' && !entry.id.endsWith('/index');
   const isFeat = (entry.category === 'feats' || entry.id.startsWith('character-options/feats/')) && !entry.id.endsWith('/index');
+  const isFightingStyle = entry.category === 'fighting-styles' && !entry.id.endsWith('/index');
   const isClassOption = entry.category === 'class-options' && !entry.id.endsWith('/index');
+  const isItem = entry.category === 'items' && !entry.id.endsWith('/index');
   const showFlavorBanner = ['classes', 'subclasses', 'races', 'backgrounds', 'campaigns', 'pantheons'].includes(entry.category);
   const isDeity = (entry.category === 'pantheons' || entry.entity_type === 'deity') && !entry.id.endsWith('/index');
   const isPantheonIndex = (entry.category === 'pantheons' || entry.entity_type === 'pantheon_overview') && entry.id.endsWith('/index');
@@ -393,18 +396,43 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             Archive
           </button>
 
-          {breadcrumbParts.map((part, idx) => (
-            <React.Fragment key={idx}>
-              <span className="text-stone-400 font-sans" aria-hidden="true">❖</span>
-              <span className={`capitalize ${
-                idx === breadcrumbParts.length - 1
-                  ? (isStrahd ? 'text-rose-300 font-bold' : 'text-amber-300 font-bold')
-                  : 'text-stone-400'
-              }`}>
-                {part.replace(/-/g, ' ')}
-              </span>
-            </React.Fragment>
-          ))}
+          {breadcrumbParts.map((part, idx) => {
+            const isLast = idx === breadcrumbParts.length - 1;
+            const prefixPath = breadcrumbParts.slice(0, idx + 1).join('/');
+            const resolvedNavTarget = !isLast
+              ? (getEntryById(prefixPath)?.id ||
+                (idx === 0 && ['campaigns', 'spells', 'items', 'monsters', 'pantheons'].includes(part.toLowerCase())
+                  ? part.toLowerCase()
+                  : null))
+              : null;
+
+            return (
+              <React.Fragment key={idx}>
+                <span className="text-stone-400 font-sans" aria-hidden="true">❖</span>
+                {resolvedNavTarget ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(resolvedNavTarget)}
+                    className={`capitalize hover:underline cursor-pointer transition-colors ${
+                      isStrahd ? 'text-stone-300 hover:text-rose-200' : 'text-stone-300 hover:text-amber-200'
+                    }`}
+                  >
+                    {part.replace(/-/g, ' ')}
+                  </button>
+                ) : (
+                  <span
+                    className={`capitalize ${
+                      isLast
+                        ? (isStrahd ? 'text-rose-300 font-bold' : 'text-amber-300 font-bold')
+                        : 'text-stone-400'
+                    }`}
+                  >
+                    {part.replace(/-/g, ' ')}
+                  </span>
+                )}
+              </React.Fragment>
+            );
+          })}
         </div>
 
         {/* Source Badge - Medieval Wax / Heraldic Style */}
@@ -516,7 +544,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               </button>
 
               <button
-                onClick={() => onNavigate('builder')}
+                onClick={() => onNavigate('builder?campaign=curse-of-strahd')}
                 className="p-3.5 rounded-xl border border-rose-900/60 bg-rose-950/30 hover:bg-rose-950/60 hover:border-rose-700 transition-colors text-left space-y-1.5 group cursor-pointer"
               >
                 <div className="flex items-center justify-between">
@@ -630,10 +658,40 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               {isFeat && (
                 <button
                   onClick={() => onNavigate(`builder?feat=${encodeURIComponent(entry.id)}`)}
-                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <ArcaneSigil className="w-3.5 h-3.5 text-amber-400" />
                   <span>Select Feat in Builder</span>
+                </button>
+              )}
+
+              {isFightingStyle && (
+                <button
+                  onClick={() => onNavigate(`builder?fightingStyle=${encodeURIComponent(entry.id)}`)}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Sword className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Select Fighting Style</span>
+                </button>
+              )}
+
+              {isClassOption && !isCompanion && (
+                <button
+                  onClick={() => onNavigate(`builder?classOption=${encodeURIComponent(entry.id)}`)}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <ArcaneSigil className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Add Option in Builder</span>
+                </button>
+              )}
+
+              {isItem && (
+                <button
+                  onClick={() => onNavigate(`builder?item=${encodeURIComponent(entry.id)}`)}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Equip in Builder</span>
                 </button>
               )}
 
@@ -660,7 +718,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                         <div className="inline-flex items-center gap-1 rounded-lg bg-amber-950/40 border border-amber-700/60 px-2 py-1 text-xs font-sans">
                           <button
                             type="button"
-                            onClick={() => encounter.setMonsterCount(entry.id, stagedEncounterCount - 1)}
+                            onClick={() => encounter.setMonsterCount(entry.id, stagedEncounterCount - 1, getCreatureDefaultHp(entry))}
                             aria-label={`Remove one ${entry.title} from encounter`}
                             className="p-0.5 rounded hover:bg-stone-800 text-amber-200 cursor-pointer"
                           >
@@ -671,7 +729,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                           </span>
                           <button
                             type="button"
-                            onClick={() => encounter.addMonster(entry.id)}
+                            onClick={() => encounter.addMonster(entry.id, getCreatureDefaultHp(entry))}
                             aria-label={`Add one more ${entry.title} to encounter`}
                             className="p-0.5 rounded hover:bg-stone-800 text-amber-200 cursor-pointer"
                           >
@@ -681,7 +739,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                       ) : (
                         <button
                           type="button"
-                          onClick={() => encounter.addMonster(entry.id)}
+                          onClick={() => encounter.addMonster(entry.id, getCreatureDefaultHp(entry))}
                           className="px-3 py-1.5 rounded-lg bg-stone-950 hover:bg-amber-500/20 border border-stone-800 hover:border-amber-500/60 text-xs font-sans font-semibold text-amber-300 hover:text-amber-200 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -1032,14 +1090,27 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 {subclassSpellLists.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-violet-400 font-sans font-bold uppercase tracking-wider text-[11px]">Subclasses:</span>
-                    {subclassSpellLists.map(sc => (
-                      <span
-                        key={sc}
-                        className="px-2.5 py-1 rounded-lg bg-violet-950/50 border border-violet-900/50 text-violet-300 font-sans text-[11px]"
-                      >
-                        {sc}
-                      </span>
-                    ))}
+                    {subclassSpellLists.map(sc => {
+                      const resolvedSubclass = resolveSubclassFromSpellListLabel(sc);
+                      return resolvedSubclass ? (
+                        <button
+                          key={sc}
+                          type="button"
+                          onClick={() => onNavigate(resolvedSubclass.id)}
+                          className="px-2.5 py-1 rounded-lg bg-violet-950/60 hover:bg-violet-900/70 border border-violet-800/60 hover:border-violet-500 text-violet-200 hover:text-white transition-colors font-sans text-[11px] font-semibold cursor-pointer"
+                          title={`Open ${resolvedSubclass.title} (${resolvedSubclass.parentClass || 'Subclass'})`}
+                        >
+                          {sc}
+                        </button>
+                      ) : (
+                        <span
+                          key={sc}
+                          className="px-2.5 py-1 rounded-lg bg-violet-950/50 border border-violet-900/50 text-violet-300 font-sans text-[11px]"
+                        >
+                          {sc}
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
               </div>

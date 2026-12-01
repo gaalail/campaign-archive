@@ -1401,19 +1401,27 @@ export function getBackgroundRuleProfile(bgEntry: ArchiveEntry | null): Backgrou
 
 // ---------- Class & Subclass Progression Parser (All 18 Classes + 1/3 Casters + Domain/Oath Spells) ----------
 
-function resolveSpellByName(name: string, allSpells: ArchiveEntry[] = []): ArchiveEntry | undefined {
-  const cleaned = cleanMarkdown(name)
+function normalizeSpellLookupKey(name: string): string {
+  return cleanMarkdown(name)
+    .replace(/`[^`]*`/g, '')
     .replace(/\s*\([^)]*\)/g, '')
-    .replace(/\s+ll\b/gi, '')
+    .replace(/\s+(?:ll|xgte|tcoe|phb|scag|ftod|ggtr|motm|egtw|vrgr|scc|bgg|ua)\b/gi, '')
+    .replace(/&/g, ' and ')
+    .replace(/[’']/g, "'")
+    .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
+}
+
+function resolveSpellByName(name: string, allSpells: ArchiveEntry[] = []): ArchiveEntry | undefined {
+  const cleaned = normalizeSpellLookupKey(name);
   if (!cleaned || allSpells.length === 0) return undefined;
-  const slug = cleaned.replace(/[\/\s]+/g, '-');
+  const slug = cleaned.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   return (
     allSpells.find((sp) => sp.title.toLowerCase() === cleaned) ||
     allSpells.find((sp) => (sp.aliases || []).some((a) => String(a).toLowerCase() === cleaned)) ||
     allSpells.find((sp) => sp.id.toLowerCase().endsWith(`/${slug}`)) ||
-    allSpells.find((sp) => sp.id.toLowerCase().endsWith(`/${cleaned.replace(/\s+/g, '-')}`)) ||
+    allSpells.find((sp) => sp.id.toLowerCase().endsWith(`/${cleaned.replace(/[\/\s]+/g, '-')}`)) ||
     allSpells.find((sp) => sp.id.toLowerCase().endsWith(`/${cleaned}`))
   );
 }
@@ -1431,7 +1439,14 @@ export function parseSubclassBonusSpells(
   for (const tbl of tables) {
     const h0 = (tbl.headers[0] || '').toLowerCase();
     const h1 = (tbl.headers[1] || '').toLowerCase();
-    if (!h1.includes('spell')) continue;
+    if (
+      !h1.includes('spell') ||
+      h1.includes('spells known') ||
+      h1.includes('spell slots') ||
+      h1.includes('slot level')
+    ) {
+      continue;
+    }
 
     // Style A: "Cleric level", "Paladin level", "Druid Level", "Ranger level" -> row 1st..20th
     // Style B: "Spell level" (Warlock Patrons / some spell tables) -> row 1st..5th spell level (unlocks at char level 2*s - 1, or for Warlock Lv2 for 1st)
@@ -1449,16 +1464,24 @@ export function parseSubclassBonusSpells(
 
       const spellListStr = row[1] || '';
       const names = spellListStr
+        .replace(/`[^`]*`/g, '')
         .split(',')
-        .map((s) => cleanMarkdown(s).replace(/\s*\(ll\)/gi, '').replace(/\s+ll\b/gi, '').trim())
-        .filter(Boolean);
+        .map((s) =>
+          cleanMarkdown(s)
+            .replace(/\s*\([^)]*\)/g, '')
+            .replace(/\s+(?:ll|xgte|tcoe|phb)\b/gi, '')
+            .replace(/^\d+(?:st|nd|rd|th)?\s*/i, '')
+            .trim()
+        )
+        .filter((s) => Boolean(s) && !/^\d+$/.test(s) && !/^[-—─–]+$/.test(s));
 
       for (const spName of names) {
         if (/choose|option|none|your genie spell/i.test(spName)) continue;
         const entry = resolveSpellByName(spName, allSpells);
-        if (!results.some((r) => r.name.toLowerCase() === (entry?.title || spName).toLowerCase())) {
+        const displayName = entry?.title || spName;
+        if (!results.some((r) => r.name.toLowerCase() === displayName.toLowerCase())) {
           results.push({
-            name: entry?.title || spName,
+            name: displayName,
             entry,
             unlockLevel: isSpellLevelCol ? lvlNum * 2 - 1 : lvlNum,
           });
@@ -1842,6 +1865,9 @@ export function parseClassAndSubclassProgression(
 // ---------- Feats (All 41) & Fighting Styles (All 30) Mechanical Evaluators ----------
 
 export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
+  'alternate defensive duelist': {
+    notes: ['Reaction while wielding finesse/light weapon: add PB to AC against melee attack (+1 AC vs target rest of turn)'],
+  },
   'alternate eldritch adept': {
     extraClassOptions: 1,
     notes: ['Grants 1 Eldritch Invocation bound to an occult trinket'],
@@ -1850,6 +1876,12 @@ export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
     asiChoice: { count: 1, amount: 1, allowed: ['str', 'dex', 'con'], distinct: true, label: '+1 STR, DEX, or CON' },
     grantsFightingStyle: true,
     notes: ['Grants 1 Fighting Style'],
+  },
+  'alternate great weapon master': {
+    notes: ['Heavy melee attacks deal extra PB damage (+bonus action attack on crit or kill)'],
+  },
+  'alternate savage attacker': {
+    notes: ['Critical melee weapon hits roll damage dice 3× instead of 2×'],
   },
   'angelic durability': {
     fixedAsi: { con: 1 },
@@ -1868,14 +1900,29 @@ export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
   'celestial blood': {
     asiChoice: { count: 1, amount: 1, allowed: ABILITY_KEYS, distinct: true, label: '+1 to one ability score' },
   },
+  'consecrated spell': {
+    notes: ['Chosen single-target damage spells ignore resistance and add +2d6 radiant damage (1/turn)'],
+  },
+  'courageous': {
+    notes: ['Advantage vs charmed/frightened, adv on 1st attack roll each combat, +10 ft. speed when charging'],
+  },
   'divine magic training': {
     innateSpells: ['2 Cleric Cantrips', '1 1st-level Cleric/Paladin Spell (1/long rest, WIS)'],
   },
   'epitome of good': {
     fixedAsi: { cha: 1 },
   },
+  'expanded radiant form': {
+    notes: ['Light-Touched radiant form lasts rounds equal to Proficiency Bonus'],
+  },
   'former glory': {
     overrideFlySpeed: 60,
+  },
+  'grappler': {
+    notes: ['Advantage on attacks against grappled targets; action to pin grappled creature'],
+  },
+  'greater familiar': {
+    notes: ['Unlocks Eldritch Familiar options (see Familiars & Companions)'],
   },
   'hardy physique': {
     hardyPhysique: true,
@@ -1884,9 +1931,15 @@ export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
   'intimidating leader': {
     asiChoice: { count: 1, amount: 1, allowed: ['str', 'con', 'cha'], distinct: true, label: '+1 STR, CON, or CHA' },
   },
+  'legendary might': {
+    notes: ['Scales with STR modifier (+1 carrying size, +2 STR Intimidation, +3 climb/swim, +4 Athletics floor 8, +5 STR save for CON)'],
+  },
   'magical birthmarks': {
     allSavesBonus: 1,
     notes: ['+1 bonus to all Saving Throws'],
+  },
+  'mark of good': {
+    notes: ['Advantage on Insight & Persuasion vs good creatures (disadvantage vs evil when mark is visible)'],
   },
   'martial artist': {
     martialArtist: true,
@@ -1896,9 +1949,15 @@ export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
     extraClassOptions: 2,
     notes: ['+2 1st-degree Martial Exploits Known & 2d4 Exploit Dice'],
   },
+  'might of the shaper giant': {
+    notes: ['May wield two-handed weapons with one hand'],
+  },
   'mystic warrior': {
     extraClassOptions: 2,
     notes: ['+2 Mystic Techniques Known & +2 Ki'],
+  },
+  'oathbound': {
+    notes: ['Divine & planar vigilance tied to keeping your sworn Oath'],
   },
   'pain-bearer': {
     fixedAsi: { con: 1 },
@@ -1912,6 +1971,9 @@ export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
     expertiseIfProficient: true,
     notes: ['Perception & Insight proficiency (or Expertise if already proficient)'],
   },
+  'radiant landing': {
+    notes: ['1/rest: negate fall damage and deal equal radiant damage within 10 ft.'],
+  },
   'redeemed and accepted': {
     fixedAsi: { cha: 1 },
   },
@@ -1922,6 +1984,9 @@ export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
     extraClassOptions: 2,
     notes: ['+2 1st-degree Savage Exploits Known & 2d4 Exploit Dice'],
   },
+  'signature technique': {
+    notes: ['Use one chosen 1st-degree Martial Exploit 1/round without spending an Exploit Die (rolls d4)'],
+  },
   'starcaster': {
     fixedAsi: { int: 1 },
   },
@@ -1930,6 +1995,9 @@ export const FEAT_RULES_REGISTRY: Record<string, FeatRuleMetadata> = {
   },
   'thrice life-given': {
     fixedAsi: { con: 1 },
+  },
+  'twice blessed twice cursed': {
+    notes: ['Gain +1 additional Strength and +1 Curse from Stranger racial features'],
   },
   'watched over by angels': {
     asiChoice: { count: 1, amount: 1, allowed: ABILITY_KEYS, distinct: true, label: '+1 to one ability score' },
@@ -1963,13 +2031,21 @@ export function getFeatMetadata(feat: ArchiveEntry): FeatRuleMetadata {
   return Object.keys(fixedAsi).length > 0 ? { fixedAsi } : {};
 }
 
+export interface FeatPrerequisiteContext {
+  level?: number;
+  alignment?: string;
+  selectedSpellTitles?: string[];
+  subclassTitle?: string;
+}
+
 export function checkFeatPrerequisite(
   feat: ArchiveEntry,
   scores: AbilityScores,
   raceTitle: string,
   classTitle: string,
   effectiveSkills: string[],
-  hasSpellcasting: boolean
+  hasSpellcasting: boolean,
+  context?: FeatPrerequisiteContext
 ): { met: boolean; reason?: string } {
   let pre = cleanMarkdown(feat.prerequisite || '').trim();
   if (!pre && feat.body) {
@@ -1980,6 +2056,15 @@ export function checkFeatPrerequisite(
   }
   if (!pre) return { met: true };
   const pl = pre.toLowerCase();
+
+  // Character level requirement (e.g. "4th level")
+  const levelMatch = pl.match(/\b(\d+)(?:st|nd|rd|th)\s+level\b/);
+  if (levelMatch && context?.level !== undefined) {
+    const reqLvl = parseInt(levelMatch[1], 10);
+    if (context.level < reqLvl) {
+      return { met: false, reason: `Requires Lv ${reqLvl}+` };
+    }
+  }
 
   // Ability score minimum check
   const abilityChecks: { pattern: RegExp; ab: AbilityKey; label: string }[] = [
@@ -2008,9 +2093,30 @@ export function checkFeatPrerequisite(
     }
   }
 
+  // Alignment prerequisites
+  if (pl.includes('any good') || pl.includes('good-aligned')) {
+    const alignLower = (context?.alignment || '').toLowerCase();
+    if (!alignLower.includes('good')) {
+      return { met: false, reason: 'Requires Good alignment' };
+    }
+  }
+
   // Skill prerequisites
   if (pl.includes('intimidation') && !effectiveSkills.includes('Intimidation')) {
     return { met: false, reason: 'Requires Intimidation proficiency' };
+  }
+
+  // Specific spell prerequisite (e.g. "the conjure familiar spell")
+  const spellReqMatch = pl.match(/the\s+([a-z\s'-]+?)\s+spell\b/i);
+  if (spellReqMatch && context?.selectedSpellTitles) {
+    const reqSpell = spellReqMatch[1].trim().toLowerCase();
+    const hasReqSpell = context.selectedSpellTitles.some((t) => t.toLowerCase() === reqSpell);
+    if (!hasReqSpell) {
+      return {
+        met: false,
+        reason: `Requires ${reqSpell.replace(/\b\w/g, (c) => c.toUpperCase())} spell`
+      };
+    }
   }
 
   // Spellcasting prerequisites
@@ -2021,6 +2127,13 @@ export function checkFeatPrerequisite(
   // Class prerequisites
   if (pl.includes('good-aligned paladin') && !classTitle.toLowerCase().includes('paladin')) {
     return { met: false, reason: 'Requires Paladin class' };
+  }
+  if (pl.includes('have an oath')) {
+    const cl = classTitle.toLowerCase();
+    const sl = (context?.subclassTitle || '').toLowerCase();
+    if (!cl.includes('paladin') && !sl.includes('oath')) {
+      return { met: false, reason: 'Requires a Sacred Oath' };
+    }
   }
   if (pl.includes('martial exploit')) {
     const cl = classTitle.toLowerCase();
@@ -2492,6 +2605,18 @@ export function computeRuleAutomation(
   if (styleEffects.acCondition) acNoteParts.push(`+${styleEffects.acBonus} ${styleEffects.acCondition}`);
 
   const featPrereqWarnings: Record<string, string> = {};
+  const selectedSpellTitles = (state.selectedSpellIds || [])
+    .map((id) => allSpells.find((sp) => sp.id === id)?.title)
+    .filter((t): t is string => Boolean(t));
+  const innateNames = raceProfile.innateSpells
+    .filter((s) => level >= s.minLevel)
+    .map((s) => s.name);
+  const prereqCtx: FeatPrerequisiteContext = {
+    level,
+    alignment: state.alignment,
+    selectedSpellTitles: [...selectedSpellTitles, ...innateNames],
+    subclassTitle: selectedSubclass?.title || '',
+  };
   selectedFeats.forEach((f) => {
     const res = checkFeatPrerequisite(
       f,
@@ -2499,7 +2624,8 @@ export function computeRuleAutomation(
       raceProfile.raceTitle,
       selectedClass?.title || '',
       effectiveSkills,
-      classProg.hasSpellcastingAtLevel
+      classProg.hasSpellcastingAtLevel,
+      prereqCtx
     );
     if (!res.met && res.reason) {
       featPrereqWarnings[f.id] = res.reason;

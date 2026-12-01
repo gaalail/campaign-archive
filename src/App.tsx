@@ -299,11 +299,18 @@ export default function App() {
               initialParams={routeParams}
             />
           )}
-          {view === 'items' && <ItemCatalogue onSelectItem={navigate} />}
+          {view === 'items' && (
+            <ItemCatalogue
+              onSelectItem={navigate}
+              onEquipInBuilder={(itemId) => navigate(`builder?item=${encodeURIComponent(itemId)}`)}
+            />
+          )}
           {view === 'campaigns' && (
             <CampaignHub
               onNavigate={navigate}
-              onOpenCharacterBuilder={() => navigate('builder')}
+              onOpenCharacterBuilder={(campaignId) =>
+                navigate(campaignId ? `builder?campaign=${encodeURIComponent(campaignId)}` : 'builder')
+              }
               onOpenGraph={() => navigate('graph')}
             />
           )}

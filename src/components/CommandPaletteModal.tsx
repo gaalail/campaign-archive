@@ -30,7 +30,22 @@ interface CommandPaletteModalProps {
   onNavigate: (id: string) => void;
 }
 
-type FilterCategory = 'all' | 'spells' | 'monsters' | 'companions' | 'items' | 'rules' | 'classes' | 'races' | 'campaigns' | 'pantheons';
+type FilterCategory =
+  | 'all'
+  | 'spells'
+  | 'monsters'
+  | 'companions'
+  | 'items'
+  | 'rules'
+  | 'classes'
+  | 'subclasses'
+  | 'races'
+  | 'backgrounds'
+  | 'feats'
+  | 'fighting-styles'
+  | 'class-options'
+  | 'campaigns'
+  | 'pantheons';
 
 function buildEntrySearchMeta(e: ArchiveEntry): string {
   const parts: string[] = [];
@@ -132,10 +147,31 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     const items = archiveDb.entries.filter(e => e.category === 'items' && !e.id.endsWith('/index')).length;
     const rules = archiveDb.entries.filter(e => e.category === 'rules' && !e.id.endsWith('/index')).length;
     const classes = archiveDb.entries.filter(e => e.category === 'classes' && !e.id.endsWith('/index')).length;
+    const subclasses = archiveDb.entries.filter(e => e.category === 'subclasses' && !e.id.endsWith('/index')).length;
     const races = archiveDb.entries.filter(e => e.category === 'races' && !e.id.endsWith('/index')).length;
+    const backgrounds = archiveDb.entries.filter(e => e.category === 'backgrounds' && !e.id.endsWith('/index')).length;
+    const feats = archiveDb.entries.filter(e => e.category === 'feats' && !e.id.endsWith('/index')).length;
+    const fightingStyles = archiveDb.entries.filter(e => e.category === 'fighting-styles' && !e.id.endsWith('/index')).length;
+    const classOptions = archiveDb.entries.filter(e => e.category === 'class-options' && !e.id.endsWith('/index') && !isCompanionEntry(e)).length;
     const campaigns = archiveDb.entries.filter(e => e.category === 'campaigns' && !e.id.endsWith('/index')).length;
     const pantheons = archiveDb.entries.filter(e => e.category === 'pantheons' && !e.id.endsWith('/index')).length;
-    return { total, spells, monsters, companions, items, rules, classes, races, campaigns, pantheons };
+    return {
+      total,
+      spells,
+      monsters,
+      companions,
+      items,
+      rules,
+      classes,
+      subclasses,
+      races,
+      backgrounds,
+      feats,
+      fightingStyles,
+      classOptions,
+      campaigns,
+      pantheons
+    };
   }, []);
 
   // Primary interactive tools pool
@@ -321,6 +357,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       pool = pool.filter(item => item.entry.category === 'monsters' && !isCompanionEntry(item.entry));
     } else if (categoryFilter === 'companions') {
       pool = pool.filter(item => item.entry.id === 'companions' || isCompanionEntry(item.entry));
+    } else if (categoryFilter === 'class-options') {
+      pool = pool.filter(item => item.entry.category === 'class-options' && !isCompanionEntry(item.entry));
     } else if (categoryFilter !== 'all') {
       pool = pool.filter(item => item.entry.category === categoryFilter);
     }
@@ -445,7 +483,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         return <DragonShield className="w-4 h-4 text-amber-400 shrink-0" />;
       case 'classes':
       case 'subclasses':
+      case 'fighting-styles':
         return <CrossedSwords className="w-4 h-4 text-rose-400 shrink-0" />;
+      case 'races':
+      case 'backgrounds':
+      case 'feats':
+      case 'class-options':
+        return <Shield className="w-4 h-4 text-amber-300 shrink-0" />;
       case 'rules':
         return <BookOpen className="w-4 h-4 text-teal-400 shrink-0" />;
       case 'campaigns':
@@ -508,9 +552,14 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             { id: 'monsters', label: `Monsters (${counts.monsters})` },
             { id: 'companions', label: `Familiars (${counts.companions})` },
             { id: 'items', label: `Items (${counts.items})` },
-            { id: 'rules', label: `Rules (${counts.rules})` },
             { id: 'classes', label: `Classes (${counts.classes})` },
+            { id: 'subclasses', label: `Subclasses (${counts.subclasses})` },
             { id: 'races', label: `Races (${counts.races})` },
+            { id: 'feats', label: `Feats (${counts.feats})` },
+            { id: 'backgrounds', label: `Backgrounds (${counts.backgrounds})` },
+            { id: 'fighting-styles', label: `Styles (${counts.fightingStyles})` },
+            { id: 'class-options', label: `Options (${counts.classOptions})` },
+            { id: 'rules', label: `Rules (${counts.rules})` },
             { id: 'pantheons', label: `Pantheons (${counts.pantheons})` },
             { id: 'campaigns', label: `Campaigns (${counts.campaigns})` }
           ].map(cat => (
