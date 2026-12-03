@@ -284,7 +284,12 @@ export default function App() {
               </button>
             </div>
           )}
-          {view === 'spells' && <SpellCatalogue onSelectSpell={navigate} />}
+          {view === 'spells' && (
+            <SpellCatalogue
+              onSelectSpell={navigate}
+              onAddToBuilder={(spellId) => navigate(`builder?spell=${encodeURIComponent(spellId)}`)}
+            />
+          )}
           {(view === 'monsters' || view === 'companions') && (
             <BestiaryCatalogue
               onSelectMonster={navigate}

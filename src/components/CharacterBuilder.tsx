@@ -189,7 +189,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               dispatch({ type: 'SELECT_CAMPAIGN', payload: d.campaign_id });
             }
             dispatch({ type: 'SELECT_DEITY', payload: d.id });
-            if (!initialParams.class && !initialParams.subclass && !initialParams.race && !initialParams.fightingStyle && !initialParams.classOption && !initialParams.item) {
+            if (!initialParams.class && !initialParams.subclass && !initialParams.race && !initialParams.fightingStyle && !initialParams.classOption && !initialParams.item && !initialParams.spell) {
               dispatch({ type: 'SET_STEP', payload: 2 });
             }
           }
@@ -241,6 +241,18 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           if (opt) {
             dispatch({ type: 'ENSURE_CLASS_OPTION', payload: opt.id });
             dispatch({ type: 'SET_STEP', payload: 3 });
+          }
+        } else if (initialParams.spell) {
+          const sp = getEntryById(initialParams.spell);
+          if (sp) {
+            dispatch({ type: 'ENSURE_SPELL', payload: sp.id });
+            dispatch({ type: 'SET_STEP', payload: 4 });
+            setSpellLevelFilter('all');
+            setSpellSearch('');
+            setSpellClassOnly(false);
+            window.setTimeout(() => {
+              document.getElementById('builder-section-spells')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 80);
           }
         } else if (initialParams.item) {
           const itemEntry = getEntryById(initialParams.item);

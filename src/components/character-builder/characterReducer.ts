@@ -19,6 +19,7 @@ export type CharacterAction =
   | { type: 'TOGGLE_CLASS_OPTION'; payload: string }
   | { type: 'ENSURE_CLASS_OPTION'; payload: string }
   | { type: 'TOGGLE_SPELL'; payload: string }
+  | { type: 'ENSURE_SPELL'; payload: string }
   | { type: 'SET_SPELLCASTING_ABILITY'; payload: AbilityKey | null }
   | { type: 'SELECT_CAMPAIGN'; payload: string | null }
   | { type: 'SELECT_DEITY'; payload: string | null }
@@ -251,6 +252,14 @@ export function characterReducer(state: CharacterState, action: CharacterAction)
         selectedSpellIds: exists
           ? state.selectedSpellIds.filter(id => id !== action.payload)
           : [...state.selectedSpellIds, action.payload]
+      };
+    }
+
+    case 'ENSURE_SPELL': {
+      if (state.selectedSpellIds.includes(action.payload)) return state;
+      return {
+        ...state,
+        selectedSpellIds: [...state.selectedSpellIds, action.payload]
       };
     }
 

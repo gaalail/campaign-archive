@@ -23,6 +23,7 @@ import { PinToggleButton } from './PinToggleButton';
 
 interface SpellCatalogueProps {
   onSelectSpell: (spellId: string) => void;
+  onAddToBuilder?: (spellId: string) => void;
   initialClass?: string;
   initialLevel?: number | 'all';
   hideClassSelector?: boolean;
@@ -86,6 +87,7 @@ function getSpellLevelNum(spell: ArchiveEntry): number {
 interface SpellInspectorProps {
   spell: ArchiveEntry;
   onSelectSpell: (id: string) => void;
+  onAddToBuilder?: (id: string) => void;
   onClose?: () => void;
   onPrev?: () => void;
   onNext?: () => void;
@@ -96,6 +98,7 @@ interface SpellInspectorProps {
 const SpellInspector: React.FC<SpellInspectorProps> = ({
   spell,
   onSelectSpell,
+  onAddToBuilder,
   onClose,
   onPrev,
   onNext,
@@ -254,15 +257,27 @@ const SpellInspector: React.FC<SpellInspectorProps> = ({
 
       {/* Action */}
       <div className="pt-3 border-t border-stone-800/80 flex flex-wrap items-center justify-between gap-2.5">
-        <button
-          type="button"
-          onClick={() => onSelectSpell(spell.id)}
-          className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-sans font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Open Full Spell Entry</span>
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onSelectSpell(spell.id)}
+            className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-sans font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Open Full Spell Entry</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+          {onAddToBuilder && (
+            <button
+              type="button"
+              onClick={() => onAddToBuilder(spell.id)}
+              className="px-3.5 py-2 rounded-lg border border-violet-700/60 bg-violet-950/50 hover:bg-violet-900/60 hover:border-violet-400/70 text-violet-200 hover:text-white text-xs font-sans font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+            >
+              <SpellTome className="w-3.5 h-3.5 text-violet-300" />
+              <span>Add to Builder</span>
+            </button>
+          )}
+        </div>
         <PinToggleButton entryId={spell.id} entryTitle={spell.title} />
       </div>
     </div>
@@ -301,6 +316,7 @@ const DEFAULT_SPELL_STATE: SpellCatalogueSavedState = {
 
 export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
   onSelectSpell,
+  onAddToBuilder,
   initialClass = 'All Spells',
   initialLevel = 'all',
   hideClassSelector = false
@@ -861,6 +877,7 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
               <SpellInspector
                 spell={activeSpell}
                 onSelectSpell={onSelectSpell}
+                onAddToBuilder={onAddToBuilder}
                 onPrev={canGoPrev ? goPrevSpell : undefined}
                 onNext={canGoNext ? goNextSpell : undefined}
                 positionLabel={activeIndex >= 0 ? `${activeIndex + 1} / ${orderedSpells.length}` : undefined}
@@ -918,6 +935,10 @@ export const SpellCatalogue: React.FC<SpellCatalogueProps> = ({
                 setInspectorModalOpen(false);
                 onSelectSpell(id);
               }}
+              onAddToBuilder={onAddToBuilder ? id => {
+                setInspectorModalOpen(false);
+                onAddToBuilder(id);
+              } : undefined}
               onClose={() => setInspectorModalOpen(false)}
               onPrev={canGoPrev ? goPrevSpell : undefined}
               onNext={canGoNext ? goNextSpell : undefined}

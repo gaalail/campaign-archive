@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   archiveDb,
+  getEntryById,
   getClassOptionPoolsForClass,
   getSubclassIndexForClass,
   getSubclassTerminology,
@@ -8,6 +9,7 @@ import {
   getAllFamiliarsAndCompanions
 } from '../utils/archiveUtils';
 import { usePinnedEntries } from '../utils/pinboardUtils';
+import { useEncounterBuilder, evaluateEncounter } from '../utils/encounterUtils';
 import {
   BookOpen,
   Compass,
@@ -70,6 +72,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   });
 
   const { pinnedEntries, unpin, movePin, clearPins } = usePinnedEntries();
+  const encounter = useEncounterBuilder();
 
   const toggleSection = (section: string) => {
     setOpenSections(prev => ({ ...prev, [section]: !prev[section] }));
@@ -86,6 +89,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const feats = archiveDb.entries.filter(e => e.category === 'feats' && !e.id.endsWith('/index'));
   const fightingStyles = archiveDb.entries.filter(e => e.category === 'fighting-styles' && !e.id.endsWith('/index'));
   const deities = archiveDb.entries.filter(e => e.category === 'pantheons' && !e.id.endsWith('/index'));
+
+  const encounterSummary = useMemo(() => {
+    if (encounter.items.length === 0) return null;
+    const roster = encounter.items
+      .map(item => {
+        const entry = getEntryById(item.id);
+        return entry ? { entry, count: item.count } : null;
+      })
+      .filter((x): x is { entry: NonNullable<ReturnType<typeof getEntryById>>; count: number } => Boolean(x));
+    if (roster.length === 0) return null;
+    return evaluateEncounter(roster, encounter.partySize, encounter.partyLevel);
+  }, [encounter.items, encounter.partySize, encounter.partyLevel]);
 
   return (
     <>
@@ -242,6 +257,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <GothicBat className={`w-4 h-4 ${currentView === 'monsters' ? 'text-stone-950' : 'text-rose-400'}`} />
             <span>Bestiary (<span className="font-mono tabular-nums">{monsters.length}</span>)</span>
           </button>
+
+          {encounterSummary && (
+            <button
+              type="button"
+              onClick={() => {
+                onNavigateToEntry('monsters?workbench=1');
+                onClose();
+              }}
+              className="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border border-stone-800 bg-stone-900/75 hover:border-amber-500/50 hover:bg-stone-900 text-[11px] font-sans text-stone-300 hover:text-amber-200 transition-colors cursor-pointer"
+              title="Jump directly to the staged Encounter Workbench"
+            >
+              <span className="flex items-center gap-1.5 truncate">
+                <CrossedSwords className="w-3 h-3 text-amber-400 shrink-0" />
+                <span className="truncate font-medium">Encounter Workbench</span>
+              </span>
+              <span className="font-mono tabular-nums text-[10px] text-amber-300 whitespace-nowrap shrink-0">
+                {encounterSummary.totalMonsters} staged · {encounterSummary.difficulty}
+              </span>
+            </button>
+          )}
 
           <button
             onClick={() => {

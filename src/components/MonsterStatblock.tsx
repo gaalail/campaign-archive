@@ -3,9 +3,113 @@ import { ArchiveEntry } from '../types/archive';
 import { WaxSeal, LanternIcon, TaperedRule, D20GothicIcon } from './GothicIcons';
 import { InlineContent } from './MarkdownView';
 import { useOptionalDice } from './DiceRoller';
-import { getEntryById, isCompanionEntry } from '../utils/archiveUtils';
+import { archiveDb, getEntryById, isCompanionEntry } from '../utils/archiveUtils';
 import { useEncounterBuilder, getCreatureDefaultHp } from '../utils/encounterUtils';
 import { Link2, Heart, RotateCcw, ShieldAlert } from 'lucide-react';
+
+function normalizeSpellLookupKey(raw: string): string {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/[/\\]+/g, '-')
+    .replace(/&/g, 'and')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+let cachedSpellLookup: Map<string, ArchiveEntry> | null = null;
+function getSpellLookupMap(): Map<string, ArchiveEntry> {
+  if (cachedSpellLookup) return cachedSpellLookup;
+  const map = new Map<string, ArchiveEntry>();
+  for (const entry of archiveDb.entries) {
+    if (entry.category === 'spells' && !entry.id.endsWith('/index')) {
+      map.set(normalizeSpellLookupKey(entry.title), entry);
+    }
+  }
+  cachedSpellLookup = map;
+  return map;
+}
+
+function linkMonsterSpells(text: string): string {
+  if (!text) return text;
+  const spellMap = getSpellLookupMap();
+  const protectedTokens: string[] = [];
+  const sentinelPrefix = '\uE010WLINK_';
+
+  const masked = text.replace(/\[\[[^\]]+\]\]|\[[^\]]+\]\([^)]+\)/g, match => {
+    const idx = protectedTokens.length;
+    protectedTokens.push(match);
+    return `${sentinelPrefix}${idx}\uE011`;
+  });
+
+  const linked = masked.replace(/(\*[^*\n]+?\*|_[^_\n]+?_)/g, fullMatch => {
+    const inner = fullMatch.slice(1, -1).trim();
+    if (!inner || inner.endsWith(':')) return fullMatch;
+    const directSpell = spellMap.get(normalizeSpellLookupKey(inner));
+    if (directSpell) {
+      return `[[${directSpell.id}|*${inner}*]]`;
+    }
+    const strippedNote = inner.replace(/\s*\([^)]*\)\s*$/, '').trim();
+    if (strippedNote && strippedNote !== inner) {
+      const notedSpell = spellMap.get(normalizeSpellLookupKey(strippedNote));
+      if (notedSpell) {
+        return `[[${notedSpell.id}|*${inner}*]]`;
+      }
+    }
+    return fullMatch;
+  });
+
+  return linked.replace(/\uE010WLINK_(\d+)\uE011/g, (_, idx) => protectedTokens[Number(idx)] ?? '');
+}
+
+const StatblockFeatureBody: React.FC<{
+  text: string;
+  onNavigate: (id: string) => void;
+  rollContext: string;
+}> = ({ text, onNavigate, rollContext }) => {
+  const lines = useMemo(
+    () =>
+      String(text || '')
+        .split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean),
+    [text]
+  );
+
+  if (lines.length === 0) return null;
+  if (lines.length === 1) {
+    return (
+      <span className="font-sans">
+        <InlineContent text={linkMonsterSpells(lines[0])} onNavigate={onNavigate} rollContext={rollContext} />
+      </span>
+    );
+  }
+
+  return (
+    <>
+      <span className="font-sans">
+        <InlineContent text={linkMonsterSpells(lines[0])} onNavigate={onNavigate} rollContext={rollContext} />
+      </span>
+      <div className="mt-1.5 space-y-1 font-sans">
+        {lines.slice(1).map((line, idx) => {
+          const isBullet = /^[-•]\s+/.test(line);
+          const cleanLine = isBullet ? line.replace(/^[-•]\s+/, '') : line;
+          return (
+            <div key={idx} className={isBullet ? 'pl-3 flex items-start gap-1.5 text-stone-300' : 'text-stone-300'}>
+              {isBullet && (
+                <span aria-hidden="true" className="text-amber-400/80 select-none shrink-0">
+                  •
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <InlineContent text={linkMonsterSpells(cleanLine)} onNavigate={onNavigate} rollContext={rollContext} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+};
 
 interface MonsterStatblockProps {
   entry: ArchiveEntry;
@@ -875,9 +979,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
           {data.traits.map((tr, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{tr.name}.</strong>
-              <span className="font-sans">
-                <InlineContent text={tr.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${tr.name}`} />
-              </span>
+              <StatblockFeatureBody text={tr.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${tr.name}`} />
             </div>
           ))}
         </div>
@@ -897,9 +999,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
           {data.actions.map((act, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{act.name}.</strong>
-              <span className="font-sans">
-                <InlineContent text={act.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${act.name}`} />
-              </span>
+              <StatblockFeatureBody text={act.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${act.name}`} />
             </div>
           ))}
         </div>
@@ -919,9 +1019,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
           {data.bonusActions.map((ba, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{ba.name}.</strong>
-              <span className="font-sans">
-                <InlineContent text={ba.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${ba.name}`} />
-              </span>
+              <StatblockFeatureBody text={ba.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${ba.name}`} />
             </div>
           ))}
         </div>
@@ -946,9 +1044,7 @@ export const MonsterStatblock: React.FC<MonsterStatblockProps> = ({
           {data.legendaryActions.map((la, idx) => (
             <div key={idx} className="text-xs leading-relaxed text-stone-300">
               <strong className="text-amber-300 font-serif font-bold italic mr-1 text-[13px]">{la.name}.</strong>
-              <span className="font-sans">
-                <InlineContent text={la.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${la.name}`} />
-              </span>
+              <StatblockFeatureBody text={la.desc} onNavigate={onNavigate} rollContext={`${data.name} · ${la.name}`} />
             </div>
           ))}
         </div>

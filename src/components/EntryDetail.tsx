@@ -695,6 +695,16 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 </button>
               )}
 
+              {isSpell && !entry.id.endsWith('/index') && (
+                <button
+                  onClick={() => onNavigate(`builder?spell=${encodeURIComponent(entry.id)}`)}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-sans font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <SpellTome className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Add Spell in Builder</span>
+                </button>
+              )}
+
               {isDeity && !entry.worship_forbidden && (
                 <button
                   onClick={() =>
