@@ -6,7 +6,13 @@ import { DeitySymbolCrest } from '../DeitySymbolCrest';
 import { X, Check, BookOpen, ExternalLink } from 'lucide-react';
 import { QuillScroll } from '../GothicIcons';
 import { PinToggleButton } from '../PinToggleButton';
-import { getSourceBadgeInfo, hasCreatureStatblock, getCampaignDisplayName } from '../../utils/archiveUtils';
+import { SpellUpcastBar } from '../SpellUpcastBar';
+import {
+  getSourceBadgeInfo,
+  hasCreatureStatblock,
+  getCampaignDisplayName,
+  getSpellLevelLabel
+} from '../../utils/archiveUtils';
 
 interface RuleInspectorDrawerProps {
   entry: ArchiveEntry | null;
@@ -15,6 +21,7 @@ interface RuleInspectorDrawerProps {
   onSelectOption?: (entry: ArchiveEntry) => void;
   isSelected?: boolean;
   onNavigateToEntry: (id: string) => void;
+  characterLevel?: number;
 }
 
 function stripDuplicateDivineProfile(body: string): string {
@@ -29,7 +36,8 @@ export const RuleInspectorDrawer: React.FC<RuleInspectorDrawerProps> = ({
   onClose,
   onSelectOption,
   isSelected,
-  onNavigateToEntry
+  onNavigateToEntry,
+  characterLevel
 }) => {
   // Close on Escape key
   useEffect(() => {
@@ -46,7 +54,17 @@ export const RuleInspectorDrawer: React.FC<RuleInspectorDrawerProps> = ({
 
   const badge = getSourceBadgeInfo(entry.source_type, entry.source);
   const isDeity = (entry.category === 'pantheons' || entry.entity_type === 'deity') && !entry.id.endsWith('/index');
+  const isSpell = (entry.category === 'spells' || entry.entity_type === 'spell') && !entry.id.endsWith('/index');
   const isCreature = hasCreatureStatblock(entry);
+
+  const spellLevel = entry.level ?? (entry.frontmatter?.level !== undefined ? Number(entry.frontmatter.level) : 0);
+  const spellSchool = entry.school || entry.frontmatter?.school || 'Universal';
+  const spellCastingTime = entry.casting_time || entry.frontmatter?.casting_time || '1 action';
+  const spellRange = entry.range || entry.frontmatter?.range || 'Self';
+  const spellComponents = entry.components || entry.frontmatter?.components || 'V, S';
+  const spellDuration = entry.duration || entry.frontmatter?.duration || 'Instantaneous';
+  const spellConcentration = Boolean(entry.concentration ?? entry.frontmatter?.concentration);
+  const spellRitual = Boolean(entry.ritual ?? entry.frontmatter?.ritual);
 
   const deityFacts: Array<{ label: string; value: string }> = [];
   if (isDeity) {
@@ -168,6 +186,49 @@ export const RuleInspectorDrawer: React.FC<RuleInspectorDrawerProps> = ({
                   </div>
                 ))}
               </dl>
+            )}
+
+            {isSpell && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-serif italic text-xs text-violet-300">
+                    {spellLevel === 0 ? `${spellSchool} Cantrip` : `${getSpellLevelLabel(spellLevel)} ${spellSchool}`}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {spellConcentration && (
+                      <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2 py-0.5 rounded border border-cyan-800/70 bg-cyan-950/40 text-cyan-300">
+                        Concentration
+                      </span>
+                    )}
+                    {spellRitual && (
+                      <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2 py-0.5 rounded border border-emerald-800/70 bg-emerald-950/40 text-emerald-300">
+                        Ritual
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-stone-800/80 border border-stone-800 rounded-xl overflow-hidden text-xs font-sans">
+                  <div className="bg-stone-950/90 px-3 py-2 space-y-0.5">
+                    <dt className="text-[10px] uppercase tracking-wider font-bold text-amber-400">Casting Time</dt>
+                    <dd className="text-stone-200 font-medium leading-snug">{spellCastingTime}</dd>
+                  </div>
+                  <div className="bg-stone-950/90 px-3 py-2 space-y-0.5">
+                    <dt className="text-[10px] uppercase tracking-wider font-bold text-amber-400">Range</dt>
+                    <dd className="text-stone-200 font-medium leading-snug">{spellRange}</dd>
+                  </div>
+                  <div className="bg-stone-950/90 px-3 py-2 space-y-0.5">
+                    <dt className="text-[10px] uppercase tracking-wider font-bold text-amber-400">Components</dt>
+                    <dd className="text-amber-200/90 font-mono leading-snug">{spellComponents}</dd>
+                  </div>
+                  <div className="bg-stone-950/90 px-3 py-2 space-y-0.5">
+                    <dt className="text-[10px] uppercase tracking-wider font-bold text-amber-400">Duration</dt>
+                    <dd className="text-stone-200 font-medium leading-snug">{spellDuration}</dd>
+                  </div>
+                </dl>
+
+                <SpellUpcastBar spell={entry} compact initialCasterLevel={characterLevel} />
+              </div>
             )}
 
             {isCreature ? (

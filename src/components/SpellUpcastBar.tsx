@@ -12,6 +12,7 @@ import { D20GothicIcon } from './GothicIcons';
 interface SpellUpcastBarProps {
   spell: ArchiveEntry;
   compact?: boolean;
+  initialCasterLevel?: number;
 }
 
 const CANTRIP_TIERS = [
@@ -21,16 +22,29 @@ const CANTRIP_TIERS = [
   { level: 17, label: 'Lv 17+' }
 ] as const;
 
-export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({ spell, compact = false }) => {
+function resolveCantripTierLevel(casterLevel?: number): number {
+  if (!casterLevel || casterLevel < 5) return 1;
+  if (casterLevel >= 17) return 17;
+  if (casterLevel >= 11) return 11;
+  return 5;
+}
+
+export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
+  spell,
+  compact = false,
+  initialCasterLevel
+}) => {
   const dice = useOptionalDice();
   const scaling = useMemo(() => parseSpellUpcastInfo(spell), [spell]);
   const [castLevel, setCastLevel] = useState<number>(scaling?.baseLevel || 1);
-  const [cantripLevel, setCantripLevel] = useState<number>(1);
+  const [cantripLevel, setCantripLevel] = useState<number>(() =>
+    resolveCantripTierLevel(initialCasterLevel)
+  );
 
   useEffect(() => {
     setCastLevel(scaling?.baseLevel || 1);
-    setCantripLevel(1);
-  }, [spell.id, scaling?.baseLevel]);
+    setCantripLevel(resolveCantripTierLevel(initialCasterLevel));
+  }, [spell.id, scaling?.baseLevel, initialCasterLevel]);
 
   if (!scaling) return null;
   if (!scaling.baseFormula && !scaling.canScaleSlots && !scaling.isCantripScaling) return null;

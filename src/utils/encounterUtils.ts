@@ -112,6 +112,42 @@ export function getCreatureInitiativeMod(entry: ArchiveEntry): number {
   return 0;
 }
 
+export function getCreatureConSaveMod(entry: ArchiveEntry): number {
+  const body = entry.body || '';
+  const savesLineMatch = body.match(/-\s*\*\*Saving Throws:\*\*\s*(.*)/i);
+  if (savesLineMatch) {
+    const conSaveMatch = savesLineMatch[1].match(/\bCon\s*([+-]?\d+)/i);
+    if (conSaveMatch) {
+      return parseInt(conSaveMatch[1], 10) || 0;
+    }
+  }
+  const inlineMatch = body.match(/\bCon\s+(\d+)(?:\s*\(([+-]?\d+)\))?/i);
+  if (inlineMatch) {
+    if (inlineMatch[2]) return parseInt(inlineMatch[2], 10) || 0;
+    const score = parseInt(inlineMatch[1], 10);
+    if (!isNaN(score)) return Math.floor((score - 10) / 2);
+  }
+  const tableLines = body.split(/\r?\n/);
+  for (let i = 0; i < tableLines.length; i++) {
+    if (tableLines[i].includes('| STR |') || tableLines[i].includes('|STR|')) {
+      for (let j = i + 1; j < tableLines.length && j < i + 4; j++) {
+        const row = tableLines[j].trim();
+        if (row.startsWith('|') && !row.includes('---') && !row.includes('STR')) {
+          const cells = row.split('|').map(c => c.trim()).filter(Boolean);
+          if (cells.length >= 3) {
+            const modMatch = cells[2].match(/\(([+-]?\d+)\)/);
+            if (modMatch) return parseInt(modMatch[1], 10) || 0;
+            const scoreMatch = cells[2].match(/(\d+)/);
+            if (scoreMatch) return Math.floor((parseInt(scoreMatch[1], 10) - 10) / 2);
+          }
+        }
+      }
+      break;
+    }
+  }
+  return 0;
+}
+
 const MULTIPLIER_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
 
 export function getEncounterMultiplier(monsterCount: number, partySize: number): number {

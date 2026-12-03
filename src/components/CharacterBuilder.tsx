@@ -2682,6 +2682,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
         entry={inspectedEntry}
         isOpen={isInspectorOpen}
         onClose={() => setIsInspectorOpen(false)}
+        characterLevel={derived.level}
         onSelectOption={(entry) => {
           if (entry.category === 'races') dispatch({ type: 'SELECT_RACE', payload: entry.id });
           else if (entry.category === 'classes') dispatch({ type: 'SELECT_CLASS', payload: entry.id });

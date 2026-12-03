@@ -9,6 +9,7 @@ import {
   getCreatureXp,
   getCreatureDefaultHp,
   getCreatureInitiativeMod,
+  getCreatureConSaveMod,
   useEncounterBuilder
 } from '../utils/encounterUtils';
 import { readViewState, writeViewState, scrollActiveListItemIntoView } from '../utils/viewStateUtils';
@@ -43,7 +44,8 @@ import {
   Users,
   RotateCcw,
   ArrowUpDown,
-  X
+  X,
+  ShieldAlert
 } from 'lucide-react';
 
 export type BestiaryTab = 'monsters' | 'companions';
@@ -139,6 +141,10 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
   const [workbenchOpen, setWorkbenchOpen] = useState(initialSnapshot.workbenchOpen);
   const [workbenchInView, setWorkbenchInView] = useState(true);
   const [wbInstanceMap, setWbInstanceMap] = useState<Record<string, number>>({});
+  const [wbExactHpMap, setWbExactHpMap] = useState<Record<string, string>>({});
+  const [wbConcChecks, setWbConcChecks] = useState<
+    Record<string, { instanceIdx: number; damage: number; dc: number; droppedToZero: boolean }>
+  >({});
   const [skipDefeated, setSkipDefeated] = useState(true);
   const [partySyncNotice, setPartySyncNotice] = useState<string | null>(null);
 
@@ -563,6 +569,16 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
     defaultMaxHp: number,
     delta: number
   ) => {
+    const currentVitals = encounter.getVitals(monsterId, instanceIdx, defaultMaxHp);
+    if (delta < 0 && currentVitals.conditions.includes('Concentrating')) {
+      const dmg = Math.abs(delta);
+      const dc = Math.max(10, Math.floor(dmg / 2));
+      const droppedToZero = currentVitals.currentHp + currentVitals.tempHp - dmg <= 0;
+      setWbConcChecks(prev => ({
+        ...prev,
+        [monsterId]: { instanceIdx, damage: dmg, dc, droppedToZero }
+      }));
+    }
     encounter.updateVitals(monsterId, instanceIdx, defaultMaxHp, curr => {
       if (delta < 0) {
         let remainingDamage = Math.abs(delta);
@@ -583,6 +599,19 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
         currentHp: Math.min(curr.maxHp, curr.currentHp + delta)
       };
     });
+  };
+
+  const applyWorkbenchExactDelta = (
+    monsterId: string,
+    instanceIdx: number,
+    defaultMaxHp: number,
+    sign: 1 | -1
+  ) => {
+    const raw = wbExactHpMap[monsterId] || '';
+    const amt = parseInt(raw, 10);
+    if (!Number.isFinite(amt) || amt <= 0) return;
+    applyWorkbenchHpDelta(monsterId, instanceIdx, defaultMaxHp, sign * amt);
+    setWbExactHpMap(prev => ({ ...prev, [monsterId]: '' }));
   };
 
   const handleAdvanceTurn = (direction: 1 | -1) => {
@@ -857,6 +886,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                       hpMap[entry.id] = getCreatureDefaultHp(entry);
                     });
                     encounter.resetCombat(hpMap);
+                    setWbConcChecks({});
                   }}
                   title="Reset round, rolled initiatives, HP, and conditions while keeping roster"
                   className="px-2.5 py-1.5 rounded-lg border border-stone-800 bg-stone-950 hover:border-amber-600/60 text-stone-300 hover:text-amber-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
@@ -869,7 +899,11 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
               {encounterRosterResolved.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => encounter.clearEncounter()}
+                  onClick={() => {
+                    encounter.clearEncounter();
+                    setWbConcChecks({});
+                    setWbExactHpMap({});
+                  }}
                   className="px-2.5 py-1.5 rounded-lg border border-stone-800 bg-stone-950 hover:border-rose-700 text-rose-300 hover:text-rose-200 text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -987,9 +1021,18 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                 const ac = entry.ac ?? entry.frontmatter?.ac ?? '—';
                 const xp = getCreatureXp(entry);
                 const initMod = getCreatureInitiativeMod(entry);
+                const conSaveMod = getCreatureConSaveMod(entry);
+                const conSaveLabel = conSaveMod >= 0 ? `+${conSaveMod}` : `${conSaveMod}`;
                 const defaultMaxHp = getCreatureDefaultHp(entry);
                 const safeInstIdx = Math.min(wbInstanceMap[entry.id] || 0, Math.max(0, count - 1));
                 const vitals = encounter.getVitals(entry.id, safeInstIdx, defaultMaxHp);
+                const exactAmt = wbExactHpMap[entry.id] || '';
+                const concPrompt = wbConcChecks[entry.id];
+                const showConcPrompt = Boolean(
+                  concPrompt &&
+                    concPrompt.instanceIdx === safeInstIdx &&
+                    vitals.conditions.includes('Concentrating')
+                );
                 const hpPct =
                   vitals.maxHp > 0
                     ? Math.max(0, Math.min(100, Math.round((vitals.currentHp / vitals.maxHp) * 100)))
@@ -1146,10 +1189,107 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                           ))}
                         </div>
                       </div>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <input
+                          type="number"
+                          min={1}
+                          max={999}
+                          placeholder="Exact amt"
+                          value={exactAmt}
+                          onChange={e =>
+                            setWbExactHpMap(prev => ({ ...prev, [entry.id]: e.target.value }))
+                          }
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              applyWorkbenchExactDelta(entry.id, safeInstIdx, defaultMaxHp, -1);
+                            }
+                          }}
+                          aria-label={`${entry.title} exact HP delta`}
+                          className="w-20 px-1.5 py-0.5 rounded bg-stone-900 border border-stone-800 focus:border-amber-500 text-[10px] font-mono tabular-nums text-stone-100 placeholder:text-stone-500 text-center focus:outline-none"
+                        />
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => applyWorkbenchExactDelta(entry.id, safeInstIdx, defaultMaxHp, -1)}
+                            disabled={!exactAmt || parseInt(exactAmt, 10) <= 0}
+                            className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold border border-rose-800/70 bg-rose-950/60 text-rose-200 hover:bg-rose-900/70 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            −Dmg
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => applyWorkbenchExactDelta(entry.id, safeInstIdx, defaultMaxHp, 1)}
+                            disabled={!exactAmt || parseInt(exactAmt, 10) <= 0}
+                            className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold border border-emerald-800/70 bg-emerald-950/60 text-emerald-200 hover:bg-emerald-900/70 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            +Heal
+                          </button>
+                        </div>
+                      </div>
                       <div className="h-1 w-full rounded bg-stone-900 overflow-hidden">
                         <div className={`h-full transition-all duration-200 ${hpBarTone}`} style={{ width: `${hpPct}%` }} />
                       </div>
                     </div>
+
+                    {showConcPrompt && concPrompt && (
+                      <div className="px-2 py-1.5 rounded border border-cyan-700/60 bg-cyan-950/35 flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                        <span className="inline-flex items-center gap-1 text-cyan-100 font-semibold">
+                          <ShieldAlert className="w-3 h-3 text-cyan-300 shrink-0" />
+                          {concPrompt.droppedToZero ? (
+                            <span className="text-rose-300">0 HP · Conc. broken</span>
+                          ) : (
+                            <span>
+                              DC <strong className="font-mono tabular-nums text-cyan-200">{concPrompt.dc}</strong> CON ({concPrompt.damage} dmg)
+                            </span>
+                          )}
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {!concPrompt.droppedToZero && dice && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                dice.roll(
+                                  `1d20${conSaveLabel}`,
+                                  `${entry.title}${count > 1 ? ` #${safeInstIdx + 1}` : ''}: Conc. Save (DC ${concPrompt.dc})`
+                                )
+                              }
+                              className="px-1.5 py-0.5 rounded bg-cyan-900/50 hover:bg-cyan-800/60 border border-cyan-500/60 text-cyan-100 font-mono tabular-nums font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                            >
+                              CON {conSaveLabel}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              encounter.toggleCondition(entry.id, safeInstIdx, defaultMaxHp, 'Concentrating');
+                              setWbConcChecks(prev => {
+                                const next = { ...prev };
+                                delete next[entry.id];
+                                return next;
+                              });
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-rose-950/60 hover:bg-rose-900/70 border border-rose-700/60 text-rose-200 font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            Drop
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setWbConcChecks(prev => {
+                                const next = { ...prev };
+                                delete next[entry.id];
+                                return next;
+                              })
+                            }
+                            aria-label={`Dismiss ${entry.title} concentration check`}
+                            className="p-0.5 rounded text-cyan-300/80 hover:text-cyan-100 cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Quick Condition Toggles */}
                     <div className="flex flex-wrap gap-1">
@@ -1159,7 +1299,16 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
                           <button
                             key={cond}
                             type="button"
-                            onClick={() => encounter.toggleCondition(entry.id, safeInstIdx, defaultMaxHp, cond)}
+                            onClick={() => {
+                              if (cond === 'Concentrating' && active && concPrompt?.instanceIdx === safeInstIdx) {
+                                setWbConcChecks(prev => {
+                                  const next = { ...prev };
+                                  delete next[entry.id];
+                                  return next;
+                                });
+                              }
+                              encounter.toggleCondition(entry.id, safeInstIdx, defaultMaxHp, cond);
+                            }}
                             className={`px-1.5 py-0.5 rounded text-[10px] font-sans border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                               active
                                 ? cond === 'Concentrating'

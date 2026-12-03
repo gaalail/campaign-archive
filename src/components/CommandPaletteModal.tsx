@@ -21,8 +21,28 @@ import {
   ArrowRight,
   Clock
 } from 'lucide-react';
-import { GothicBat, DragonShield, CrossedSwords, SpellTome, PantheonCrest } from './GothicIcons';
+import { GothicBat, DragonShield, CrossedSwords, SpellTome, PantheonCrest, D20GothicIcon } from './GothicIcons';
 import { DeitySymbolCrest } from './DeitySymbolCrest';
+import { useOptionalDice } from './DiceRoller';
+
+export interface ParsedDiceCommand {
+  formula: string;
+  label?: string;
+}
+
+const DICE_COMMAND_REGEX =
+  /^(?:(?:\/?r(?:oll)?)\s+)?((?:\d*d\d+(?:(?:kh|kl)\d+)?)(?:\s*[+-]\s*(?:\d*d\d+(?:(?:kh|kl)\d+)?|\d+))*)(?:\s+([A-Za-z][A-Za-z0-9\s'’\-:()]*))?$/i;
+
+export function parseDiceCommandInput(raw: string): ParsedDiceCommand | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(DICE_COMMAND_REGEX);
+  if (!match) return null;
+  const formula = match[1].replace(/\s+/g, '');
+  if (!/\d*d\d+/i.test(formula)) return null;
+  const label = match[2]?.trim() || undefined;
+  return { formula, label };
+}
 
 interface CommandPaletteModalProps {
   isOpen: boolean;
@@ -106,6 +126,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const dice = useOptionalDice();
+  const parsedDiceCommand = useMemo(() => parseDiceCommandInput(query), [query]);
+  const hasDiceAction = Boolean(parsedDiceCommand && dice);
 
   // Auto focus & refresh recent trail on open
   useEffect(() => {
@@ -433,31 +456,44 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     };
   }, [query, categoryFilter, searchIndex, recentEntries, toolShortcuts]);
 
+  const totalNavItems = (hasDiceAction ? 1 : 0) + results.length;
+
   // Keep selected index in bounds
   useEffect(() => {
     setSelectedIndex(0);
   }, [query, categoryFilter]);
+
+  const executeDiceRoll = () => {
+    if (!hasDiceAction || !parsedDiceCommand || !dice) return;
+    dice.roll(parsedDiceCommand.formula, parsedDiceCommand.label || 'Quick Roll');
+    onClose();
+  };
 
   // Keyboard navigation inside modal
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex(prev => {
-        const next = (prev + 1) % Math.max(1, results.length);
+        const next = (prev + 1) % Math.max(1, totalNavItems);
         scrollToIndex(next);
         return next;
       });
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setSelectedIndex(prev => {
-        const next = (prev - 1 + Math.max(1, results.length)) % Math.max(1, results.length);
+        const next = (prev - 1 + Math.max(1, totalNavItems)) % Math.max(1, totalNavItems);
         scrollToIndex(next);
         return next;
       });
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (results[selectedIndex]) {
-        onNavigate(results[selectedIndex].id);
+      if (hasDiceAction && (selectedIndex === 0 || results.length === 0)) {
+        executeDiceRoll();
+        return;
+      }
+      const entryIdx = hasDiceAction ? selectedIndex - 1 : selectedIndex;
+      if (results[entryIdx]) {
+        onNavigate(results[entryIdx].id);
         onClose();
       }
     }
@@ -522,8 +558,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             value={query}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search titles, spell schools, classes, deity domains, CR, rules (Ctrl+K)..."
-            aria-label="Search Campaign Archive"
+            placeholder="Search titles, spell schools, CR, rules — or roll 2d6+4 (Ctrl+K)..."
+            aria-label="Search Campaign Archive or Roll Dice"
             className="flex-1 bg-transparent text-stone-100 placeholder:text-stone-500 text-sm md:text-base font-sans focus:outline-none"
           />
           {query && (
@@ -610,14 +646,55 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
 
         {/* Results List */}
         <div ref={listRef} className="flex-1 overflow-y-auto p-2 space-y-1 font-sans">
-          {results.length === 0 ? (
+          {hasDiceAction && parsedDiceCommand && (
+            <div
+              data-result-item
+              onClick={executeDiceRoll}
+              onMouseEnter={() => setSelectedIndex(0)}
+              className={`p-3 rounded-xl cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+                selectedIndex === 0
+                  ? 'bg-amber-600/20 border border-amber-500/60 text-white'
+                  : 'bg-stone-950/70 hover:bg-stone-800/70 text-stone-200 border border-stone-800'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-lg bg-amber-950/60 border border-amber-700/60 shrink-0">
+                  <D20GothicIcon className="w-4 h-4 text-amber-300" />
+                </div>
+                <div className="min-w-0">
+                  <div className="font-sans font-semibold text-stone-100 text-sm flex items-center gap-2 flex-wrap">
+                    <span>Roll</span>
+                    <code className="px-1.5 py-0.5 rounded bg-stone-950 border border-amber-800/60 font-mono tabular-nums text-amber-300 text-xs font-bold">
+                      {parsedDiceCommand.formula}
+                    </code>
+                    {parsedDiceCommand.label && (
+                      <span className="text-xs font-sans font-medium text-stone-300 truncate">
+                        · {parsedDiceCommand.label}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-stone-400 font-sans mt-0.5">
+                    Instant dice tray roll ({dice?.advMode && dice.advMode !== 'normal' ? `${dice.advMode} active` : 'normal roll'})
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-[10px] px-2 py-0.5 rounded border border-amber-700/60 bg-amber-950/50 text-amber-200 font-mono font-bold whitespace-nowrap shrink-0">
+                  Roll ↵
+                </span>
+              </div>
+            </div>
+          )}
+
+          {results.length === 0 && !hasDiceAction ? (
             <div className="text-center py-12 text-stone-400 text-sm font-sans">
               <p>No archives matched &ldquo;{query}&rdquo;.</p>
-              <p className="text-xs text-stone-400 mt-1">Try another title, spell school, class name, domain, or CR.</p>
+              <p className="text-xs text-stone-400 mt-1">Try a title, spell school, CR, or a dice roll like <code className="font-mono text-amber-300">2d6+4</code>.</p>
             </div>
           ) : (
             results.map((entry, idx) => {
-              const isSelected = idx === selectedIndex;
+              const navIdx = hasDiceAction ? idx + 1 : idx;
+              const isSelected = navIdx === selectedIndex;
               const badge = getSourceBadgeInfo(entry.source_type, entry.source);
 
               const showRecentHeader = recentSectionCount > 0 && idx === 0;
@@ -675,7 +752,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                       onNavigate(entry.id);
                       onClose();
                     }}
-                    onMouseEnter={() => setSelectedIndex(idx)}
+                    onMouseEnter={() => setSelectedIndex(navIdx)}
                     className={`p-2.5 rounded-xl cursor-pointer transition-colors flex items-center justify-between gap-3 ${
                       isSelected
                         ? 'bg-amber-600/20 border border-amber-500/50 text-white'
