@@ -237,7 +237,21 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
   };
 
   const flavor = cleanFlavorText(entry.flavor || entry.frontmatter?.flavor || entry.summary);
-  const excerpt = flavor || entry.summary || (entry.body || '').slice(0, 140).replace(/[#*`_[\]]/g, '').trim();
+  const plainBodyFallback = (() => {
+    if (flavor || entry.summary || !entry.body) return '';
+    const stripped = entry.body
+      .replace(/^\s*#+\s+[^\r\n]+\r?\n?/, '')
+      .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1')
+      .replace(/\[\[([^\]]+)\]\]/g, (_, target: string) => target.split('/').pop() || target)
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[#*`_~>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (stripped.length <= 140) return stripped;
+    const sliced = stripped.slice(0, 139).replace(/\s+\S*$/, '').replace(/[\s,;:\-–—]+$/, '');
+    return `${sliced || stripped.slice(0, 139).trimEnd()}…`;
+  })();
+  const excerpt = flavor || entry.summary || plainBodyFallback;
 
   return (
     <span

@@ -115,14 +115,151 @@ interface DeityPreviewData {
   hasMore: boolean;
 }
 
+const INLINE_TOKEN_REGEX =
+  /(\[\[[^\]|]+(?:\|[^\]]+)?\]\]|\[[^\]]+\]\([^)]+\)|`[^`]+`|\*\*\*|\*\*|~~|\*)/g;
+
+function getAtomicVisibleText(token: string): string {
+  if (token.startsWith('[[') && token.endsWith(']]')) {
+    const inner = token.slice(2, -2);
+    const pipeIdx = inner.indexOf('|');
+    if (pipeIdx !== -1) return inner.slice(pipeIdx + 1);
+    return inner.split('/').pop() || inner;
+  }
+  if (token.startsWith('[')) {
+    const closeIdx = token.indexOf('](');
+    if (closeIdx !== -1) return token.slice(1, closeIdx);
+  }
+  if (token.startsWith('`') && token.endsWith('`')) {
+    return token.slice(1, -1);
+  }
+  return token;
+}
+
+function isEmphasisDelimiter(token: string): boolean {
+  return token === '***' || token === '**' || token === '*' || token === '~~';
+}
+
+export function truncateInlineMarkdown(
+  raw: string,
+  maxVisibleChars: number
+): { text: string; truncated: boolean } {
+  const tokens = raw.split(INLINE_TOKEN_REGEX).filter(Boolean);
+
+  let totalVisible = 0;
+  for (const tok of tokens) {
+    if (isEmphasisDelimiter(tok)) continue;
+    totalVisible +=
+      tok.startsWith('[[') || tok.startsWith('[') || tok.startsWith('`')
+        ? getAtomicVisibleText(tok).length
+        : tok.length;
+  }
+
+  if (totalVisible <= maxVisibleChars) {
+    return { text: raw, truncated: false };
+  }
+
+  const budget = Math.max(1, maxVisibleChars - 1);
+  let visibleCount = 0;
+  const out: Array<{ raw: string; kind: 'delim' | 'content' }> = [];
+  const openMarkers: string[] = [];
+
+  for (const tok of tokens) {
+    if (isEmphasisDelimiter(tok)) {
+      if (openMarkers.length > 0 && openMarkers[openMarkers.length - 1] === tok) {
+        openMarkers.pop();
+        out.push({ raw: tok, kind: 'delim' });
+      } else {
+        openMarkers.push(tok);
+        out.push({ raw: tok, kind: 'delim' });
+      }
+      continue;
+    }
+
+    const isAtomic = tok.startsWith('[[') || tok.startsWith('[') || tok.startsWith('`');
+    if (isAtomic) {
+      const visLen = getAtomicVisibleText(tok).length;
+      if (visibleCount + visLen <= budget) {
+        out.push({ raw: tok, kind: 'content' });
+        visibleCount += visLen;
+        continue;
+      }
+      break;
+    }
+
+    if (visibleCount + tok.length <= budget) {
+      out.push({ raw: tok, kind: 'content' });
+      visibleCount += tok.length;
+      continue;
+    }
+
+    const remaining = budget - visibleCount;
+    if (remaining > 0) {
+      let slice = tok.slice(0, remaining);
+      const nextChar = tok[remaining] || '';
+      if (/\S/.test(nextChar) && /\S/.test(slice[slice.length - 1] || '')) {
+        const lastSpace = slice.search(/\s+\S*$/);
+        if (lastSpace > 0) {
+          slice = slice.slice(0, lastSpace);
+        } else if (visibleCount > 0) {
+          slice = '';
+        }
+      }
+      if (slice) {
+        out.push({ raw: slice, kind: 'content' });
+      }
+    }
+    break;
+  }
+
+  // Drop dangling opening delimiters that ended up with no visible text after them
+  while (out.length > 0 && out[out.length - 1].kind === 'delim') {
+    const popped = out.pop()!;
+    if (openMarkers.length > 0 && openMarkers[openMarkers.length - 1] === popped.raw) {
+      openMarkers.pop();
+    } else {
+      // It was actually a closing delimiter; keep it
+      out.push(popped);
+      break;
+    }
+  }
+
+  // Clean trailing whitespace / incomplete trailing punctuation on the last plain chunk
+  while (out.length > 0) {
+    const last = out[out.length - 1];
+    if (last.kind === 'delim') {
+      if (openMarkers.length > 0 && openMarkers[openMarkers.length - 1] === last.raw) {
+        out.pop();
+        openMarkers.pop();
+        continue;
+      }
+      break;
+    }
+    const isAtomic =
+      last.raw.startsWith('[[') || last.raw.startsWith('[') || last.raw.startsWith('`');
+    if (isAtomic) break;
+    const cleaned = last.raw.replace(/[\s,;:\-–—([/]+$/g, '');
+    if (cleaned.length > 0) {
+      last.raw = cleaned;
+      break;
+    }
+    out.pop();
+  }
+
+  const closing = [...openMarkers].reverse().join('');
+  return {
+    text: `${out.map(p => p.raw).join('')}${closing}…`,
+    truncated: true
+  };
+}
+
 function extractDeityInspectorPreview(body?: string, hasFlavor?: boolean): DeityPreviewData {
   if (!body) return { paragraphs: [], tenets: [], hasMore: false };
 
-  // Strip Divine Profile & Related Lore sections plus leading H1
+  // Strip Divine Profile & Related Lore/Entries sections plus leading H1
   let cleaned = body
     .replace(/^\s*#\s+[^\r\n]+\r?\n?/, '')
     .replace(/\r?\n##\s+Divine Profile\s*\r?\n[\s\S]*?(?=\r?\n##\s+|\r?\n---\s*(?:\r?\n|$)|$)/i, '')
-    .replace(/\r?\n##\s+Related Lore\s*\r?\n[\s\S]*$/i, '')
+    .replace(/\r?\n##\s+Related\s+(?:Lore|Entries)\s*\r?\n[\s\S]*$/i, '')
     .trim();
 
   if (hasFlavor) {
@@ -136,6 +273,7 @@ function extractDeityInspectorPreview(body?: string, hasFlavor?: boolean): Deity
   let inCallout = false;
   let inTable = false;
   let totalCandidateBlocks = 0;
+  let anyTruncated = false;
 
   let currentPara: string[] = [];
   const flushPara = () => {
@@ -145,7 +283,9 @@ function extractDeityInspectorPreview(body?: string, hasFlavor?: boolean): Deity
     if (!text) return;
     totalCandidateBlocks += 1;
     if (paragraphs.length < 2) {
-      paragraphs.push(text.length > 360 ? `${text.slice(0, 357).trimEnd()}…` : text);
+      const result = truncateInlineMarkdown(text, 440);
+      if (result.truncated) anyTruncated = true;
+      paragraphs.push(result.text);
     }
   };
 
@@ -205,10 +345,8 @@ function extractDeityInspectorPreview(body?: string, hasFlavor?: boolean): Deity
       const bullet = line.replace(/^[-*+]\s+/, '').replace(/^\d+\.\s+/, '').trim();
       if (!bullet) continue;
       totalCandidateBlocks += 1;
-      if (inTenets || tenets.length < 4) {
-        if (inTenets && tenets.length < 4) {
-          tenets.push(bullet);
-        }
+      if (inTenets && tenets.length < 4) {
+        tenets.push(bullet);
       }
       continue;
     }
@@ -217,9 +355,7 @@ function extractDeityInspectorPreview(body?: string, hasFlavor?: boolean): Deity
   }
   flushPara();
 
-  const hasMore =
-    totalCandidateBlocks > paragraphs.length + tenets.length ||
-    paragraphs.some(p => p.endsWith('…'));
+  const hasMore = totalCandidateBlocks > paragraphs.length + tenets.length || anyTruncated;
 
   return { paragraphs, tenets, hasMore };
 }
