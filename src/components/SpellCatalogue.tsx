@@ -1,5 +1,12 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { archiveDb, getSpellLevelLabel, getSourceBadgeInfo, matchesSpellClassFilter } from '../utils/archiveUtils';
+import {
+  archiveDb,
+  getEntryById,
+  getSpellLevelLabel,
+  getSourceBadgeInfo,
+  matchesSpellClassFilter,
+  resolveSubclassFromSpellListLabel
+} from '../utils/archiveUtils';
 import { readViewState, writeViewState, scrollActiveListItemIntoView } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { MarkdownView } from './MarkdownView';
@@ -38,11 +45,15 @@ const CLASS_LIST = [
   'Bard',
   'Cleric',
   'Druid',
+  'Magus',
   'Paladin',
+  'Psion',
   'Ranger',
+  'Shaman',
   'Sorcerer',
-  'Thanatomancer',
   'Tamer',
+  'Thanatomancer',
+  'Vessel',
   'Warlock',
   'Wizard',
   'Arcane Knight',
@@ -228,8 +239,49 @@ const SpellInspector: React.FC<SpellInspectorProps> = ({
         {(classes.length > 0 || sublists.length > 0) && (
           <div className="py-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-4">
             <dt className="text-stone-400 font-medium shrink-0">Spell Lists</dt>
-            <dd className="text-stone-200 sm:text-right">
-              {[...classes, ...sublists].join(' · ')}
+            <dd className="text-stone-200 sm:text-right flex flex-wrap sm:justify-end items-baseline gap-x-1.5 gap-y-0.5">
+              {classes.map((cls, idx) => {
+                const resolvedClass = getEntryById(`character-options/classes/${cls}`);
+                return (
+                  <React.Fragment key={`cls-${cls}`}>
+                    {idx > 0 && <span aria-hidden="true" className="text-stone-500">·</span>}
+                    {resolvedClass ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectSpell(resolvedClass.id)}
+                        className="text-amber-200/90 hover:text-amber-100 underline decoration-amber-500/40 hover:decoration-amber-400 underline-offset-2 transition-colors cursor-pointer"
+                        title={`Open ${resolvedClass.title} class entry`}
+                      >
+                        {cls}
+                      </button>
+                    ) : (
+                      <span className="text-stone-300">{cls}</span>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+              {sublists.map((sc, idx) => {
+                const resolvedSub = resolveSubclassFromSpellListLabel(sc);
+                return (
+                  <React.Fragment key={`sub-${sc}`}>
+                    {(classes.length > 0 || idx > 0) && (
+                      <span aria-hidden="true" className="text-stone-500">·</span>
+                    )}
+                    {resolvedSub ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectSpell(resolvedSub.id)}
+                        className="text-violet-300 hover:text-violet-100 underline decoration-violet-500/40 hover:decoration-violet-400 underline-offset-2 transition-colors cursor-pointer"
+                        title={`Open ${resolvedSub.title} (${resolvedSub.parentClass || 'Subclass'})`}
+                      >
+                        {sc}
+                      </button>
+                    ) : (
+                      <span className="text-violet-300/80">{sc}</span>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </dd>
           </div>
         )}

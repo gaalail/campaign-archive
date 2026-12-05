@@ -13,10 +13,9 @@ import {
   ArrowUp,
   ArrowDown,
   BookOpen,
-  X,
-  Sparkles
+  X
 } from 'lucide-react';
-import { DragonShield, TaperedRule } from './GothicIcons';
+import { DragonShield, ArcaneSigil, TaperedRule } from './GothicIcons';
 import { PinToggleButton } from './PinToggleButton';
 
 interface ItemCatalogueProps {
@@ -33,6 +32,7 @@ const DIRECTORY_PAGE_SIZE = 24;
 const TABLE_PAGE_SIZE = 30;
 
 const RARITY_RANK: Record<string, number> = {
+  varies: 0,
   common: 1,
   uncommon: 2,
   rare: 3,
@@ -41,7 +41,7 @@ const RARITY_RANK: Record<string, number> = {
   artifact: 6
 };
 
-const RARITY_ORDER = ['Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary'] as const;
+const RARITY_ORDER = ['Common', 'Uncommon', 'Rare', 'Very Rare', 'Legendary', 'Artifact', 'Varies'] as const;
 
 function getRarityRank(rarity?: string | null): number {
   if (!rarity) return 0;
@@ -241,7 +241,7 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
               onClick={() => onEquipInBuilder(item.id)}
               className="px-3.5 py-2 rounded-lg bg-stone-900 hover:bg-amber-500/20 border border-stone-700 hover:border-amber-500/60 text-amber-300 hover:text-amber-200 text-xs font-sans font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <ArcaneSigil className="w-3.5 h-3.5 text-amber-400" />
               <span>Equip in Builder</span>
             </button>
           )}
@@ -357,7 +357,9 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
       else if (r.includes('uncommon')) counts['Uncommon']++;
       else if (r.includes('common')) counts['Common']++;
       else if (r.includes('rare')) counts['Rare']++;
-      else if (r.includes('legendary') || r.includes('artifact')) counts['Legendary']++;
+      else if (r.includes('artifact')) counts['Artifact']++;
+      else if (r.includes('legendary')) counts['Legendary']++;
+      else if (r.includes('varies')) counts['Varies']++;
     }
     return counts;
   }, [allItems]);
@@ -369,10 +371,23 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
         return false;
       }
       if (selectedRarity !== 'all') {
-        const itemRarity = (item.rarity || '').toLowerCase();
-        if (selectedRarity === 'Legendary') {
-          if (!itemRarity.includes('legendary') && !itemRarity.includes('artifact')) return false;
-        } else if (itemRarity !== selectedRarity.toLowerCase()) {
+        const itemRarity = (item.rarity || '').toLowerCase().trim();
+        const target = selectedRarity.toLowerCase();
+        if (target === 'legendary') {
+          if (!itemRarity.includes('legendary')) return false;
+        } else if (target === 'artifact') {
+          if (!itemRarity.includes('artifact')) return false;
+        } else if (target === 'varies') {
+          if (!itemRarity.includes('varies')) return false;
+        } else if (target === 'very rare') {
+          if (!itemRarity.includes('very rare')) return false;
+        } else if (target === 'uncommon') {
+          if (!itemRarity.includes('uncommon')) return false;
+        } else if (target === 'common') {
+          if (!itemRarity.includes('common') || itemRarity.includes('uncommon')) return false;
+        } else if (target === 'rare') {
+          if (!itemRarity.includes('rare') || itemRarity.includes('very rare')) return false;
+        } else if (itemRarity !== target) {
           return false;
         }
       }
@@ -724,7 +739,7 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
                   : 'bg-stone-950 border-stone-800 text-stone-300 hover:text-stone-100'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5 text-purple-300" />
+              <ArcaneSigil className="w-3.5 h-3.5 text-purple-300" />
               <span>Attunement</span>
             </button>
 

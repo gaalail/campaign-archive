@@ -448,8 +448,14 @@ export function getRarityColor(rarity?: string | null): { bg: string; text: stri
   if (r.includes('very rare')) {
     return { bg: 'bg-purple-950/60', text: 'text-purple-400', border: 'border-purple-500/50' };
   }
-  if (r.includes('legendary') || r.includes('artifact')) {
+  if (r.includes('artifact')) {
+    return { bg: 'bg-rose-950/60', text: 'text-rose-300', border: 'border-rose-500/50' };
+  }
+  if (r.includes('legendary')) {
     return { bg: 'bg-amber-950/60', text: 'text-amber-400', border: 'border-amber-500/50' };
+  }
+  if (r.includes('varies')) {
+    return { bg: 'bg-cyan-950/60', text: 'text-cyan-300', border: 'border-cyan-500/50' };
   }
   return { bg: 'bg-stone-800', text: 'text-stone-400', border: 'border-stone-700' };
 }

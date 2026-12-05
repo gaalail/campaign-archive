@@ -24,11 +24,12 @@ import {
   Upload,
   Moon,
   Sun,
-  Sparkles,
   Search,
   MoreHorizontal,
   Backpack,
-  BookmarkPlus
+  BookmarkPlus,
+  ShieldAlert,
+  X
 } from 'lucide-react';
 import { D20GothicIcon, CrossedSwords, DragonShield, ArcaneSigil, SpellTome } from '../GothicIcons';
 import { DeitySymbolCrest } from '../DeitySymbolCrest';
@@ -135,6 +136,20 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
   const [importError, setImportError] = useState<string | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Live table combat trackers: exact HP delta, active concentration, death saves
+  const [exactHpAmount, setExactHpAmount] = useState('');
+  const [concentratingSpell, setConcentratingSpell] = useState<string | null>(null);
+  const [concCheckPrompt, setConcCheckPrompt] = useState<{
+    spellName: string;
+    damage: number;
+    dc: number;
+    droppedToZero: boolean;
+  } | null>(null);
+  const [deathSaves, setDeathSaves] = useState<{ successes: number; failures: number }>({
+    successes: 0,
+    failures: 0
+  });
+
   // New attack form
   const [showAddAttack, setShowAddAttack] = useState(false);
   const [newAttackName, setNewAttackName] = useState('');
@@ -208,8 +223,77 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
   const effectiveCurrentHp = state.currentHp === null ? derived.maxHp : state.currentHp;
 
   const adjustCurrentHp = (delta: number) => {
-    const next = Math.max(0, Math.min(derived.maxHp + 50, effectiveCurrentHp + delta));
-    onSetCurrentHp(next === derived.maxHp ? null : next);
+    if (delta === 0) return;
+
+    if (delta < 0) {
+      let remainingDamage = Math.abs(delta);
+      let nextTemp = Math.max(0, state.tempHp || 0);
+      let nextHp = effectiveCurrentHp;
+
+      if (nextTemp > 0) {
+        const absorbed = Math.min(nextTemp, remainingDamage);
+        nextTemp -= absorbed;
+        remainingDamage -= absorbed;
+        onSetTempHp(nextTemp);
+      }
+      if (remainingDamage > 0) {
+        nextHp = Math.max(0, nextHp - remainingDamage);
+      }
+
+      onSetCurrentHp(nextHp === derived.maxHp ? null : nextHp);
+
+      if (concentratingSpell) {
+        const totalDamage = Math.abs(delta);
+        const dc = Math.max(10, Math.floor(totalDamage / 2));
+        setConcCheckPrompt({
+          spellName: concentratingSpell,
+          damage: totalDamage,
+          dc,
+          droppedToZero: nextHp <= 0
+        });
+      }
+      return;
+    }
+
+    const next = Math.min(derived.maxHp, effectiveCurrentHp + delta);
+    onSetCurrentHp(next >= derived.maxHp ? null : next);
+    if (next > 0 && (deathSaves.successes > 0 || deathSaves.failures > 0)) {
+      setDeathSaves({ successes: 0, failures: 0 });
+    }
+  };
+
+  const applyExactHpDelta = (sign: 1 | -1) => {
+    const parsed = parseInt(exactHpAmount, 10);
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    adjustCurrentHp(sign * parsed);
+    setExactHpAmount('');
+  };
+
+  const toggleConcentrationSpell = (spellTitle: string) => {
+    if (concentratingSpell === spellTitle) {
+      setConcentratingSpell(null);
+      setConcCheckPrompt(null);
+    } else {
+      setConcentratingSpell(spellTitle);
+      setConcCheckPrompt(null);
+    }
+  };
+
+  const rollDeathSave = () => {
+    const res = dice?.roll('1d20', 'Death Saving Throw');
+    const total = res ? res.total : Math.floor(Math.random() * 20) + 1;
+    if (total === 20) {
+      setDeathSaves({ successes: 0, failures: 0 });
+      onSetCurrentHp(Math.min(derived.maxHp, 1));
+      setRestFeedback('Natural 20 on Death Save! Regained 1 HP and regained consciousness.');
+      setTimeout(() => setRestFeedback(null), 3500);
+    } else if (total === 1) {
+      setDeathSaves(prev => ({ ...prev, failures: Math.min(3, prev.failures + 2) }));
+    } else if (total >= 10) {
+      setDeathSaves(prev => ({ ...prev, successes: Math.min(3, prev.successes + 1) }));
+    } else {
+      setDeathSaves(prev => ({ ...prev, failures: Math.min(3, prev.failures + 1) }));
+    }
   };
 
   // Dice roll actions
@@ -248,6 +332,9 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
     if (hitDiceRemaining > 0) {
       const nextRaw = Math.min(derived.maxHp, effectiveCurrentHp + healing);
       onSpendHitDie(nextRaw >= derived.maxHp ? null : nextRaw);
+      if (nextRaw > 0 && (deathSaves.successes > 0 || deathSaves.failures > 0)) {
+        setDeathSaves({ successes: 0, failures: 0 });
+      }
       setRestFeedback(`Spent 1${derived.hitDie}: healed ${healing} HP`);
       setTimeout(() => setRestFeedback(null), 2600);
     }
@@ -372,6 +459,9 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
 
   const handleLongRestClick = () => {
     onLongRest();
+    setDeathSaves({ successes: 0, failures: 0 });
+    setConcentratingSpell(null);
+    setConcCheckPrompt(null);
     setRestFeedback('Long Rest: HP, Hit Dice, Spell Slots & Class Resources restored.');
     setTimeout(() => setRestFeedback(null), 2600);
   };
@@ -975,23 +1065,63 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-1 pt-1 border-t border-rose-900/40 text-[10px] font-mono print:hidden">
-              <div className="flex items-center gap-1">
-                <button onClick={() => adjustCurrentHp(-5)} className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-rose-950 text-rose-300 border border-rose-900/50 cursor-pointer">-5</button>
-                <button onClick={() => adjustCurrentHp(-1)} className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-rose-950 text-rose-300 border border-rose-900/50 cursor-pointer">-1</button>
-                <button onClick={() => adjustCurrentHp(1)} className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-emerald-950 text-emerald-300 border border-emerald-900/50 cursor-pointer">+1</button>
-                <button onClick={() => adjustCurrentHp(5)} className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-emerald-950 text-emerald-300 border border-emerald-900/50 cursor-pointer">+5</button>
+            <div className="space-y-1.5 pt-1 border-t border-rose-900/40 text-[10px] font-mono print:hidden">
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => adjustCurrentHp(-5)} className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-rose-950 text-rose-300 border border-rose-900/50 cursor-pointer tabular-nums">-5</button>
+                  <button type="button" onClick={() => adjustCurrentHp(-1)} className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-rose-950 text-rose-300 border border-rose-900/50 cursor-pointer tabular-nums">-1</button>
+                  <button type="button" onClick={() => adjustCurrentHp(1)} className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-emerald-950 text-emerald-300 border border-emerald-900/50 cursor-pointer tabular-nums">+1</button>
+                  <button type="button" onClick={() => adjustCurrentHp(5)} className="px-1.5 py-0.5 rounded bg-stone-950 hover:bg-emerald-950 text-emerald-300 border border-emerald-900/50 cursor-pointer tabular-nums">+5</button>
+                </div>
+                <label className="flex items-center gap-1 text-stone-400" title="Temporary Hit Points (absorbed first on damage)">
+                  <span>Temp:</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={state.tempHp}
+                    onChange={(e) => onSetTempHp(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    className="w-10 bg-stone-950 border border-stone-800 rounded px-1 py-0.5 text-center text-cyan-300 tabular-nums focus:outline-none focus:border-cyan-500"
+                  />
+                </label>
               </div>
-              <label className="flex items-center gap-1 text-stone-400" title="Temporary Hit Points">
-                <span>Temp:</span>
+              <div className="flex items-center justify-between gap-1">
                 <input
                   type="number"
-                  min={0}
-                  value={state.tempHp}
-                  onChange={(e) => onSetTempHp(parseInt(e.target.value, 10) || 0)}
-                  className="w-10 bg-stone-950 border border-stone-800 rounded px-1 py-0.5 text-center text-cyan-300 focus:outline-none focus:border-cyan-500"
+                  min={1}
+                  max={999}
+                  placeholder="Exact amt"
+                  value={exactHpAmount}
+                  onChange={(e) => setExactHpAmount(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      applyExactHpDelta(-1);
+                    }
+                  }}
+                  aria-label="Exact damage or heal amount"
+                  className="w-20 bg-stone-950 border border-stone-800 rounded px-1.5 py-0.5 text-center text-stone-100 placeholder:text-stone-500 tabular-nums focus:outline-none focus:border-amber-500"
                 />
-              </label>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => applyExactHpDelta(-1)}
+                    disabled={!exactHpAmount || parseInt(exactHpAmount, 10) <= 0}
+                    title="Apply exact damage (absorbs Temp HP first)"
+                    className="px-1.5 py-0.5 rounded bg-rose-950/70 hover:bg-rose-900/70 text-rose-200 border border-rose-800/70 font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    −Dmg
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyExactHpDelta(1)}
+                    disabled={!exactHpAmount || parseInt(exactHpAmount, 10) <= 0}
+                    title="Apply exact healing"
+                    className="px-1.5 py-0.5 rounded bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-200 border border-emerald-800/70 font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    +Heal
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1065,6 +1195,186 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
             </div>
           </div>
         </div>
+
+        {/* Active Concentration Status / Auto-DC Check Strip */}
+        {(concentratingSpell || concCheckPrompt) && (
+          <div className="px-3.5 py-2.5 rounded-xl border border-cyan-700/60 bg-cyan-950/30 flex flex-wrap items-center justify-between gap-2.5 text-xs font-sans print:hidden">
+            <div className="flex flex-wrap items-center gap-2 text-cyan-100 min-w-0">
+              <ShieldAlert className="w-4 h-4 text-cyan-300 shrink-0" />
+              {concCheckPrompt ? (
+                <span>
+                  {concCheckPrompt.droppedToZero ? (
+                    <>
+                      <strong className="text-rose-300">0 HP reached</strong> · Concentration on{' '}
+                      <strong className="text-cyan-100">{concCheckPrompt.spellName}</strong> broken
+                    </>
+                  ) : (
+                    <>
+                      <strong>Concentration Check</strong> ({concCheckPrompt.spellName}) ·{' '}
+                      <span className="font-mono tabular-nums font-bold text-cyan-200">
+                        DC {concCheckPrompt.dc} CON Save
+                      </span>{' '}
+                      <span className="font-mono tabular-nums text-cyan-300/80">
+                        ({concCheckPrompt.damage} dmg)
+                      </span>
+                    </>
+                  )}
+                </span>
+              ) : (
+                <span>
+                  <span className="text-cyan-300 font-semibold">Concentrating:</span>{' '}
+                  <strong className="text-stone-100 font-serif">{concentratingSpell}</strong>
+                  <span className="text-stone-400 ml-2 text-[11px]">
+                    (Taking damage calculates DC automatically)
+                  </span>
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {concCheckPrompt && !concCheckPrompt.droppedToZero && dice && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    dice.roll(
+                      `1d20${formatModifier(derived.savingThrows.con.bonus)}`,
+                      `Concentration Save: ${concCheckPrompt.spellName} (DC ${concCheckPrompt.dc})`
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-900/60 hover:bg-cyan-800/70 border border-cyan-500/60 text-cyan-100 text-[11px] font-mono tabular-nums font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <D20GothicIcon className="w-3.5 h-3.5 text-cyan-300" />
+                  <span>Roll CON ({formatModifier(derived.savingThrows.con.bonus)})</span>
+                </button>
+              )}
+              {concCheckPrompt && !concCheckPrompt.droppedToZero && (
+                <button
+                  type="button"
+                  onClick={() => setConcCheckPrompt(null)}
+                  className="px-2 py-1 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-700/60 text-emerald-200 text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Held
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setConcentratingSpell(null);
+                  setConcCheckPrompt(null);
+                }}
+                className="px-2 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 border border-rose-700/60 text-rose-200 text-[11px] font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Drop Conc.
+              </button>
+              {concCheckPrompt && !concentratingSpell && (
+                <button
+                  type="button"
+                  onClick={() => setConcCheckPrompt(null)}
+                  aria-label="Dismiss concentration prompt"
+                  className="p-1 text-cyan-300/80 hover:text-cyan-100 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Interactive 5e Death Saving Throws (surfaces automatically at 0 HP) */}
+        {effectiveCurrentHp === 0 && (
+          <div className="px-3.5 py-3 rounded-xl border border-rose-800/80 bg-rose-950/35 flex flex-wrap items-center justify-between gap-3 text-xs font-sans print:hidden">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="space-y-0.5">
+                <div className="font-semibold text-rose-200 flex items-center gap-2">
+                  <span>Death Saving Throws</span>
+                  {deathSaves.successes >= 3 && (
+                    <span className="text-[11px] font-mono font-bold text-emerald-300">
+                      · Stabilized
+                    </span>
+                  )}
+                  {deathSaves.failures >= 3 && (
+                    <span className="text-[11px] font-mono font-bold text-rose-300">
+                      · Fallen (3 Failures)
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-stone-400">
+                  DC 10 d20 · Nat 20 restores 1 HP · Nat 1 counts as 2 failures
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 pl-2 border-l border-rose-900/60">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-emerald-300">Successes</span>
+                  {[1, 2, 3].map(n => {
+                    const filled = deathSaves.successes >= n;
+                    return (
+                      <button
+                        key={`succ-${n}`}
+                        type="button"
+                        onClick={() =>
+                          setDeathSaves(prev => ({
+                            ...prev,
+                            successes: prev.successes === n ? n - 1 : n
+                          }))
+                        }
+                        aria-label={`Toggle death save success ${n}`}
+                        className={`w-5 h-5 rounded-full border transition-colors cursor-pointer ${
+                          filled
+                            ? 'bg-emerald-500 border-emerald-300'
+                            : 'bg-stone-950 border-emerald-800/70 hover:border-emerald-500'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-rose-300">Failures</span>
+                  {[1, 2, 3].map(n => {
+                    const filled = deathSaves.failures >= n;
+                    return (
+                      <button
+                        key={`fail-${n}`}
+                        type="button"
+                        onClick={() =>
+                          setDeathSaves(prev => ({
+                            ...prev,
+                            failures: prev.failures === n ? n - 1 : n
+                          }))
+                        }
+                        aria-label={`Toggle death save failure ${n}`}
+                        className={`w-5 h-5 rounded-full border transition-colors cursor-pointer ${
+                          filled
+                            ? 'bg-rose-500 border-rose-300'
+                            : 'bg-stone-950 border-rose-800/70 hover:border-rose-500'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={rollDeathSave}
+                disabled={deathSaves.successes >= 3 || deathSaves.failures >= 3}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-900/60 hover:bg-rose-800/70 border border-rose-600/60 text-rose-100 text-[11px] font-mono font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <D20GothicIcon className="w-3.5 h-3.5 text-rose-200" />
+                <span>Roll Death Save</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeathSaves({ successes: 0, failures: 0 })}
+                className="px-2 py-1 rounded-lg bg-stone-950 hover:bg-stone-900 border border-stone-800 text-stone-300 text-[11px] font-sans cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Main Sheet Grid: Left (Abilities & Skills) / Right (Spellbook, Armory, Equipment, Features, Notes) */}
@@ -1408,7 +1718,22 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                                   </span>
                                 )}
                                 {sp.concentration && (
-                                  <span className="text-[9px] font-mono text-cyan-400" title="Concentration">C</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleConcentrationSpell(sp.title)}
+                                    className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                                      concentratingSpell === sp.title
+                                        ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100'
+                                        : 'bg-stone-900 border-cyan-900/60 text-cyan-300 hover:border-cyan-500/70 hover:text-cyan-100'
+                                    }`}
+                                    title={
+                                      concentratingSpell === sp.title
+                                        ? `Stop concentrating on ${sp.title}`
+                                        : `Track active concentration on ${sp.title}`
+                                    }
+                                  >
+                                    {concentratingSpell === sp.title ? 'Conc ✓' : 'C'}
+                                  </button>
                                 )}
                                 {sp.ritual && (
                                   <span className="text-[9px] font-mono text-amber-400" title="Ritual">R</span>
@@ -1617,7 +1942,7 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                   onClick={() => setShowArmoryPicker(!showArmoryPicker)}
                   className="px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-stone-800 border border-stone-800 text-[11px] font-sans text-amber-300 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Sparkles className="w-3 h-3 text-purple-300" />
+                  <ArcaneSigil className="w-3.5 h-3.5 text-purple-300" />
                   <span>{showArmoryPicker ? 'Close Armory' : 'Attach Relic'}</span>
                 </button>
               </div>

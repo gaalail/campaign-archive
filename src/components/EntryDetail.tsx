@@ -1085,15 +1085,27 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 {spellClasses.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-stone-400 font-sans font-bold uppercase tracking-wider text-[11px]">Classes:</span>
-                    {spellClasses.map(cls => (
-                      <button
-                        key={cls}
-                        onClick={() => onNavigate(`character-options/classes/${cls}`)}
-                        className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/60 text-stone-300 hover:text-amber-200 transition-colors font-sans text-xs font-semibold cursor-pointer"
-                      >
-                        {cls}
-                      </button>
-                    ))}
+                    {spellClasses.map(cls => {
+                      const resolvedClass = getEntryById(`character-options/classes/${cls}`);
+                      return resolvedClass ? (
+                        <button
+                          key={cls}
+                          type="button"
+                          onClick={() => onNavigate(resolvedClass.id)}
+                          className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/60 text-stone-300 hover:text-amber-200 transition-colors font-sans text-xs font-semibold cursor-pointer"
+                          title={`Open ${resolvedClass.title} class entry`}
+                        >
+                          {cls}
+                        </button>
+                      ) : (
+                        <span
+                          key={cls}
+                          className="px-2.5 py-1 rounded-lg bg-stone-900/60 border border-stone-800/70 text-stone-400 font-sans text-xs"
+                        >
+                          {cls}
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
 
