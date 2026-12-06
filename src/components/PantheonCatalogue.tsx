@@ -12,25 +12,24 @@ import {
 import { readViewState, writeViewState, scrollActiveListItemIntoView } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { InlineContent } from './MarkdownView';
+import { ARCHIVAL_PLATES } from '../utils/archivalPlates';
 import {
   Search,
-  Compass,
   BookOpen,
   ChevronRight,
   ChevronLeft,
   ChevronUp,
   ChevronDown,
   ArrowUpDown,
-  Flame,
+  ArrowUpRight,
   AlertTriangle,
   LayoutList,
+  LayoutGrid,
   Table2,
   X
 } from 'lucide-react';
 import {
-  GothicRaven,
   CrossedSwords,
-  LanternIcon,
   ArcaneSigil,
   PantheonCrest,
   ForbiddenSigil,
@@ -45,7 +44,7 @@ interface PantheonCatalogueProps {
   hideCampaignSelector?: boolean;
 }
 
-type ViewMode = 'directory' | 'ledger';
+type ViewMode = 'directory' | 'seals' | 'ledger';
 type SortColumn = 'title' | 'pantheon' | 'tier' | 'alignment';
 type SortDirection = 'asc' | 'desc';
 
@@ -54,34 +53,55 @@ const CAMPAIGN_REALMS = [
     id: 'ra-golvek',
     name: "Ra Gol'vek",
     subtitle: 'Deitric Realms, Archangels, Avehrneol, Heralds & Forbidden Cataclysms',
-    accentText: 'text-cyan-300'
+    accentText: 'text-cyan-300/90'
   },
   {
     id: 'curse-of-strahd',
     name: 'Curse of Strahd',
     subtitle: 'Faiths of Barovia · Eternal Twilight & Intercepted Prayers',
-    accentText: 'text-rose-300'
+    accentText: 'text-rose-300/90'
   },
   {
     id: 'vyrun',
     name: 'Vyrun',
     subtitle: 'The Reawakened Old Gods · Frontier Hearths & Ley Resonance',
-    accentText: 'text-emerald-300'
+    accentText: 'text-amber-300/90'
   }
 ];
 
 const LEDGER_PAGE_SIZE = 30;
 
-function getRealmIcon(campaignId?: string | null) {
+function formatAlignmentCode(alignment?: string | null): string {
+  if (!alignment) return '—';
+  const a = alignment.trim().toLowerCase();
+  if (a === 'lawful good') return 'LG';
+  if (a === 'neutral good') return 'NG';
+  if (a === 'chaotic good') return 'CG';
+  if (a === 'lawful neutral') return 'LN';
+  if (a === 'true neutral' || a === 'neutral') return 'N';
+  if (a === 'chaotic neutral') return 'CN';
+  if (a === 'lawful evil') return 'LE';
+  if (a === 'neutral evil') return 'NE';
+  if (a === 'chaotic evil') return 'CE';
+  if (a === 'unaligned' || a === 'any') return a === 'any' ? 'Any' : '—';
+  if (alignment.length <= 4) return alignment.toUpperCase();
+  return alignment
+    .split(/[\s/]+/)
+    .map(w => w[0]?.toUpperCase() || '')
+    .join('')
+    .slice(0, 3);
+}
+
+function getFrontispiecePlate(campaignId: string) {
   switch (campaignId) {
     case 'curse-of-strahd':
-      return <GothicRaven className="w-4 h-4 text-rose-400 shrink-0" />;
+      return { ...ARCHIVAL_PLATES.barovia, objectPos: 'object-[68%_42%]' };
     case 'ra-golvek':
-      return <LanternIcon className="w-4 h-4 text-cyan-400 shrink-0" />;
+      return { ...ARCHIVAL_PLATES.raGolvek, objectPos: 'object-[70%_38%]' };
     case 'vyrun':
-      return <Flame className="w-4 h-4 text-emerald-400 shrink-0" />;
+      return { ...ARCHIVAL_PLATES.vyrun, objectPos: 'object-[68%_48%]' };
     default:
-      return <PantheonCrest className="w-4 h-4 text-amber-400 shrink-0" />;
+      return { ...ARCHIVAL_PLATES.pantheonSanctuary, objectPos: 'object-[78%_48%]' };
   }
 }
 
@@ -450,55 +470,52 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
 
   return (
     <div
-      className={`rounded-xl border p-6 space-y-5 ${
-        deity.worship_forbidden
-          ? 'border-rose-900/60 bg-stone-950/95'
-          : 'border-stone-800 bg-stone-950/95'
-      } ${isModal ? 'shadow-2xl max-h-[85vh] overflow-y-auto' : ''}`}
+      className={`p-6 sm:p-7 space-y-5 ${
+        isModal
+          ? `folio-sheet rounded-md border shadow-2xl max-h-[86vh] overflow-y-auto ${
+              deity.worship_forbidden ? 'border-rose-900/70' : 'border-stone-800/90'
+            }`
+          : 'bg-[#13110e]'
+      }`}
     >
-      {/* Top Meta, Prev/Next & Optional Close */}
+      {/* Running Specimen Header & Prev/Next Stepper */}
       <div className="flex items-start justify-between gap-3">
-        <div className="text-xs font-sans text-stone-400 flex flex-wrap items-center gap-1.5 leading-relaxed">
-          {deity.worship_forbidden ? (
-            <ForbiddenSigil className="w-4 h-4 text-rose-400 shrink-0" />
-          ) : (
-            <PantheonCrest className="w-4 h-4 text-amber-400 shrink-0" />
-          )}
+        <div className="text-xs font-sans text-stone-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-relaxed">
           <span
             className={
               deity.worship_forbidden
                 ? 'text-rose-300 font-medium'
-                : realmMeta?.accentText || 'text-amber-300 font-medium'
+                : realmMeta?.accentText || 'text-amber-300/90'
             }
           >
             {deity.pantheon || getCampaignDisplayName(deity.campaign_id)}
           </span>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true" className="text-stone-600">·</span>
           <span className="text-stone-300">{deity.alignment || 'Unaligned'}</span>
           {deity.worship_forbidden && (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="text-rose-400 font-semibold">Forbidden</span>
+              <span aria-hidden="true" className="text-stone-600">·</span>
+              <span className="text-rose-300 font-medium">Forbidden</span>
             </>
           )}
           {deity.content_status === 'draft' && (
             <>
-              <span aria-hidden="true">·</span>
-              <span className="text-amber-400">Draft Canon</span>
+              <span aria-hidden="true" className="text-stone-600">·</span>
+              <span className="text-amber-300/90">Draft</span>
             </>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {(onPrev || onNext) && (
-            <div className="flex items-center gap-1 mr-1">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={onPrev}
                 disabled={!onPrev}
                 aria-label="Previous power"
-                title="Previous power (Up Arrow)"
-                className="p-1.5 rounded-md border border-stone-800 bg-stone-900 text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+                title="Previous power (Up / Left Arrow)"
+                className="p-1.5 rounded-sm border border-stone-800 bg-[#0e0c0a] text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -512,8 +529,8 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
                 onClick={onNext}
                 disabled={!onNext}
                 aria-label="Next power"
-                title="Next power (Down Arrow)"
-                className="p-1.5 rounded-md border border-stone-800 bg-stone-900 text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+                title="Next power (Down / Right Arrow)"
+                className="p-1.5 rounded-sm border border-stone-800 bg-[#0e0c0a] text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -525,7 +542,7 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close deity details"
-              className="p-1.5 rounded-lg text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="ml-1 p-1.5 rounded-sm text-stone-400 hover:text-stone-100 hover:bg-stone-800/80 transition-colors shrink-0 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -533,41 +550,52 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
         </div>
       </div>
 
-      {/* Crest, Title, Primary Title & Summary */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-4">
-          <DeitySymbolCrest deity={deity} size="md" decorative />
-          <div className="min-w-0 space-y-1">
-            <h2 className="font-fantasy text-2xl sm:text-3xl font-bold text-amber-100 leading-tight text-balance">
-              {deity.title}
-            </h2>
-            {deity.primary_title && (
-              <p className="font-serif text-base text-amber-300/90 leading-snug">
-                {deity.primary_title}
-              </p>
-            )}
+      {/* Engraved Medallion Stage & Title */}
+      <div className="relative pt-4 pb-2 flex flex-col items-center text-center space-y-3.5">
+        {/* Delicate architectural crosshair behind sacred seal */}
+        <div
+          aria-hidden="true"
+          className="relative flex items-center justify-center w-full py-1"
+        >
+          <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-px bg-gradient-to-r from-transparent via-stone-700/70 to-transparent" />
+          <div className="relative z-10 p-1.5 rounded-full bg-[#13110e] ring-1 ring-stone-800/80">
+            <DeitySymbolCrest deity={deity} size="lg" decorative />
           </div>
         </div>
+
+        <div className="space-y-1 max-w-md">
+          <h2 className={`font-fantasy text-2xl sm:text-[1.9rem] font-medium leading-[1.12] tracking-tight text-balance ${
+            deity.worship_forbidden ? 'text-rose-100' : 'text-stone-100'
+          }`}>
+            {deity.title}
+          </h2>
+          {deity.primary_title && (
+            <p className="font-serif italic text-base text-amber-200/85 leading-snug">
+              {deity.primary_title}
+            </p>
+          )}
+        </div>
+
         {deity.summary && (
-          <p className="font-serif text-sm text-stone-300 leading-relaxed">
+          <p className="font-serif text-[0.95rem] text-stone-300 leading-relaxed max-w-lg">
             {deity.summary}
           </p>
         )}
       </div>
 
-      {/* Opening Flavor Epigraph */}
-      {flavorQuote && (
-        <blockquote className="rounded-lg border border-stone-800/90 bg-stone-900/55 px-4 py-3 font-serif italic text-sm text-amber-100/90 leading-relaxed">
-          “{flavorQuote}”
+      {/* Editorial Pull-Quote Epigraph (unboxed, hairline top/bottom) */}
+      {flavorQuote ? (
+        <blockquote className="border-y border-stone-800/80 py-3.5 px-3 text-center font-serif italic text-[0.98rem] text-stone-200/95 leading-relaxed">
+          &ldquo;{flavorQuote}&rdquo;
         </blockquote>
+      ) : (
+        <TaperedRule variant={deity.worship_forbidden ? 'crimson' : 'amber'} />
       )}
-
-      <TaperedRule variant={deity.worship_forbidden ? 'crimson' : 'amber'} />
 
       {/* Forbidden Notice */}
       {deity.worship_forbidden && (
-        <div className="rounded-lg border border-rose-900/60 bg-rose-950/30 px-3.5 py-2.5 flex items-start gap-2.5 text-xs font-sans text-rose-200 leading-relaxed">
-          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+        <div className="rounded-sm border border-rose-900/70 bg-[#170d0f] px-3.5 py-2.5 flex items-start gap-2.5 text-xs font-sans text-rose-200 leading-relaxed">
+          <ForbiddenSigil className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
           <span>
             <strong className="font-semibold text-rose-100">Worship Forbidden:</strong>{' '}
             Cataclysms belong to no Pantheon and are outlawed across most mortal lands.
@@ -575,14 +603,14 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
         </div>
       )}
 
-      {/* Structured Key-Value Profile */}
+      {/* Accession Key-Value Profile Ledger */}
       <dl className="divide-y divide-stone-800/70 text-xs font-sans">
         {detailRows.map(row => (
           <div
             key={row.label}
             className="py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-4"
           >
-            <dt className="text-stone-400 font-medium shrink-0">{row.label}</dt>
+            <dt className="text-stone-400 shrink-0">{row.label}</dt>
             <dd className={`sm:text-right leading-relaxed ${row.accent || 'text-stone-200'}`}>
               {row.value}
             </dd>
@@ -591,7 +619,7 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
 
         {portfolios.length > 0 && (
           <div className="py-2.5 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-4">
-            <dt className="text-stone-400 font-medium shrink-0">Portfolios</dt>
+            <dt className="text-stone-400 shrink-0">Portfolios</dt>
             <dd className="sm:text-right leading-relaxed flex flex-wrap sm:justify-end items-center gap-x-1.5 gap-y-1">
               {portfolios.map((port, idx) => {
                 const isSelectedPort =
@@ -599,7 +627,7 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
                 return (
                   <React.Fragment key={port}>
                     {idx > 0 && (
-                      <span className="text-stone-400 select-none" aria-hidden="true">
+                      <span className="text-stone-600 select-none" aria-hidden="true">
                         ·
                       </span>
                     )}
@@ -608,16 +636,16 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
                         type="button"
                         onClick={() => onSelectPortfolio(port)}
                         title={`Filter powers by ${port}`}
-                        className={`transition-colors cursor-pointer underline-offset-4 focus-visible:outline-2 focus-visible:outline-amber-400 rounded-sm ${
+                        className={`transition-colors cursor-pointer underline-offset-4 rounded-xs ${
                           isSelectedPort
                             ? 'text-cyan-300 font-semibold underline decoration-cyan-400'
-                            : 'text-amber-200 hover:text-amber-100 hover:underline decoration-amber-400/70'
+                            : 'text-amber-200/95 hover:text-amber-100 underline decoration-amber-500/30 hover:decoration-amber-400'
                         }`}
                       >
                         {port}
                       </button>
                     ) : (
-                      <span className="text-amber-200 font-medium">{port}</span>
+                      <span className="text-amber-200">{port}</span>
                     )}
                   </React.Fragment>
                 );
@@ -627,24 +655,34 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
         )}
       </dl>
 
-      {/* Inline Lore & Tenets Preview */}
+      {/* Inline Lore & Tenets Excerpt */}
       {(preview.paragraphs.length > 0 || preview.tenets.length > 0) && (
-        <div className="pt-3 border-t border-stone-800/80 space-y-3">
-          <div className="text-xs font-sans font-semibold text-stone-300">
-            Lore & Tenets
+        <div className="pt-4 border-t border-stone-800/80 space-y-3.5">
+          <div className="font-fantasy text-xs tracking-[0.12em] text-stone-400">
+            Lore &amp; Tenets
           </div>
 
           {preview.paragraphs.map((para, i) => (
-            <p key={i} className="font-serif text-sm text-stone-300 leading-relaxed">
+            <p
+              key={i}
+              className={`font-serif text-[0.98rem] text-stone-300 leading-relaxed ${
+                i === 0 ? 'folio-dropcap' : ''
+              }`}
+            >
               <InlineContent text={para} onNavigate={onSelectEntry} />
             </p>
           ))}
 
           {preview.tenets.length > 0 && (
-            <ul className="space-y-1.5 text-sm font-serif text-stone-300 leading-relaxed list-disc pl-5 marker:text-amber-500/80">
+            <ul className="space-y-2 text-[0.94rem] font-serif text-stone-300 leading-relaxed pt-1">
               {preview.tenets.map((tenet, i) => (
-                <li key={i}>
-                  <InlineContent text={tenet} onNavigate={onSelectEntry} />
+                <li key={i} className="flex items-start gap-2.5">
+                  <span aria-hidden="true" className="text-[9px] text-amber-400/75 mt-2 shrink-0">
+                    ◆
+                  </span>
+                  <span>
+                    <InlineContent text={tenet} onNavigate={onSelectEntry} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -652,19 +690,19 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
         </div>
       )}
 
-      {/* Recommended Subclasses / Paths */}
+      {/* Aligned Subclasses / Oaths (unboxed inline links) */}
       {oaths.length > 0 && (
-        <div className="pt-3 border-t border-stone-800/80 space-y-2">
-          <div className="text-xs font-sans font-semibold text-stone-300">
-            Aligned Oaths, Domains & Patrons
+        <div className="pt-4 border-t border-stone-800/80 space-y-2">
+          <div className="font-fantasy text-xs tracking-[0.12em] text-stone-400">
+            Aligned Oaths, Domains &amp; Patrons
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-sans">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs font-sans">
             {oaths.map((oath, idx) => {
               const target = resolveDeityOathEntry(oath);
               return (
                 <React.Fragment key={oath}>
                   {idx > 0 && (
-                    <span className="text-stone-400 select-none" aria-hidden="true">
+                    <span className="text-stone-600 select-none" aria-hidden="true">
                       ·
                     </span>
                   )}
@@ -672,11 +710,11 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectEntry(target.id)}
-                      className="inline-flex items-baseline gap-1.5 text-amber-300 hover:text-amber-100 underline underline-offset-4 decoration-stone-700 hover:decoration-amber-400 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+                      className="inline-flex items-baseline gap-1 text-amber-200/95 hover:text-amber-100 underline underline-offset-4 decoration-amber-500/35 hover:decoration-amber-400 transition-colors cursor-pointer"
                     >
                       <span>{target.title}</span>
                       {target.parentClass && (
-                        <span className="font-mono text-[11px] text-stone-400 no-underline">
+                        <span className="font-mono text-[10px] text-stone-400 no-underline">
                           ({target.parentClass})
                         </span>
                       )}
@@ -693,12 +731,10 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
 
       {/* Inbound Lore References */}
       {inboundCount > 0 && (
-        <div className="pt-2 text-xs font-sans text-stone-400 flex items-center justify-between gap-2">
-          <span>
-            Referenced in{' '}
-            <span className="font-mono tabular-nums text-stone-200">{inboundCount}</span> chronicle{' '}
-            {inboundCount === 1 ? 'entry' : 'entries'}
-          </span>
+        <div className="pt-1 text-xs font-serif italic text-stone-400">
+          Cited in{' '}
+          <span className="font-mono not-italic tabular-nums text-stone-200">{inboundCount}</span> chronicle{' '}
+          {inboundCount === 1 ? 'entry' : 'entries'}
         </div>
       )}
 
@@ -708,11 +744,11 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
           <button
             type="button"
             onClick={() => onSelectEntry(deity.id)}
-            className="px-4 py-2 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-xs font-sans font-semibold text-stone-100 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+            className="px-3.5 py-2 rounded-sm bg-[#0e0c0a] hover:bg-stone-900 border border-stone-800 hover:border-stone-700 text-xs font-sans font-medium text-stone-100 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+            <BookOpen className="w-3.5 h-3.5 text-amber-300/85" />
             <span>{preview.hasMore ? 'Read Full Lore' : 'Open Lore Entry'}</span>
-            <ChevronRight className="w-3.5 h-3.5 text-stone-400" />
+            <ArrowUpRight className="w-3.5 h-3.5 text-stone-400" />
           </button>
           <PinToggleButton entryId={deity.id} entryTitle={deity.title} />
         </div>
@@ -721,10 +757,10 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
           <button
             type="button"
             onClick={() => onSelectEntry(builderUrl)}
-            className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-sans font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="px-4 py-2 rounded-sm bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-sans font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArcaneSigil className="w-3.5 h-3.5" />
-            <span>Adopt Patron Deity</span>
+            <span>Adopt Patron</span>
           </button>
         )}
       </div>
@@ -1090,24 +1126,35 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
     }
   };
 
-  // Up/Down arrow navigation in Directory mode
+  // Keyboard navigation: Up/Down in Directory, Left/Right/Escape in Modal
   useEffect(() => {
-    if (viewMode !== 'directory' || orderedDirectoryDeities.length <= 1) return;
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      if (e.key === 'Escape' && mobileInspectorOpen) {
+        setMobileInspectorOpen(false);
+        return;
+      }
+
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'select' || tag === 'textarea' || target?.isContentEditable) {
         return;
       }
 
-      if (e.key === 'ArrowUp' && activeIndex > 0) {
+      if (orderedDirectoryDeities.length <= 1) return;
+
+      const isPrevKey =
+        (viewMode === 'directory' && e.key === 'ArrowUp') ||
+        (mobileInspectorOpen && e.key === 'ArrowLeft');
+      const isNextKey =
+        (viewMode === 'directory' && e.key === 'ArrowDown') ||
+        (mobileInspectorOpen && e.key === 'ArrowRight');
+
+      if (isPrevKey && activeIndex > 0) {
         e.preventDefault();
         const prevId = orderedDirectoryDeities[activeIndex - 1].id;
         setSelectedDeityId(prevId);
         scrollActiveListItemIntoView(deityRosterRef.current, prevId);
-      } else if (e.key === 'ArrowDown' && activeIndex < orderedDirectoryDeities.length - 1) {
+      } else if (isNextKey && activeIndex < orderedDirectoryDeities.length - 1) {
         e.preventDefault();
         const nextId = orderedDirectoryDeities[activeIndex + 1].id;
         setSelectedDeityId(nextId);
@@ -1117,7 +1164,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [viewMode, orderedDirectoryDeities, activeIndex]);
+  }, [viewMode, mobileInspectorOpen, orderedDirectoryDeities, activeIndex]);
 
   // Sorted Ledger Rows
   const sortedLedgerDeities = useMemo(() => {
@@ -1231,40 +1278,71 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
   const activePantheonDescription =
     selectedPantheon !== 'all' ? getPantheonDescription(selectedPantheon) : null;
 
-  return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-      {/* Unified Header & Operational Filter Strip */}
-      <section
-        className={`rounded-xl border border-stone-800 space-y-4 ${
-          hideCampaignSelector ? 'bg-stone-950/75 p-4' : 'bg-stone-900/85 p-5 sm:p-6 space-y-5'
-        }`}
-      >
-        {!hideCampaignSelector ? (
-          <>
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-              <div className="space-y-1.5 max-w-2xl">
-                <div className="text-xs font-sans tracking-wide text-amber-400 flex items-center gap-2">
-                  <PantheonCrest className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span className="font-mono tabular-nums">
-                    Cosmology & Setting Faiths · {filteredDeities.length} of {allDeities.length} Powers
-                  </span>
-                </div>
-                <h1 className="font-fantasy text-3xl sm:text-4xl font-bold tracking-tight text-amber-100 text-balance">
-                  Pantheons & Worship
-                </h1>
-                <p className="text-sm font-serif text-stone-300 leading-relaxed">
-                  Browse deities, Archangels, Archdevils, Spirits, and Sovereigns by pantheon, domain, or portfolio—or adopt a patron inside the Character Builder.
-                </p>
-              </div>
+  const realmCountsMap = useMemo(() => {
+    const counts: Record<string, number> = { all: allDeities.length };
+    for (const d of allDeities) {
+      if (d.campaign_id) {
+        counts[d.campaign_id] = (counts[d.campaign_id] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [allDeities]);
 
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+  const activePlate = getFrontispiecePlate(selectedCampaign);
+  const activeRealmMeta = CAMPAIGN_REALMS.find(r => r.id === selectedCampaign);
+
+  return (
+    <div className="max-w-7xl mx-auto space-y-6 pb-16 folio-enter">
+      {/* Illustrated Sanctuary Frontispiece (Standalone Mode) */}
+      {!hideCampaignSelector ? (
+        <section className="relative overflow-hidden rounded-md border border-stone-800/90 bg-[#0f0d0b] min-h-[210px] sm:min-h-[248px] flex flex-col justify-end">
+          <img
+            key={activePlate.src}
+            src={activePlate.src}
+            alt={activePlate.alt}
+            referrerPolicy="no-referrer"
+            className={`absolute inset-0 w-full h-full object-cover opacity-85 transition-opacity duration-300 ${activePlate.objectPos}`}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#0b0908] via-[#0b0908]/86 to-[#0b0908]/18"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#0b0908] via-[#0b0908]/25 to-[#0b0908]/40"
+          />
+          <div
+            aria-hidden="true"
+            className="hidden sm:block absolute inset-2.5 border border-amber-200/10 pointer-events-none rounded-xs"
+          />
+
+          <div className="relative z-10 p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-2.5 max-w-xl">
+              <p className="text-xs font-sans tracking-[0.14em] text-amber-300/90">
+                Cosmology &amp; Setting Faiths{' '}
+                <span aria-hidden="true" className="mx-1.5 text-stone-500">·</span>{' '}
+                <span className="font-mono tabular-nums tracking-normal">
+                  {filteredDeities.length} of {allDeities.length} Powers
+                </span>
+              </p>
+              <h1 className="font-fantasy font-medium text-3xl sm:text-5xl leading-[1.06] tracking-tight text-stone-100 text-balance">
+                Pantheons &amp; Worship
+              </h1>
+              <p className="font-serif italic text-base sm:text-[1.08rem] text-stone-300 leading-relaxed">
+                {activeRealmMeta
+                  ? activeRealmMeta.subtitle
+                  : 'Deities, Archangels, Archdevils, Spirits, and Sovereigns indexed with unique sacred seals across every realm.'}
+              </p>
+            </div>
+
+            <div className="flex flex-col lg:items-end gap-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => onSelectEntry('campaigns')}
-                  className="px-3.5 py-2 rounded-lg border border-stone-700 bg-stone-950 hover:bg-stone-800 text-xs font-sans font-medium text-stone-200 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+                  className="px-3.5 py-2 rounded-sm border border-stone-700/90 bg-stone-950/75 hover:border-stone-500 text-xs font-sans font-medium text-stone-200 hover:text-amber-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer backdrop-blur-xs"
                 >
-                  <Compass className="w-4 h-4 text-amber-400" />
-                  <span>Campaign Hub</span>
+                  Campaigns
                 </button>
                 <button
                   type="button"
@@ -1275,73 +1353,87 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                         : 'builder'
                     )
                   }
-                  className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-sans font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+                  className="px-4 py-2 rounded-sm bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-sans font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <CrossedSwords className="w-4 h-4" />
-                  <span>Create Devoted Hero</span>
+                  <CrossedSwords className="w-3.5 h-3.5" />
+                  <span>Open Character Builder</span>
                 </button>
               </div>
-            </div>
-
-            <TaperedRule variant="amber" />
-          </>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs font-sans text-amber-400 font-semibold flex items-center gap-2">
-              <PantheonCrest className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="font-mono tabular-nums">
-                {getCampaignDisplayName(selectedCampaign)} Registry · {filteredDeities.length} Powers
+              <span className="hidden lg:block font-serif italic text-[11px] text-stone-400/90">
+                {activePlate.caption}
               </span>
             </div>
           </div>
-        )}
+        </section>
+      ) : (
+        <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-800/80 pb-3">
+          <div className="text-xs font-sans text-amber-300/90 flex items-center gap-2">
+            <PantheonCrest className="w-3.5 h-3.5 text-amber-400/85 shrink-0" />
+            <span>{getCampaignDisplayName(selectedCampaign)} Registry</span>
+            <span aria-hidden="true" className="text-stone-600">·</span>
+            <span className="font-mono tabular-nums text-stone-300">
+              {filteredDeities.length} Powers
+            </span>
+          </div>
+        </div>
+      )}
 
-        {/* Controls Row 1: Realm Switcher (if standalone) & Lore/View Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Unboxed Operational Filter Strip */}
+      <section aria-label="Filter pantheons" className="space-y-4">
+        {/* Row 1: Underline Realm Tabs & View Mode Switch */}
+        <div className="border-b border-stone-800/85 flex flex-wrap items-center justify-between gap-4">
           {!hideCampaignSelector ? (
-            <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-stone-950 border border-stone-800">
+            <div className="flex flex-wrap items-center gap-5 -mb-px" role="tablist" aria-label="Campaign realms">
               {[
                 { id: 'all', label: 'All Realms' },
                 { id: 'ra-golvek', label: "Ra Gol'vek" },
                 { id: 'curse-of-strahd', label: 'Curse of Strahd' },
                 { id: 'vyrun', label: 'Vyrun' }
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCampaign(tab.id);
-                    if (tab.id === 'all') clearUrlCampaignParam();
-                    setSelectedPantheon('all');
-                    setSelectedDomain('all');
-                    setSelectedTier('all');
-                    setSelectedAlignment('all');
-                    setSelectedPortfolio(null);
-                  }}
-                  className={`px-3 py-1.5 rounded-md text-xs font-sans transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                    selectedCampaign === tab.id
-                      ? 'bg-amber-500 text-stone-950 font-bold'
-                      : 'text-stone-400 hover:text-stone-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ].map(tab => {
+                const isSelected = selectedCampaign === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      setSelectedCampaign(tab.id);
+                      if (tab.id === 'all') clearUrlCampaignParam();
+                      setSelectedPantheon('all');
+                      setSelectedDomain('all');
+                      setSelectedTier('all');
+                      setSelectedAlignment('all');
+                      setSelectedPortfolio(null);
+                    }}
+                    className={`pb-3 border-b-2 text-xs font-sans flex items-baseline gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      isSelected
+                        ? 'border-amber-400 text-stone-100 font-semibold'
+                        : 'border-transparent text-stone-400 hover:text-stone-200 hover:border-stone-700'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className={`font-mono tabular-nums text-[11px] ${isSelected ? 'text-amber-300' : 'text-stone-500'}`}>
+                      {realmCountsMap[tab.id] || 0}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           ) : (
-            <div className="text-xs font-sans text-stone-400">
+            <div className="pb-3 text-xs font-sans text-stone-400">
               Filter by Cleric domain, divine tier, or alignment
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-4 pb-2.5">
             {!hideCampaignSelector && activeOverviewEntry && (
               <button
                 type="button"
                 onClick={() => onSelectEntry(activeOverviewEntry.id)}
-                className="text-xs font-sans font-medium text-amber-300 hover:text-amber-200 underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+                className="text-xs font-sans text-amber-300/90 hover:text-amber-200 underline underline-offset-4 decoration-amber-500/40 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Read Realm Registry →
+                Realm registry →
               </button>
             )}
 
@@ -1351,24 +1443,24 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                 onClick={() =>
                   onSelectEntry('campaigns/ra-golvek/rules/Divine Portfolios and Mythic Rank')
                 }
-                className="text-xs font-sans font-medium text-cyan-300 hover:text-cyan-200 underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+                className="text-xs font-sans text-cyan-300/90 hover:text-cyan-200 underline underline-offset-4 decoration-cyan-500/40 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Portfolios & Mythic Rules →
+                Portfolios &amp; mythic rules →
               </button>
             )}
 
-            {/* View Mode Switch */}
+            {/* 3-Mode View Switcher: Directory | Seals Gallery | Ledger */}
             <div
-              className="flex items-center gap-1 p-1 rounded-lg bg-stone-950 border border-stone-800"
+              className="flex items-center p-0.5 rounded-sm bg-[#0e0c0a] border border-stone-800/90"
               role="group"
               aria-label="View layout"
             >
               <button
                 type="button"
                 onClick={() => switchViewMode('directory')}
-                className={`px-2.5 py-1 rounded-md text-xs font-sans flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                className={`px-2.5 py-1 rounded-xs text-xs font-sans flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'directory'
-                    ? 'bg-stone-800 text-amber-200 font-semibold'
+                    ? 'bg-stone-800/95 text-amber-200 font-medium'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
@@ -1377,10 +1469,22 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => switchViewMode('seals')}
+                className={`px-2.5 py-1 rounded-xs text-xs font-sans flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  viewMode === 'seals'
+                    ? 'bg-stone-800/95 text-amber-200 font-medium'
+                    : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Seals</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => switchViewMode('ledger')}
-                className={`px-2.5 py-1 rounded-md text-xs font-sans flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                className={`px-2.5 py-1 rounded-xs text-xs font-sans flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   viewMode === 'ledger'
-                    ? 'bg-stone-800 text-amber-200 font-semibold'
+                    ? 'bg-stone-800/95 text-amber-200 font-medium'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
@@ -1391,17 +1495,17 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
           </div>
         </div>
 
-        {/* Controls Row 2: Search & Facets */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center font-sans">
+        {/* Row 2: Search & Facets */}
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center font-sans">
           <div className="sm:col-span-4 relative">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search name, title, portfolio, sin, symbol..."
+              placeholder="Search name, epithet, portfolio, sin, symbol…"
               aria-label="Search deities and divine powers"
-              className="w-full bg-stone-950 border border-stone-800 rounded-lg pl-9 pr-3 py-2 text-xs text-stone-100 placeholder-stone-500 focus:border-amber-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-full bg-[#12100e] border border-stone-800/90 rounded-sm pl-9 pr-3 py-2 text-xs text-stone-100 placeholder:text-stone-500 focus:border-amber-500/70 focus:outline-none"
             />
           </div>
 
@@ -1410,7 +1514,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
               value={selectedDomain}
               onChange={e => setSelectedDomain(e.target.value)}
               aria-label="Filter by 5e Cleric domain"
-              className="w-full bg-stone-950 border border-stone-800 rounded-lg px-3 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
+              className="w-full bg-[#12100e] border border-stone-800/90 rounded-sm px-3 py-2 text-xs text-stone-200 focus:border-amber-500/70 focus:outline-none cursor-pointer"
             >
               <option value="all">All Cleric Domains ({availableClericDomains.length})</option>
               {availableClericDomains.map(dom => (
@@ -1426,7 +1530,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
               value={selectedTier}
               onChange={e => setSelectedTier(e.target.value)}
               aria-label="Filter by divine tier"
-              className="w-full bg-stone-950 border border-stone-800 rounded-lg px-3 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
+              className="w-full bg-[#12100e] border border-stone-800/90 rounded-sm px-3 py-2 text-xs text-stone-200 focus:border-amber-500/70 focus:outline-none cursor-pointer"
             >
               <option value="all">All Tiers</option>
               {availableTiers.map(item => (
@@ -1442,7 +1546,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
               value={selectedAlignment}
               onChange={e => setSelectedAlignment(e.target.value)}
               aria-label="Filter by alignment"
-              className="flex-1 min-w-[130px] bg-stone-950 border border-stone-800 rounded-lg px-3 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
+              className="flex-1 min-w-[125px] bg-[#12100e] border border-stone-800/90 rounded-sm px-3 py-2 text-xs text-stone-200 focus:border-amber-500/70 focus:outline-none cursor-pointer"
             >
               <option value="all">All Alignments</option>
               {allAlignments.map(align => (
@@ -1458,9 +1562,9 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                   type="checkbox"
                   checked={hideForbidden}
                   onChange={e => setHideForbidden(e.target.checked)}
-                  className="rounded border-stone-700 bg-stone-950 text-amber-500 focus:ring-amber-500 cursor-pointer"
+                  className="rounded-xs border-stone-700 bg-stone-950 text-amber-500 focus:ring-amber-500 cursor-pointer"
                 />
-                <span>Hide Forbidden</span>
+                <span>Hide forbidden</span>
               </label>
             )}
 
@@ -1468,7 +1572,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-medium text-amber-400 hover:text-amber-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400"
+                className="text-xs font-medium text-amber-300 hover:text-amber-100 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
               >
                 Reset
               </button>
@@ -1476,84 +1580,100 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
           </div>
         </div>
 
-        {/* Active Portfolio Filter Notice (triggered by clicking any Portfolio inside Inspector) */}
+        {/* Active Portfolio Filter Notice */}
         {selectedPortfolio && (
-          <div className="flex items-center justify-between gap-3 pt-1 text-xs font-sans text-stone-300 border-t border-stone-800/70">
+          <div className="flex items-center justify-between gap-3 py-2 px-3.5 rounded-sm bg-[#12100e] border border-stone-800/85 text-xs font-sans text-stone-300">
             <span>
               Filtering by portfolio:{' '}
-              <strong className="text-cyan-300 font-semibold">{selectedPortfolio}</strong>
+              <strong className="text-cyan-300 font-medium">{selectedPortfolio}</strong>
             </span>
             <button
               type="button"
               onClick={() => setSelectedPortfolio(null)}
-              className="text-amber-300 hover:text-amber-100 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="text-amber-300 hover:text-amber-100 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
             >
-              Clear portfolio filter
+              Clear portfolio
             </button>
           </div>
         )}
       </section>
 
-      {/* Mobile Pantheon Select */}
-      <div className="lg:hidden">
-        <select
-          value={selectedPantheon}
-          onChange={e => setSelectedPantheon(e.target.value)}
-          aria-label="Select pantheon or divine structure"
-          className="w-full bg-stone-900 border border-stone-800 rounded-lg px-3 py-2.5 text-xs font-sans text-stone-100 focus:border-amber-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
-        >
-          <option value="all">
-            All Pantheons & Structures ({campaignScopedDeities.length})
-          </option>
-          {availablePantheons.map(p => (
-            <option key={p.name} value={p.name}>
-              {p.name} ({p.count}) {selectedCampaign === 'all' ? `· ${getCampaignDisplayName(p.campaignId)}` : ''}
+      {/* Mobile / Seals Pantheon Select */}
+      <div className={viewMode === 'directory' ? 'lg:hidden' : ''}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <select
+            value={selectedPantheon}
+            onChange={e => setSelectedPantheon(e.target.value)}
+            aria-label="Select pantheon or divine structure"
+            className="w-full sm:w-auto sm:min-w-[280px] bg-[#12100e] border border-stone-800/90 rounded-sm px-3 py-2 text-xs font-sans text-stone-100 focus:border-amber-500/70 focus:outline-none cursor-pointer"
+          >
+            <option value="all">
+              All Pantheons &amp; Structures ({campaignScopedDeities.length})
             </option>
-          ))}
-        </select>
+            {availablePantheons.map(p => (
+              <option key={p.name} value={p.name}>
+                {p.name} ({p.count}) {selectedCampaign === 'all' ? `· ${getCampaignDisplayName(p.campaignId)}` : ''}
+              </option>
+            ))}
+          </select>
+
+          {viewMode === 'seals' && activePantheonDescription && (
+            <p className="font-serif italic text-sm text-stone-400">
+              {activePantheonDescription}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Empty State */}
       {filteredDeities.length === 0 ? (
-        <div className="rounded-xl border border-stone-800 bg-stone-900/70 p-10 text-center space-y-3">
-          <h2 className="font-fantasy text-lg font-bold text-stone-200">No Matching Powers</h2>
-          <p className="text-xs font-sans text-stone-400 max-w-md mx-auto">
+        <div className="folio-sheet rounded-md border border-stone-800/85 p-12 text-center space-y-3">
+          <PantheonCrest className="w-8 h-8 text-stone-500 mx-auto" />
+          <h2 className="font-fantasy text-xl font-medium text-stone-200">No Matching Powers</h2>
+          <p className="font-serif italic text-sm text-stone-400 max-w-md mx-auto">
             No deities, spirits, or sovereigns matched your current realm, pantheon, or filter criteria.
           </p>
           <button
             type="button"
             onClick={resetFilters}
-            className="px-4 py-2 rounded-lg bg-amber-500 text-stone-950 text-xs font-sans font-bold hover:bg-amber-400 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="mt-1 px-4 py-2 rounded-sm bg-amber-400 text-stone-950 text-xs font-sans font-semibold hover:bg-amber-300 cursor-pointer whitespace-nowrap shrink-0"
           >
             Show All Powers
           </button>
         </div>
       ) : viewMode === 'directory' ? (
-        /* DIRECTORY VIEW: 3-Pane Master-Detail Codex */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        /* DIRECTORY VIEW: Unified Single-Frame 3-Pane Architectural Codex */
+        <div className="folio-sheet rounded-md border border-stone-800/85 overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:divide-x lg:divide-stone-800/80 items-stretch">
           {/* Pane 1: Pantheon & Structure Index Rail (Desktop) */}
-          <aside className="hidden lg:block lg:col-span-3 rounded-xl border border-stone-800 bg-stone-950/75 overflow-hidden">
-            <div className="px-4 py-3 border-b border-stone-800 flex items-center justify-between">
-              <span className="text-xs font-sans font-semibold text-stone-300">
-                Pantheons & Structures
+          <aside className="hidden lg:flex lg:flex-col lg:col-span-3 bg-[#0e0c0a]">
+            <div className="px-4 py-3 border-b border-stone-800/80 flex items-center justify-between">
+              <span className="font-fantasy text-xs tracking-[0.1em] text-stone-300">
+                Structures
               </span>
               <span className="text-[11px] font-mono text-stone-400 tabular-nums">
                 {availablePantheons.length}
               </span>
             </div>
 
-            <nav className="max-h-[70vh] overflow-y-auto divide-y divide-stone-800/50" aria-label="Pantheons">
+            <nav className="max-h-[76vh] overflow-y-auto divide-y divide-stone-800/45" aria-label="Pantheons">
               <button
                 type="button"
                 onClick={() => setSelectedPantheon('all')}
-                className={`w-full px-4 py-2.5 text-left text-xs font-sans flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                className={`w-full px-4 py-2.5 text-left text-xs font-sans flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                   selectedPantheon === 'all'
-                    ? 'bg-stone-800/90 text-amber-200 font-semibold'
-                    : 'text-stone-300 hover:bg-stone-900/70 hover:text-stone-100'
+                    ? 'bg-[#191613] text-amber-100 font-medium ring-1 ring-inset ring-amber-500/25'
+                    : 'text-stone-300 hover:bg-stone-900/50 hover:text-stone-100'
                 }`}
               >
-                <span className="truncate">All Structures</span>
-                <span className="text-[11px] font-mono text-stone-400 tabular-nums shrink-0">
+                <span className="flex items-center gap-2 truncate">
+                  {selectedPantheon === 'all' && (
+                    <span aria-hidden="true" className="text-[7px] text-amber-400 shrink-0">◆</span>
+                  )}
+                  <span className="truncate">All Structures</span>
+                </span>
+                <span className={`text-[11px] font-mono tabular-nums shrink-0 ${
+                  selectedPantheon === 'all' ? 'text-amber-300' : 'text-stone-400'
+                }`}>
                   {campaignScopedDeities.length}
                 </span>
               </button>
@@ -1561,13 +1681,12 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
               {railRealmGroups.map(realmGroup => (
                 <div key={realmGroup.campaignId}>
                   {selectedCampaign === 'all' && railRealmGroups.length > 1 && (
-                    <div className="px-4 py-2 bg-stone-900/80 border-y border-stone-800/80 flex items-center gap-2 text-[11px] font-sans font-semibold text-stone-300">
-                      {getRealmIcon(realmGroup.campaignId)}
-                      <span className="truncate">{realmGroup.label}</span>
+                    <div className="px-4 py-2 bg-[#14110e] border-y border-stone-800/75 text-[11px] font-fantasy tracking-[0.08em] text-stone-400">
+                      {realmGroup.label}
                     </div>
                   )}
 
-                  <div className="divide-y divide-stone-800/40">
+                  <div className="divide-y divide-stone-800/35">
                     {realmGroup.items.map(p => {
                       const isActive = selectedPantheon === p.name;
                       const isCataclysm = p.name === 'Cataclysms';
@@ -1578,25 +1697,30 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                           type="button"
                           onClick={() => setSelectedPantheon(p.name)}
                           title={desc}
-                          className={`w-full px-4 py-2.5 text-left text-xs font-sans flex items-start justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                          className={`w-full px-4 py-2.5 text-left text-xs font-sans flex items-start justify-between gap-2 transition-colors cursor-pointer ${
                             isActive
-                              ? 'bg-stone-800/90 text-amber-200'
-                              : 'text-stone-300 hover:bg-stone-900/70 hover:text-stone-100'
+                              ? 'bg-[#191613] text-amber-100 ring-1 ring-inset ring-amber-500/25'
+                              : 'text-stone-300 hover:bg-stone-900/45 hover:text-stone-100'
                           }`}
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div
-                              className={`truncate ${
-                                isActive ? 'font-semibold' : 'font-medium'
+                              className={`flex items-center gap-1.5 truncate ${
+                                isActive ? 'font-medium' : 'font-normal'
                               } ${isCataclysm ? 'text-rose-300' : ''}`}
                             >
-                              {p.name}
+                              {isActive && (
+                                <span aria-hidden="true" className="text-[7px] text-amber-400 shrink-0">◆</span>
+                              )}
+                              <span className="truncate">{p.name}</span>
                             </div>
-                            <div className="text-[11px] text-stone-400 line-clamp-1 leading-snug">
+                            <div className="font-serif italic text-[11.5px] text-stone-400 line-clamp-1 leading-snug">
                               {desc}
                             </div>
                           </div>
-                          <span className="text-[11px] font-mono text-stone-400 tabular-nums shrink-0 pt-0.5">
+                          <span className={`text-[11px] font-mono tabular-nums shrink-0 pt-0.5 ${
+                            isActive ? 'text-amber-300' : 'text-stone-500'
+                          }`}>
                             {p.count}
                           </span>
                         </button>
@@ -1608,61 +1732,61 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
             </nav>
           </aside>
 
-          {/* Pane 2: Compact Deity Roster */}
-          <div className="lg:col-span-4 rounded-xl border border-stone-800 bg-stone-950/75 overflow-hidden">
-            <div className="px-4 py-3 border-b border-stone-800 space-y-1">
+          {/* Pane 2: Illustrated Deity Roster (with miniature 1-to-1 engraved seals) */}
+          <div className="lg:col-span-4 flex flex-col bg-[#100e0c]">
+            <div className="px-4 py-3 border-b border-stone-800/80 space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-sans font-semibold text-stone-200 truncate">
+                <div className="font-fantasy text-xs tracking-[0.1em] text-stone-200 truncate">
                   {selectedPantheon === 'all' ? 'Registered Powers' : selectedPantheon}
                 </div>
                 <span className="text-[11px] font-mono text-stone-400 tabular-nums shrink-0">
-                  {filteredDeities.length} {filteredDeities.length === 1 ? 'entry' : 'entries'}
+                  {filteredDeities.length}
                 </span>
               </div>
               {activePantheonDescription && (
-                <p className="text-[11px] font-sans text-stone-400 leading-snug">
+                <p className="font-serif italic text-xs text-stone-400 leading-snug">
                   {activePantheonDescription}
                 </p>
               )}
             </div>
 
-            <div ref={deityRosterRef} className="lg:max-h-[70vh] overflow-y-auto divide-y divide-stone-800/70">
+            <div ref={deityRosterRef} className="lg:max-h-[76vh] overflow-y-auto divide-y divide-stone-800/55">
               {groupedDeities.map(group => {
                 const showGroupHeader = selectedPantheon === 'all' && groupedDeities.length > 1;
                 return (
                   <div key={`${group.campaignId}-${group.pantheonName}`}>
                     {showGroupHeader && (
-                      <div className="sticky top-0 z-10 px-4 py-2 bg-stone-900/95 backdrop-blur-sm border-b border-stone-800 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0 text-xs font-sans">
-                          {getRealmIcon(group.campaignId)}
+                      <div className="sticky top-0 z-10 px-4 py-2 bg-[#161310]/95 backdrop-blur-xs border-b border-stone-800/80 flex items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-2 min-w-0 text-xs">
                           <span
-                            className={`font-semibold truncate ${
+                            className={`font-fantasy tracking-wide text-[11px] truncate ${
                               group.pantheonName === 'Cataclysms'
                                 ? 'text-rose-300'
-                                : 'text-amber-200'
+                                : 'text-amber-200/90'
                             }`}
                           >
                             {group.pantheonName}
                           </span>
-                          <span className="text-stone-400 font-mono text-[11px] tabular-nums shrink-0">
+                          <span className="text-stone-500 font-mono text-[10px] tabular-nums shrink-0">
                             {group.items.length}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setSelectedPantheon(group.pantheonName)}
-                          className="text-[11px] font-sans font-medium text-stone-300 hover:text-amber-300 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+                          className="text-[11px] font-sans text-stone-400 hover:text-amber-200 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           Focus →
                         </button>
                       </div>
                     )}
 
-                    <div className="divide-y divide-stone-800/60">
+                    <div className="divide-y divide-stone-800/45">
                       {group.items.map(deity => {
                         const isSelected = activeDeity?.id === deity.id;
                         const signature = getDeitySignatureText(deity);
                         const attrLine = getDeityAttributeLine(deity);
+                        const alignCode = formatAlignmentCode(deity.alignment);
 
                         return (
                           <button
@@ -1670,42 +1794,53 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                             data-entry-id={deity.id}
                             type="button"
                             onClick={() => handleSelectDeityRow(deity, false)}
-                            className={`w-full px-4 py-3 text-left transition-colors cursor-pointer block focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                              isSelected ? 'bg-stone-800/85' : 'hover:bg-stone-900/70'
+                            className={`w-full px-4 py-2.5 text-left transition-colors cursor-pointer flex items-center gap-3 group ${
+                              isSelected
+                                ? 'bg-[#1c1814] ring-1 ring-inset ring-amber-500/25'
+                                : 'hover:bg-[#161310]'
                             }`}
                           >
-                            <div className="flex items-baseline justify-between gap-2">
-                              <span
-                                className={`font-fantasy text-sm font-bold truncate ${
-                                  isSelected
-                                    ? 'text-amber-200'
-                                    : deity.worship_forbidden
-                                    ? 'text-rose-200'
-                                    : 'text-stone-100'
-                                }`}
-                              >
-                                {deity.title}
-                              </span>
-                              <span
-                                className={`text-[11px] font-sans shrink-0 ${
-                                  deity.worship_forbidden ? 'text-rose-400 font-medium' : 'text-stone-400'
-                                }`}
-                              >
-                                {deity.alignment || 'Unaligned'}
-                              </span>
+                            <DeitySymbolCrest
+                              deity={deity}
+                              size="xs"
+                              decorative
+                              className={`transition-transform duration-200 ${
+                                isSelected ? 'scale-105' : 'opacity-85 group-hover:opacity-100'
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span
+                                  className={`font-fantasy text-[13.5px] font-medium truncate transition-colors ${
+                                    isSelected
+                                      ? 'text-amber-100'
+                                      : deity.worship_forbidden
+                                      ? 'text-rose-200 group-hover:text-rose-100'
+                                      : 'text-stone-100 group-hover:text-amber-200'
+                                  }`}
+                                >
+                                  {deity.title}
+                                </span>
+                                <span
+                                  title={deity.alignment || 'Unaligned'}
+                                  className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                                    deity.worship_forbidden
+                                      ? 'text-rose-400'
+                                      : isSelected
+                                      ? 'text-amber-300/90'
+                                      : 'text-stone-400'
+                                  }`}
+                                >
+                                  {alignCode}
+                                </span>
+                              </div>
+
+                              {(signature || attrLine) && (
+                                <div className="mt-0.5 font-serif italic text-xs text-stone-400 truncate">
+                                  {signature || attrLine}
+                                </div>
+                              )}
                             </div>
-
-                            {(signature || attrLine) && (
-                              <div className="mt-1 text-xs font-sans text-stone-300 truncate">
-                                {signature || attrLine}
-                              </div>
-                            )}
-
-                            {attrLine && signature && attrLine !== signature && (
-                              <div className="mt-0.5 text-[11px] font-sans text-stone-400 truncate">
-                                {attrLine}
-                              </div>
-                            )}
                           </button>
                         );
                       })}
@@ -1716,33 +1851,113 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
             </div>
           </div>
 
-          {/* Pane 3: Sticky Deity Inspector (Desktop) */}
-          <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-6">
-            {activeDeity && (
-              <DeityInspector
-                deity={activeDeity}
-                onSelectEntry={onSelectEntry}
-                onPrev={canGoPrev ? goPrevDeity : undefined}
-                onNext={canGoNext ? goNextDeity : undefined}
-                positionLabel={
-                  activeIndex >= 0
-                    ? `${activeIndex + 1} / ${orderedDirectoryDeities.length}`
-                    : undefined
-                }
-                selectedPortfolio={selectedPortfolio}
-                onSelectPortfolio={togglePortfolioFilter}
-              />
-            )}
+          {/* Pane 3: Sticky Deity Specimen Plate (Desktop) */}
+          <div className="hidden lg:block lg:col-span-5 bg-[#13110e]">
+            <div className="lg:sticky lg:top-4 lg:max-h-[76vh] lg:overflow-y-auto">
+              {activeDeity && (
+                <DeityInspector
+                  key={activeDeity.id}
+                  deity={activeDeity}
+                  onSelectEntry={onSelectEntry}
+                  onPrev={canGoPrev ? goPrevDeity : undefined}
+                  onNext={canGoNext ? goNextDeity : undefined}
+                  positionLabel={
+                    activeIndex >= 0
+                      ? `${activeIndex + 1} / ${orderedDirectoryDeities.length}`
+                      : undefined
+                  }
+                  selectedPortfolio={selectedPortfolio}
+                  onSelectPortfolio={togglePortfolioFilter}
+                />
+              )}
+            </div>
           </div>
         </div>
+      ) : viewMode === 'seals' ? (
+        /* SEALS VIEW: Armorial Medallion Specimen Gallery */
+        <section aria-label="Sacred seals gallery" className="space-y-8">
+          {groupedDeities.map(group => (
+            <div key={`${group.campaignId}-${group.pantheonName}`} className="space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-stone-800/80">
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <h2 className={`font-fantasy text-lg font-medium tracking-tight ${
+                    group.pantheonName === 'Cataclysms' ? 'text-rose-200' : 'text-stone-100'
+                  }`}>
+                    {group.pantheonName}
+                  </h2>
+                  <span className="font-mono tabular-nums text-xs text-stone-400">
+                    {group.items.length} {group.items.length === 1 ? 'seal' : 'seals'}
+                  </span>
+                </div>
+                {selectedCampaign === 'all' && (
+                  <span className="text-xs font-serif italic text-stone-400">
+                    {getCampaignDisplayName(group.campaignId)}
+                  </span>
+                )}
+              </div>
+
+              <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-px">
+                {group.items.map(deity => {
+                  const sig = getDeitySignatureText(deity);
+                  const alignCode = formatAlignmentCode(deity.alignment);
+                  return (
+                    <button
+                      key={deity.id}
+                      type="button"
+                      onClick={() => handleSelectDeityRow(deity, true)}
+                      className="group bg-[#12100e] hover:bg-[#191613] p-6 text-center flex flex-col items-center justify-between gap-4 transition-colors duration-150 cursor-pointer"
+                    >
+                      <div className="w-full flex items-center justify-between text-[10px] font-mono tabular-nums text-stone-400">
+                        <span className="truncate max-w-[70%] text-left">
+                          {deity.divine_rank || getDivineTierCategory(deity)}
+                        </span>
+                        <span className={deity.worship_forbidden ? 'text-rose-400' : 'text-stone-400'}>
+                          {deity.worship_forbidden ? 'FORBIDDEN' : alignCode}
+                        </span>
+                      </div>
+
+                      <div className="relative py-2 flex items-center justify-center w-full">
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-px bg-gradient-to-r from-transparent via-stone-800 to-transparent group-hover:via-amber-500/25 transition-colors"
+                        />
+                        <DeitySymbolCrest
+                          deity={deity}
+                          size="lg"
+                          decorative
+                          className="relative z-10 transition-transform duration-300 ease-out group-hover:scale-[1.06]"
+                        />
+                      </div>
+
+                      <div className="space-y-1 w-full">
+                        <h3 className={`font-fantasy text-base font-medium truncate transition-colors ${
+                          deity.worship_forbidden
+                            ? 'text-rose-200 group-hover:text-rose-100'
+                            : 'text-stone-100 group-hover:text-amber-200'
+                        }`}>
+                          {deity.title}
+                        </h3>
+                        {sig && (
+                          <p className="font-serif italic text-xs text-stone-400 line-clamp-1">
+                            {sig}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </section>
       ) : (
-        /* LEDGER VIEW: Sortable Scannable Table with Pagination */
+        /* LEDGER VIEW: Sortable Scannable Table with Miniature Seals */
         <div className="space-y-4">
-          <div className="rounded-xl border border-stone-800 bg-stone-950/85 overflow-hidden">
-            <div className="px-4 py-3 border-b border-stone-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="folio-sheet rounded-md border border-stone-800/85 overflow-hidden">
+            <div className="px-4 py-3 border-b border-stone-800/80 flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-0.5 min-w-0">
                 <div className="flex items-center gap-3">
-                  <span className="text-xs font-sans font-semibold text-stone-200">
+                  <span className="font-fantasy text-xs tracking-[0.1em] text-stone-200">
                     {selectedPantheon === 'all'
                       ? 'All Pantheons Ledger'
                       : `${selectedPantheon} Ledger`}
@@ -1751,154 +1966,149 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                     <button
                       type="button"
                       onClick={() => setSelectedPantheon('all')}
-                      className="text-xs font-sans text-amber-400 hover:text-amber-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400"
+                      className="text-xs font-sans text-amber-300 hover:text-amber-100 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      Show All Structures
+                      Show all structures
                     </button>
                   )}
                 </div>
                 {activePantheonDescription && (
-                  <p className="text-[11px] font-sans text-stone-400">
+                  <p className="font-serif italic text-xs text-stone-400">
                     {activePantheonDescription}
                   </p>
                 )}
               </div>
 
-              <div className="hidden lg:flex items-center gap-2">
-                <select
-                  value={selectedPantheon}
-                  onChange={e => setSelectedPantheon(e.target.value)}
-                  aria-label="Filter ledger by pantheon"
-                  className="bg-stone-900 border border-stone-800 rounded-lg px-2.5 py-1.5 text-xs font-sans text-stone-200 focus:border-amber-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-400 cursor-pointer"
-                >
-                  <option value="all">All Pantheons ({availablePantheons.length})</option>
-                  {availablePantheons.map(p => (
-                    <option key={p.name} value={p.name}>
-                      {p.name} ({p.count})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <span className="font-mono tabular-nums text-[11px] text-stone-400">
+                {sortedLedgerDeities.length} records
+              </span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs font-sans">
                 <thead>
-                  <tr className="border-b border-stone-800 bg-stone-900/70 text-stone-300">
-                    <th className="py-2.5 px-4 font-semibold">
+                  <tr className="border-b border-stone-800/80 bg-[#0e0c0a] text-stone-400">
+                    <th className="py-2.5 px-4 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSortColumn('title')}
-                        className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-400"
+                        className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap"
                       >
                         <span>Power</span>
                         {renderSortIcon('title')}
                       </button>
                     </th>
-                    <th className="py-2.5 px-4 font-semibold">
+                    <th className="py-2.5 px-4 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSortColumn('pantheon')}
-                        className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-400"
+                        className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap"
                       >
                         <span>Pantheon</span>
                         {renderSortIcon('pantheon')}
                       </button>
                     </th>
-                    <th className="py-2.5 px-4 font-semibold">
+                    <th className="py-2.5 px-4 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSortColumn('tier')}
-                        className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-400"
+                        className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap"
                       >
                         <span>Rank / Tier</span>
                         {renderSortIcon('tier')}
                       </button>
                     </th>
-                    <th className="py-2.5 px-4 font-semibold">
+                    <th className="py-2.5 px-4 font-medium">
                       <button
                         type="button"
                         onClick={() => handleSortColumn('alignment')}
-                        className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-amber-400"
+                        className="inline-flex items-center gap-1.5 hover:text-amber-200 cursor-pointer whitespace-nowrap"
                       >
                         <span>Alignment</span>
                         {renderSortIcon('alignment')}
                       </button>
                     </th>
-                    <th className="py-2.5 px-4 font-semibold whitespace-nowrap">
-                      Domains & Symbol
+                    <th className="py-2.5 px-4 font-medium whitespace-nowrap">
+                      Domains &amp; Symbol
                     </th>
-                    <th className="py-2.5 px-4 font-semibold text-right whitespace-nowrap">
+                    <th className="py-2.5 px-4 font-medium text-right whitespace-nowrap">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-800/70">
+                <tbody className="divide-y divide-stone-800/60">
                   {paginatedLedgerDeities.map(deity => {
                     const attrLine = getDeityAttributeLine(deity);
                     const sig = getDeitySignatureText(deity);
                     const tierLabel = deity.divine_rank || getDivineTierCategory(deity);
                     return (
-                      <tr key={deity.id} className="hover:bg-stone-900/60 transition-colors">
-                        <td className="py-2.5 px-4 align-top">
+                      <tr key={deity.id} className="hover:bg-[#191613] transition-colors">
+                        <td className="py-2.5 px-4 align-middle">
                           <button
                             type="button"
                             onClick={() => handleSelectDeityRow(deity, true)}
-                            className={`font-fantasy font-bold text-sm text-left hover:text-amber-300 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                              deity.worship_forbidden ? 'text-rose-300' : 'text-stone-100'
-                            }`}
+                            className="flex items-center gap-2.5 text-left group cursor-pointer"
                           >
-                            {deity.title}
-                          </button>
-                          {sig && (
-                            <div className="text-[11px] font-sans text-stone-400 mt-0.5 max-w-xs truncate">
-                              {sig}
+                            <DeitySymbolCrest deity={deity} size="xs" decorative />
+                            <div className="min-w-0">
+                              <div
+                                className={`font-fantasy font-medium text-[13.5px] group-hover:text-amber-200 transition-colors ${
+                                  deity.worship_forbidden ? 'text-rose-200' : 'text-stone-100'
+                                }`}
+                              >
+                                {deity.title}
+                              </div>
+                              {sig && (
+                                <div className="font-serif italic text-[11.5px] text-stone-400 max-w-xs truncate">
+                                  {sig}
+                                </div>
+                              )}
                             </div>
-                          )}
+                          </button>
                         </td>
-                        <td className="py-2.5 px-4 align-top text-stone-200 whitespace-nowrap">
+                        <td className="py-2.5 px-4 align-middle text-stone-200 whitespace-nowrap">
                           <span>{deity.pantheon || getCampaignDisplayName(deity.campaign_id)}</span>
                           {selectedCampaign === 'all' && (
-                            <div className="text-[11px] text-stone-400">
+                            <div className="text-[11px] font-serif italic text-stone-400">
                               {getCampaignDisplayName(deity.campaign_id)}
                             </div>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 align-top text-stone-300 whitespace-nowrap">
+                        <td className="py-2.5 px-4 align-middle text-stone-300 whitespace-nowrap">
                           <span className="font-mono text-[11px]">{tierLabel}</span>
                         </td>
-                        <td className="py-2.5 px-4 align-top whitespace-nowrap">
+                        <td className="py-2.5 px-4 align-middle whitespace-nowrap">
                           <span
                             className={
                               deity.worship_forbidden
-                                ? 'text-rose-400 font-medium'
+                                ? 'text-rose-300 font-medium'
                                 : 'text-stone-300'
                             }
                           >
                             {deity.alignment || 'Unaligned'}
                           </span>
                         </td>
-                        <td className="py-2.5 px-4 align-top text-stone-300 max-w-xs">
+                        <td className="py-2.5 px-4 align-middle text-stone-300 max-w-xs">
                           <div className="line-clamp-1">{attrLine || '—'}</div>
                           {deity.symbol && (
-                            <div className="text-[11px] text-stone-400 mt-0.5 line-clamp-1">
+                            <div className="font-serif italic text-[11.5px] text-stone-400 mt-0.5 line-clamp-1">
                               {deity.symbol}
                             </div>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 align-top text-right whitespace-nowrap">
+                        <td className="py-2.5 px-4 align-middle text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-3">
                             <button
                               type="button"
                               onClick={() => handleSelectDeityRow(deity, true)}
-                              className="text-xs font-sans text-stone-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+                              className="text-xs font-sans text-stone-300 hover:text-amber-200 underline underline-offset-4 decoration-stone-700 cursor-pointer"
                             >
-                              Quick View
+                              Inspect
                             </button>
                             <button
                               type="button"
                               onClick={() => onSelectEntry(deity.id)}
-                              className="text-xs font-sans font-semibold text-amber-400 hover:text-amber-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+                              className="text-xs font-sans font-medium text-amber-300 hover:text-amber-100 cursor-pointer"
                             >
                               Lore →
                             </button>
@@ -1912,7 +2122,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
             </div>
 
             {totalLedgerPages > 1 && (
-              <div className="px-4 py-3 border-t border-stone-800 flex items-center justify-between gap-3 text-xs font-sans text-stone-400">
+              <div className="px-4 py-3 border-t border-stone-800/80 bg-[#0e0c0a] flex items-center justify-between gap-3 text-xs font-sans text-stone-400">
                 <span className="font-mono tabular-nums">
                   Showing {(ledgerPage - 1) * LEDGER_PAGE_SIZE + 1}–
                   {Math.min(ledgerPage * LEDGER_PAGE_SIZE, sortedLedgerDeities.length)} of{' '}
@@ -1923,7 +2133,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                     type="button"
                     onClick={() => setLedgerPage(p => Math.max(1, p - 1))}
                     disabled={ledgerPage === 1}
-                    className="px-2.5 py-1 rounded-md border border-stone-800 bg-stone-900 text-stone-200 disabled:opacity-40 hover:bg-stone-800 flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400"
+                    className="px-2.5 py-1 rounded-sm border border-stone-800 bg-[#12100e] text-stone-200 disabled:opacity-35 hover:border-stone-700 flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>Prev</span>
@@ -1935,7 +2145,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                     type="button"
                     onClick={() => setLedgerPage(p => Math.min(totalLedgerPages, p + 1))}
                     disabled={ledgerPage === totalLedgerPages}
-                    className="px-2.5 py-1 rounded-md border border-stone-800 bg-stone-900 text-stone-200 disabled:opacity-40 hover:bg-stone-800 flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400"
+                    className="px-2.5 py-1 rounded-sm border border-stone-800 bg-[#12100e] text-stone-200 disabled:opacity-35 hover:border-stone-700 flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                   >
                     <span>Next</span>
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -1947,16 +2157,17 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
         </div>
       )}
 
-      {/* Inspector Modal (Mobile in Directory mode, or any screen in Table/Ledger mode) */}
+      {/* Inspector Modal (Mobile in Directory mode, or any screen in Seals / Table mode) */}
       {mobileInspectorOpen && activeDeity && (
         <div
-          className={`fixed inset-0 z-50 bg-stone-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4 ${
+          className={`fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-4 ${
             viewMode === 'directory' ? 'lg:hidden' : ''
           }`}
           onClick={() => setMobileInspectorOpen(false)}
         >
-          <div className="w-full max-w-xl" onClick={e => e.stopPropagation()}>
+          <div className="w-full max-w-xl folio-enter" onClick={e => e.stopPropagation()}>
             <DeityInspector
+              key={activeDeity.id}
               deity={activeDeity}
               onSelectEntry={id => {
                 setMobileInspectorOpen(false);

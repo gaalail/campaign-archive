@@ -22,46 +22,46 @@ interface PaletteTokens {
 
 const PALETTES: Record<FrameVariant, PaletteTokens> = {
   celestial: {
-    primary: '#fcd34d',
-    secondary: '#7dd3fc',
-    glow: 'rgba(251, 191, 36, 0.24)',
-    bgTint: 'bg-stone-950/90',
-    borderTint: 'border-amber-500/35'
+    primary: '#e5c171',
+    secondary: '#a3c4d6',
+    glow: 'rgba(229, 193, 113, 0.17)',
+    bgTint: 'bg-[#110f0c]',
+    borderTint: 'border-amber-600/35'
   },
   infernal: {
-    primary: '#fb7185',
-    secondary: '#f59e0b',
-    glow: 'rgba(225, 29, 72, 0.24)',
-    bgTint: 'bg-stone-950/90',
-    borderTint: 'border-rose-800/50'
+    primary: '#d47a84',
+    secondary: '#d49b57',
+    glow: 'rgba(190, 62, 78, 0.18)',
+    bgTint: 'bg-[#120c0d]',
+    borderTint: 'border-rose-900/60'
   },
   cataclysm: {
-    primary: '#f43f5e',
-    secondary: '#fca5a5',
-    glow: 'rgba(190, 18, 60, 0.30)',
-    bgTint: 'bg-stone-950',
-    borderTint: 'border-rose-700/60'
+    primary: '#cf6472',
+    secondary: '#dfb1b6',
+    glow: 'rgba(175, 42, 62, 0.22)',
+    bgTint: 'bg-[#100a0b]',
+    borderTint: 'border-rose-800/65'
   },
   sylvan: {
-    primary: '#6ee7b7',
-    secondary: '#fcd34d',
-    glow: 'rgba(16, 185, 129, 0.22)',
-    bgTint: 'bg-stone-950/90',
-    borderTint: 'border-emerald-700/45'
+    primary: '#8eb8a8',
+    secondary: '#d9bd78',
+    glow: 'rgba(110, 165, 145, 0.16)',
+    bgTint: 'bg-[#0e110f]',
+    borderTint: 'border-emerald-900/60'
   },
   nocturne: {
-    primary: '#c4b5fd',
-    secondary: '#fda4af',
-    glow: 'rgba(139, 92, 246, 0.22)',
-    bgTint: 'bg-stone-950/95',
-    borderTint: 'border-violet-800/45'
+    primary: '#b9afd4',
+    secondary: '#cca7b0',
+    glow: 'rgba(139, 122, 184, 0.16)',
+    bgTint: 'bg-[#100e13]',
+    borderTint: 'border-violet-900/55'
   },
   sacred: {
-    primary: '#fbbf24',
-    secondary: '#fed7aa',
-    glow: 'rgba(217, 119, 6, 0.22)',
-    bgTint: 'bg-stone-950/90',
-    borderTint: 'border-amber-700/45'
+    primary: '#dfb76b',
+    secondary: '#e2cfa9',
+    glow: 'rgba(212, 165, 84, 0.16)',
+    bgTint: 'bg-[#120f0c]',
+    borderTint: 'border-amber-800/45'
   }
 };
 
@@ -438,7 +438,7 @@ export const DeitySymbolCrest: React.FC<DeitySymbolCrestProps> = ({
 
   return (
     <div
-      className={`relative shrink-0 rounded-full border ${palette.borderTint} ${palette.bgTint} flex items-center justify-center overflow-hidden ${SIZE_CLASSES[size]} ${className}`}
+      className={`relative shrink-0 rounded-full border ${palette.borderTint} ${palette.bgTint} shadow-[inset_0_1px_2px_rgba(255,244,214,0.09),inset_0_-3px_8px_rgba(0,0,0,0.72)] flex items-center justify-center overflow-hidden ${SIZE_CLASSES[size]} ${className}`}
       title={deity.symbol ? `Holy Symbol: ${deity.symbol}` : `${deity.title} Sacred Seal`}
     >
       <svg

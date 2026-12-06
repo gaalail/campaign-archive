@@ -1520,55 +1520,55 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           if (entry.worshippers) infoCells.push({ label: 'Worshippers', value: entry.worshippers });
 
           return (
-            <div className={`bg-stone-950/90 border rounded-xl p-5 space-y-4 ${entry.worship_forbidden ? 'border-rose-900/60' : 'border-amber-900/50'}`}>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4 min-w-0">
+            <div className={`rounded-md border overflow-hidden bg-[#0e0c0a] ${entry.worship_forbidden ? 'border-rose-900/70' : 'border-stone-800/90'}`}>
+              <div className="p-6 flex flex-col sm:flex-row sm:items-center gap-5">
+                <div className="relative flex items-center justify-center shrink-0">
                   <DeitySymbolCrest deity={entry} size="lg" />
-                  <div className="min-w-0 space-y-1">
-                    <div className="font-fantasy text-lg sm:text-xl font-bold text-amber-200 tracking-wide truncate">
-                      {entry.pantheon || getCampaignDisplayName(entry.campaign_id)}
-                    </div>
-                    {entry.symbol && (
-                      <p className="text-xs font-serif italic text-stone-300 leading-snug max-w-xl">
-                        <span className="not-italic font-sans font-semibold text-amber-400/90 mr-1.5">
-                          Holy Symbol:
-                        </span>
-                        {entry.symbol}
-                      </p>
+                </div>
+                <div className="min-w-0 space-y-1.5">
+                  <div className="font-fantasy text-lg sm:text-xl font-medium text-stone-100 tracking-wide truncate">
+                    {entry.pantheon || getCampaignDisplayName(entry.campaign_id)}
+                  </div>
+                  {entry.symbol && (
+                    <p className="text-sm font-serif italic text-stone-300 leading-snug max-w-2xl">
+                      <span className="not-italic font-sans text-xs text-stone-400 mr-1.5">
+                        Holy Symbol:
+                      </span>
+                      {entry.symbol}
+                    </p>
+                  )}
+                  <div className="text-xs font-sans text-stone-400 flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+                    <span className="text-stone-200">{entry.alignment || 'Unaligned'}</span>
+                    {entry.campaign_id === 'ra-golvek' && (
+                      <>
+                        <span aria-hidden="true" className="text-stone-600">·</span>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate('campaigns/ra-golvek/rules/Divine Portfolios and Mythic Rank')}
+                          className="text-cyan-300/90 hover:text-cyan-200 underline underline-offset-4 decoration-cyan-500/35 cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          Portfolios &amp; mythic rules
+                        </button>
+                      </>
                     )}
-                    <div className="text-xs font-sans text-stone-300 flex flex-wrap items-center gap-2 pt-0.5">
-                      <span>{entry.alignment || 'Unaligned'}</span>
-                      {entry.campaign_id === 'ra-golvek' && (
-                        <>
-                          <span aria-hidden="true" className="text-stone-400">·</span>
-                          <button
-                            onClick={() => onNavigate('campaigns/ra-golvek/rules/Divine Portfolios and Mythic Rank')}
-                            className="text-cyan-300 hover:text-cyan-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
-                          >
-                            Divine Portfolios &amp; Mythic Rules
-                          </button>
-                        </>
-                      )}
-                      {entry.campaign_id && (
-                        <>
-                          <span aria-hidden="true" className="text-stone-400">·</span>
-                          <button
-                            onClick={() => onNavigate(`campaigns/${entry.campaign_id}/pantheon/index`)}
-                            className="text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
-                          >
-                            All {getCampaignDisplayName(entry.campaign_id)} Powers
-                          </button>
-                        </>
-                      )}
-                    </div>
+                    {entry.campaign_id && (
+                      <>
+                        <span aria-hidden="true" className="text-stone-600">·</span>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(`campaigns/${entry.campaign_id}/pantheon/index`)}
+                          className="text-amber-300/90 hover:text-amber-200 underline underline-offset-4 decoration-amber-500/35 cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          All {getCampaignDisplayName(entry.campaign_id)} powers
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
 
-              <TaperedRule variant={entry.worship_forbidden ? 'crimson' : 'amber'} />
-
               {entry.worship_forbidden && (
-                <div className="rounded-lg border border-rose-900/60 bg-rose-950/30 px-3.5 py-2.5 flex items-center gap-2 text-xs font-sans text-rose-200">
+                <div className="border-t border-rose-900/70 bg-[#170d0f] px-6 py-3 flex items-center gap-2.5 text-xs font-sans text-rose-200">
                   <ForbiddenSigil className="w-4 h-4 text-rose-400 shrink-0" />
                   <span>
                     <strong className="font-semibold text-rose-100">Forbidden Worship:</strong> Cataclysms belong to no Pantheon, and venerating them is outlawed across most mortal lands.
@@ -1577,13 +1577,13 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               )}
 
               {infoCells.length > 0 && (
-                <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-sans">
+                <dl className="border-t border-stone-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-stone-800/55 text-xs font-sans">
                   {infoCells.map(cell => (
-                    <div key={cell.label} className="bg-stone-900/70 p-3 rounded-lg border border-stone-800 space-y-1">
-                      <dt className="text-amber-400/90 uppercase tracking-widest font-sans font-bold text-[10px]">
+                    <div key={cell.label} className="bg-[#12100e] px-4 py-3.5 space-y-1">
+                      <dt className="text-stone-400 text-[11px]">
                         {cell.label}
                       </dt>
-                      <dd className={cell.highlight ? 'text-amber-200 font-medium leading-snug' : 'text-stone-200 leading-snug'}>
+                      <dd className={cell.highlight ? 'text-amber-200/95 font-medium leading-snug' : 'text-stone-200 leading-snug'}>
                         {cell.value}
                       </dd>
                     </div>
@@ -1592,33 +1592,32 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               )}
 
               {entry.recommended_oaths && entry.recommended_oaths.length > 0 && (
-                <div className="pt-3 border-t border-stone-800/80 flex flex-wrap items-center gap-2 text-xs font-sans">
-                  <span className="text-stone-400 uppercase tracking-wider font-bold text-[11px]">
+                <div className="px-6 py-3.5 border-t border-stone-800/80 bg-[#0f0d0b] flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-xs font-sans">
+                  <span className="text-stone-400 mr-1">
                     Aligned Domains &amp; Oaths:
                   </span>
-                  {entry.recommended_oaths.map(oath => {
+                  {entry.recommended_oaths.map((oath, idx) => {
                     const target = resolveDeityOathEntry(oath);
-                    if (target) {
-                      return (
-                        <button
-                          key={oath}
-                          onClick={() => onNavigate(target.id)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/60 text-amber-200 hover:text-amber-100 transition-colors text-xs cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
-                        >
-                          <span>{target.title}</span>
-                          {target.parentClass && (
-                            <span className="text-[10px] text-stone-400 font-mono">{target.parentClass}</span>
-                          )}
-                        </button>
-                      );
-                    }
                     return (
-                      <span
-                        key={oath}
-                        className="px-2.5 py-1 rounded-lg bg-stone-900/60 border border-stone-800 text-stone-300 text-xs"
-                      >
-                        {oath}
-                      </span>
+                      <React.Fragment key={oath}>
+                        {idx > 0 && <span aria-hidden="true" className="text-stone-600">·</span>}
+                        {target ? (
+                          <button
+                            type="button"
+                            onClick={() => onNavigate(target.id)}
+                            className="inline-flex items-baseline gap-1 text-amber-200/95 hover:text-amber-100 underline underline-offset-4 decoration-amber-500/35 hover:decoration-amber-400 transition-colors cursor-pointer"
+                          >
+                            <span>{target.title}</span>
+                            {target.parentClass && (
+                              <span className="text-[10px] text-stone-400 font-mono no-underline">
+                                ({target.parentClass})
+                              </span>
+                            )}
+                          </button>
+                        ) : (
+                          <span className="text-stone-300">{oath}</span>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </div>
