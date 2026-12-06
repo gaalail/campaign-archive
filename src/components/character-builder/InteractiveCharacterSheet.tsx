@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { CharacterState, AbilityKey, ABILITY_LABELS, ALL_SKILLS, CustomAttack } from './types';
 import { ArchiveEntry } from '../../types/archive';
 import { archiveDb, getCampaignDisplayName, getRarityColor, getSubclassTerminology } from '../../utils/archiveUtils';
@@ -29,13 +29,17 @@ import {
   Backpack,
   BookmarkPlus,
   ShieldAlert,
+  Camera,
+  Link2,
+  Check,
   X
 } from 'lucide-react';
 import { D20GothicIcon, CrossedSwords, DragonShield, ArcaneSigil, SpellTome } from '../GothicIcons';
 import { DeitySymbolCrest } from '../DeitySymbolCrest';
 import { DeityBackdropLayer, EngravedMotifSvg, resolveDeityAtmosphere } from '../DeityBackdrop';
 import { resolveHeroFrontispiece } from './builderAtmosphere';
-import { PrintableCharacterSheet } from './PrintableCharacterSheet';
+import { PrintableCharacterSheet, PrintSheetEdition } from './PrintableCharacterSheet';
+import { useCharacterPortrait, compressImageFile } from '../../utils/mediaStorageUtils';
 
 interface InteractiveCharacterSheetProps {
   state: CharacterState;
@@ -137,6 +141,96 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
   const [showJsonMenu, setShowJsonMenu] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Character portrait cameo (stored locally in browser localStorage) & Print Preview
+  const { portraitSrc, savePortrait, removePortrait } = useCharacterPortrait(state.id, state.name);
+  const userPickedEditionRef = useRef(false);
+  const [printEdition, setPrintEdition] = useState<PrintSheetEdition>(() =>
+    state.campaignId === 'curse-of-strahd' ? 'crimson' : 'parchment'
+  );
+  const [showPrintPortrait, setShowPrintPortrait] = useState(true);
+  const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
+  const [portraitDialogOpen, setPortraitDialogOpen] = useState(false);
+  const [portraitUrlInput, setPortraitUrlInput] = useState('');
+  const [portraitError, setPortraitError] = useState<string | null>(null);
+  const [portraitBusy, setPortraitBusy] = useState(false);
+  const portraitFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!userPickedEditionRef.current) {
+      setPrintEdition(state.campaignId === 'curse-of-strahd' ? 'crimson' : 'parchment');
+    }
+  }, [state.campaignId]);
+
+  useEffect(() => {
+    if (!printPreviewOpen && !portraitDialogOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (portraitDialogOpen) {
+          setPortraitDialogOpen(false);
+        } else if (printPreviewOpen) {
+          setPrintPreviewOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [printPreviewOpen, portraitDialogOpen]);
+
+  const heroInitials = useMemo(() => {
+    const clean = (state.name || '').trim();
+    if (!clean) return selectedClass?.title?.slice(0, 2).toUpperCase() || 'PC';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }, [state.name, selectedClass?.title]);
+
+  const openPortraitDialog = () => {
+    setPortraitError(null);
+    setPortraitUrlInput(portraitSrc && /^https?:\/\//i.test(portraitSrc) ? portraitSrc : '');
+    setPortraitDialogOpen(true);
+  };
+
+  const handlePortraitFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPortraitError(null);
+    setPortraitBusy(true);
+    try {
+      const compressed = await compressImageFile(file, {
+        maxWidth: 600,
+        maxHeight: 750,
+        quality: 0.85
+      });
+      const res = savePortrait(compressed);
+      if (!res.ok) {
+        setPortraitError(res.error || 'Could not save portrait.');
+      } else {
+        setPortraitDialogOpen(false);
+      }
+    } catch (err) {
+      setPortraitError(err instanceof Error ? err.message : 'Could not process image file.');
+    } finally {
+      setPortraitBusy(false);
+    }
+  };
+
+  const handlePortraitUrlSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPortraitError(null);
+    const trimmed = portraitUrlInput.trim();
+    if (!trimmed) {
+      setPortraitError('Paste an https:// image link or choose a file above.');
+      return;
+    }
+    const res = savePortrait(trimmed);
+    if (!res.ok) {
+      setPortraitError(res.error || 'Invalid image URL.');
+    } else {
+      setPortraitDialogOpen(false);
+    }
+  };
 
   // Live table combat trackers: exact HP delta, active concentration, death saves
   const [exactHpAmount, setExactHpAmount] = useState('');
@@ -805,6 +899,9 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
         equippedMagicItems={equippedMagicItems}
         derived={derived}
         allAttacks={allAttacks}
+        portraitSrc={portraitSrc}
+        showPortrait={showPrintPortrait}
+        edition={printEdition}
       />
       <div className="space-y-6 print:hidden">
       
@@ -837,8 +934,46 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
         })()}
 
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-stone-800/80 pb-5">
-          {/* Identity fields */}
-          <div className="space-y-2 flex-1 min-w-0 drop-shadow-[0_1px_5px_rgba(0,0,0,0.88)]">
+          {/* Portrait Cameo + Identity fields */}
+          <div className="flex items-start gap-4 flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={openPortraitDialog}
+              className="group relative w-20 h-24 sm:w-24 sm:h-[112px] shrink-0 rounded-xs border border-stone-700/90 hover:border-amber-400/85 bg-[#0d0b09] overflow-hidden shadow-lg transition-colors cursor-pointer print:hidden"
+              title={portraitSrc ? 'Change or remove character portrait' : 'Add character portrait'}
+              aria-label={portraitSrc ? 'Change character portrait' : 'Add character portrait'}
+            >
+              {portraitSrc ? (
+                <>
+                  <img
+                    src={portraitSrc}
+                    alt={`${state.name || 'Character'} portrait`}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover object-top"
+                  />
+                  <span className="absolute inset-x-0 bottom-0 py-1 bg-[#0b0908]/85 border-t border-stone-700/80 text-[10px] font-sans tracking-wide text-amber-200 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1">
+                    <Camera className="w-2.5 h-2.5" />
+                    Edit
+                  </span>
+                </>
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-1 p-1.5 bg-[#0e0c0a] relative">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-1 border border-dashed border-stone-700/80 group-hover:border-amber-500/50 transition-colors"
+                  />
+                  <span className="font-fantasy text-xl sm:text-2xl tracking-wider text-stone-400 group-hover:text-amber-200 transition-colors leading-none">
+                    {heroInitials}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[9px] font-sans uppercase tracking-[0.12em] text-stone-500 group-hover:text-amber-300/90 transition-colors">
+                    <Camera className="w-2.5 h-2.5" />
+                    Portrait
+                  </span>
+                </div>
+              )}
+            </button>
+
+            <div className="space-y-2 flex-1 min-w-0 drop-shadow-[0_1px_5px_rgba(0,0,0,0.88)]">
             <div className="flex items-center gap-2 text-[11px] font-sans text-stone-400 print:hidden">
               <span className="text-amber-300/90 tracking-[0.12em]">Character Dossier</span>
               <span aria-hidden="true" className="text-stone-600">·</span>
@@ -921,15 +1056,16 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
                 className="bg-[#0e0c0a]/85 px-2 py-0.5 rounded-xs text-[11px] font-mono text-stone-200 border border-stone-700/80 w-28 text-center focus:outline-none focus:border-amber-400"
               />
             </div>
+            </div>
           </div>
 
           {/* Action Tools */}
           <div className="flex flex-wrap items-center gap-1.5 shrink-0 print:hidden">
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => setPrintPreviewOpen(true)}
               className="px-3.5 py-2 rounded-sm bg-amber-400 text-stone-950 hover:bg-amber-300 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title="Print character sheet or Save as PDF"
+              title="Preview archival folio and print or save as PDF"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print / PDF</span>
@@ -2622,6 +2758,265 @@ export const InteractiveCharacterSheet: React.FC<InteractiveCharacterSheetProps>
               >
                 Reset Everything
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Character Portrait Modal */}
+      {portraitDialogOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Character Portrait Cameo"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPortraitDialogOpen(false);
+          }}
+        >
+          <div className="bg-[#12100e] border border-stone-700/90 rounded-sm max-w-md w-full shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-stone-800 bg-[#0d0b09]">
+              <div>
+                <p className="text-[10px] font-sans uppercase tracking-[0.14em] text-amber-300/85">
+                  Character Cameo
+                </p>
+                <h4 className="font-fantasy text-base font-medium text-stone-100">
+                  Attach Portrait Artwork
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPortraitDialogOpen(false)}
+                className="p-1.5 text-stone-400 hover:text-stone-100 cursor-pointer"
+                aria-label="Close portrait dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="flex items-start gap-4">
+                <div className="w-24 h-28 shrink-0 rounded-xs border border-stone-700 bg-[#0b0908] overflow-hidden flex items-center justify-center">
+                  {portraitSrc ? (
+                    <img
+                      src={portraitSrc}
+                      alt="Current portrait preview"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    <span className="font-fantasy text-2xl text-stone-500 tracking-wider">
+                      {heroInitials}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex-1 space-y-2.5 text-xs font-sans">
+                  <p className="text-stone-300 leading-relaxed font-serif text-sm">
+                    Appears on the live character dossier and inside the engraved cameo frame of your printed PDF folio.
+                  </p>
+                  <input
+                    ref={portraitFileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={handlePortraitFileChange}
+                    className="hidden"
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={portraitBusy}
+                      onClick={() => portraitFileInputRef.current?.click()}
+                      className="px-3 py-2 rounded-xs bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-stone-950 font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{portraitBusy ? 'Processing…' : 'Upload Image'}</span>
+                    </button>
+                    {portraitSrc && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          removePortrait();
+                          setPortraitUrlInput('');
+                          setPortraitError(null);
+                        }}
+                        className="px-2.5 py-2 rounded-xs bg-[#0d0b09] hover:bg-rose-950/50 border border-stone-700 hover:border-rose-700/70 text-stone-300 hover:text-rose-200 text-xs inline-flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-stone-500">
+                    PNG, JPG, or WebP · auto-sized for fast printing.
+                  </p>
+                </div>
+              </div>
+
+              <div className="border-t border-stone-800/80 pt-4">
+                <form onSubmit={handlePortraitUrlSubmit} className="space-y-2">
+                  <label className="flex items-center gap-1.5 text-[11px] font-sans uppercase tracking-[0.1em] text-stone-400">
+                    <Link2 className="w-3 h-3 text-amber-400/80" />
+                    <span>Or Paste Hosted Image URL</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      value={portraitUrlInput}
+                      onChange={(e) => setPortraitUrlInput(e.target.value)}
+                      placeholder="https://example.com/character-portrait.jpg"
+                      className="flex-1 min-w-0 bg-[#0b0908] border border-stone-700/90 focus:border-amber-400 rounded-xs px-3 py-2 text-xs font-sans text-stone-100 placeholder-stone-500 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3.5 py-2 rounded-xs bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-100 text-xs font-sans font-medium cursor-pointer shrink-0 transition-colors"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              {portraitError && (
+                <p className="text-xs font-sans text-rose-300 bg-rose-950/40 border border-rose-800/60 rounded-xs px-3 py-2">
+                  {portraitError}
+                </p>
+              )}
+
+              <p className="text-[11px] font-sans text-stone-500 leading-relaxed border-t border-stone-800/70 pt-3">
+                Saved locally in this browser so shareable character URLs stay compact.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Live Archival Print / PDF Preview Modal */}
+      {printPreviewOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex flex-col bg-[#090807]/95 backdrop-blur-xs print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Archival Character Sheet Print Preview"
+        >
+          {/* Sticky Edition Toolbar */}
+          <div className="shrink-0 border-b border-stone-800 bg-[#110f0d] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Printer className="w-4 h-4 text-amber-400 shrink-0" />
+              <div className="min-w-0">
+                <h4 className="font-fantasy text-sm sm:text-base font-medium text-stone-100 truncate">
+                  Archival Folio Print Preview
+                </h4>
+                <p className="text-[11px] font-sans text-stone-400 hidden sm:block">
+                  Two-page engraved monograph · Enable &ldquo;Background graphics&rdquo; in your PDF dialog for full parchment tone.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Edition Switcher */}
+              <div
+                className="inline-flex items-center bg-[#0a0908] border border-stone-800 rounded-xs p-0.5 text-xs font-sans"
+                role="group"
+                aria-label="Print sheet edition"
+              >
+                {(
+                  [
+                    { id: 'parchment', label: 'Parchment', swatch: 'bg-[#f4ecdc] border-[#b48a4e]' },
+                    { id: 'ivory', label: 'Ivory (Ink-Saver)', swatch: 'bg-white border-stone-400' },
+                    { id: 'crimson', label: 'Crimson', swatch: 'bg-[#f6eeee] border-[#7f1d1d]' }
+                  ] as const
+                ).map((opt) => {
+                  const active = printEdition === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        userPickedEditionRef.current = true;
+                        setPrintEdition(opt.id);
+                      }}
+                      className={`px-2.5 py-1.5 rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-amber-400/20 text-amber-200 font-semibold border border-amber-500/50'
+                          : 'text-stone-400 hover:text-stone-200 border border-transparent'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`w-2.5 h-2.5 rounded-xs border ${opt.swatch}`}
+                      />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Portrait Cameo Toggle */}
+              <button
+                type="button"
+                onClick={() => setShowPrintPortrait((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-xs border text-xs font-sans inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  showPrintPortrait
+                    ? 'bg-stone-900 border-stone-600 text-stone-100'
+                    : 'bg-[#0a0908] border-stone-800 text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                {showPrintPortrait && <Check className="w-3 h-3 text-amber-400" />}
+                <span>Portrait Cameo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={openPortraitDialog}
+                className="px-2.5 py-1.5 rounded-xs bg-[#0a0908] hover:bg-stone-900 border border-stone-700 text-stone-200 text-xs font-sans inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Camera className="w-3.5 h-3.5 text-amber-300" />
+                <span>{portraitSrc ? 'Change Portrait' : 'Add Portrait'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3.5 py-1.5 rounded-xs bg-amber-400 hover:bg-amber-300 text-stone-950 font-semibold text-xs font-sans inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print / Save PDF</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPrintPreviewOpen(false)}
+                className="p-1.5 rounded-xs border border-stone-800 hover:border-stone-600 text-stone-300 hover:text-stone-50 cursor-pointer"
+                aria-label="Close print preview"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Scrollable Monograph Canvas */}
+          <div className="flex-1 overflow-auto p-4 sm:p-8 bg-[#0b0908]">
+            <div className="mx-auto max-w-[8.5in] space-y-6">
+              <PrintableCharacterSheet
+                state={state}
+                selectedRace={selectedRace}
+                selectedClass={selectedClass}
+                selectedSubclass={selectedSubclass}
+                selectedBackground={selectedBackground}
+                selectedFeats={selectedFeats}
+                selectedFightingStyle={selectedFightingStyle}
+                selectedClassOptions={selectedClassOptions}
+                selectedSpells={selectedSpells}
+                selectedDeity={selectedDeity}
+                equippedMagicItems={equippedMagicItems}
+                derived={derived}
+                allAttacks={allAttacks}
+                portraitSrc={portraitSrc}
+                showPortrait={showPrintPortrait}
+                edition={printEdition}
+                previewMode
+              />
             </div>
           </div>
         </div>
