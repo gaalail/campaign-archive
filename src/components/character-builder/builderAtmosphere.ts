@@ -1013,8 +1013,440 @@ export function resolveSubclassAtmosphere(
   };
 }
 
+export function resolveCreatureAtmosphere(entry?: ArchiveEntry | null): CardAtmosphere {
+  if (!entry) {
+    return hydrate({
+      plateKey: 'bestiaryMenagerie',
+      objectPos: 'object-[78%_44%]',
+      heroPos: 'object-[80%_46%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-rose-950/32 via-stone-950/20 to-transparent',
+      selectedRingClass: 'ring-rose-400/65',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#211214] via-[#130c0d] to-[#0a0808]',
+      disciplineLabel: 'Bestiary Specimen'
+    });
+  }
+
+  const title = (entry.title || '').toLowerCase();
+  const type = String(entry.monster_type || entry.frontmatter?.type || '').toLowerCase();
+  const isCompanion =
+    entry.creature_role === 'familiar' ||
+    entry.creature_role === 'companion' ||
+    entry.creature_role === 'summon' ||
+    entry.id.includes('/familiars/');
+
+  // Bespoke 1-to-1 monster plates
+  if (title.includes('strahd von zarovich')) {
+    return hydrate({
+      plateKey: 'barovia',
+      objectPos: 'object-[68%_34%]',
+      heroPos: 'object-[70%_36%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-rose-950/38 via-stone-950/24 to-transparent',
+      selectedRingClass: 'ring-rose-400/75',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#281116] via-[#150b0e] to-[#0a0708]',
+      disciplineLabel: 'Darklord of Barovia'
+    });
+  }
+  if (title.includes('vampire spawn')) {
+    return hydrate({
+      plateKey: 'bestiaryMenagerie',
+      objectPos: 'object-[82%_36%]',
+      heroPos: 'object-[82%_38%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-rose-950/35 via-stone-950/20 to-transparent',
+      selectedRingClass: 'ring-rose-400/70',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#251215] via-[#140c0e] to-[#0a0808]',
+      disciplineLabel: 'Nocturnal Predator'
+    });
+  }
+  if (title.includes('werewolf')) {
+    return hydrate({
+      plateKey: 'deityNocturne',
+      objectPos: 'object-[60%_28%]',
+      heroPos: 'object-[62%_30%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-rose-950/28 via-stone-950/22 to-transparent',
+      selectedRingClass: 'ring-rose-400/70',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#1d151b] via-[#110e12] to-[#0a090b]',
+      disciplineLabel: 'Svalich Lycanthrope'
+    });
+  }
+  if (title.includes('dire wolf')) {
+    return hydrate({
+      plateKey: 'deityNocturne',
+      objectPos: 'object-[42%_42%]',
+      heroPos: 'object-[46%_40%]',
+      flipped: true,
+      washClass: 'bg-gradient-to-br from-rose-950/24 via-amber-950/18 to-transparent',
+      selectedRingClass: 'ring-rose-400/65',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#1b1718] via-[#110f10] to-[#0a0909]',
+      disciplineLabel: 'Pack Hunter'
+    });
+  }
+  if (title.includes('barovian witch')) {
+    return hydrate({
+      plateKey: 'bestiaryFamiliar',
+      objectPos: 'object-[78%_44%]',
+      heroPos: 'object-[80%_44%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-rose-950/26 via-violet-950/24 to-transparent',
+      selectedRingClass: 'ring-rose-400/65',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#201420] via-[#130d13] to-[#0a080a]',
+      disciplineLabel: 'Coven Caster'
+    });
+  }
+  if (title === 'shadow' || title.includes('shadow ')) {
+    return hydrate({
+      plateKey: 'classShadow',
+      objectPos: 'object-[56%_40%]',
+      heroPos: 'object-[58%_40%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-stone-950/38 via-rose-950/22 to-transparent',
+      selectedRingClass: 'ring-rose-400/65',
+      accentTextClass: 'text-stone-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#18161a] via-[#0f0e11] to-[#080809]',
+      disciplineLabel: 'Incorporeal Shade'
+    });
+  }
+  if (title.includes('zombie')) {
+    return hydrate({
+      plateKey: 'deityAbyssal',
+      objectPos: 'object-[54%_38%]',
+      heroPos: 'object-[56%_38%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-rose-950/34 via-stone-950/22 to-transparent',
+      selectedRingClass: 'ring-rose-400/65',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#221315] via-[#130c0d] to-[#0a0808]',
+      disciplineLabel: 'Barovian Undead'
+    });
+  }
+  if (title.includes('sahuagin')) {
+    return hydrate({
+      plateKey: 'deityTempest',
+      objectPos: 'object-[64%_46%]',
+      heroPos: 'object-[66%_46%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-cyan-950/30 via-stone-950/20 to-transparent',
+      selectedRingClass: 'ring-cyan-400/65',
+      accentTextClass: 'text-cyan-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#131f24] via-[#0d1417] to-[#080b0d]',
+      disciplineLabel: 'Abyssal Warlord'
+    });
+  }
+  if (title.includes('sea hag')) {
+    return hydrate({
+      plateKey: 'deityTempest',
+      objectPos: 'object-[44%_56%]',
+      heroPos: 'object-[46%_54%]',
+      flipped: true,
+      washClass: 'bg-gradient-to-br from-cyan-950/26 via-violet-950/20 to-transparent',
+      selectedRingClass: 'ring-cyan-400/60',
+      accentTextClass: 'text-cyan-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#141d22] via-[#0e1317] to-[#080a0c]',
+      disciplineLabel: 'Brine-Pool Crone'
+    });
+  }
+  if (title.includes('treant')) {
+    return hydrate({
+      plateKey: 'deitySylvan',
+      objectPos: 'object-[52%_38%]',
+      heroPos: 'object-[54%_40%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-amber-900/22 via-cyan-950/18 to-transparent',
+      selectedRingClass: 'ring-amber-400/65',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#191f18] via-[#101410] to-[#090b09]',
+      disciplineLabel: 'Elder Guardian'
+    });
+  }
+  if (title.includes('owlbear')) {
+    return hydrate({
+      plateKey: 'vyrun',
+      objectPos: 'object-[64%_42%]',
+      heroPos: 'object-[66%_44%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-amber-900/24 via-stone-950/20 to-transparent',
+      selectedRingClass: 'ring-amber-400/65',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#1d1c16] via-[#12110e] to-[#0a0a08]',
+      disciplineLabel: 'Frontier Apex'
+    });
+  }
+
+  // Bespoke Hexbound familiars
+  if (title.includes('etherfire cat')) {
+    return hydrate({
+      plateKey: 'bestiaryFamiliar',
+      objectPos: 'object-[82%_54%]',
+      heroPos: 'object-[80%_52%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-violet-950/32 via-cyan-950/22 to-transparent',
+      selectedRingClass: 'ring-violet-400/70',
+      accentTextClass: 'text-violet-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#1c1626] via-[#110e17] to-[#09080c]',
+      disciplineLabel: 'Spectral Hearthkin'
+    });
+  }
+  if (title.includes('one-eyed raven')) {
+    return hydrate({
+      plateKey: 'bestiaryFamiliar',
+      objectPos: 'object-[70%_38%]',
+      heroPos: 'object-[72%_38%]',
+      flipped: true,
+      washClass: 'bg-gradient-to-br from-violet-950/28 via-amber-950/20 to-transparent',
+      selectedRingClass: 'ring-violet-400/65',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#1c1721] via-[#120f15] to-[#0a080b]',
+      disciplineLabel: 'Gilded Augur'
+    });
+  }
+  if (title.includes('dog remnant')) {
+    return hydrate({
+      plateKey: 'deityNocturne',
+      objectPos: 'object-[56%_36%]',
+      heroPos: 'object-[58%_36%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-violet-950/28 via-stone-950/22 to-transparent',
+      selectedRingClass: 'ring-violet-400/65',
+      accentTextClass: 'text-violet-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#191622] via-[#100e15] to-[#09080c]',
+      disciplineLabel: 'Ethereal Hound'
+    });
+  }
+  if (title.includes('incipient')) {
+    return hydrate({
+      plateKey: 'classArcane',
+      objectPos: 'object-[64%_42%]',
+      heroPos: 'object-[66%_42%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-violet-950/32 via-cyan-950/18 to-transparent',
+      selectedRingClass: 'ring-violet-400/70',
+      accentTextClass: 'text-violet-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#171826] via-[#0f101a] to-[#09090e]',
+      disciplineLabel: 'Unfinished Spirit'
+    });
+  }
+  if (title.includes('jackalope')) {
+    return hydrate({
+      plateKey: 'backgroundHearth',
+      objectPos: 'object-[70%_54%]',
+      heroPos: 'object-[72%_52%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-amber-900/20 via-violet-950/18 to-transparent',
+      selectedRingClass: 'ring-violet-400/60',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#211914] via-[#130f0c] to-[#0a0908]',
+      disciplineLabel: 'Hearthland Beast'
+    });
+  }
+  if (title.includes('weather fish')) {
+    return hydrate({
+      plateKey: 'deityTempest',
+      objectPos: 'object-[58%_50%]',
+      heroPos: 'object-[60%_50%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-cyan-950/28 via-violet-950/20 to-transparent',
+      selectedRingClass: 'ring-cyan-400/65',
+      accentTextClass: 'text-cyan-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#141e25] via-[#0d1318] to-[#080a0d]',
+      disciplineLabel: 'Tide-Glass Omen'
+    });
+  }
+
+  // Type-based resolution covering all 12 Alternate Warlock familiars & any future specimens
+  if (type.includes('aberration')) {
+    return hydrate({
+      plateKey: 'deityAbyssal',
+      objectPos: 'object-[52%_34%]',
+      heroPos: 'object-[54%_34%]',
+      flipped: true,
+      washClass: 'bg-gradient-to-br from-violet-950/34 via-rose-950/18 to-transparent',
+      selectedRingClass: 'ring-violet-400/70',
+      accentTextClass: 'text-violet-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#201324] via-[#130c16] to-[#0a080b]',
+      disciplineLabel: isCompanion ? 'Eldritch Familiar' : 'Aberration'
+    });
+  }
+  if (type.includes('celestial')) {
+    return hydrate({
+      plateKey: 'deityCelestial',
+      objectPos: 'object-[56%_36%]',
+      heroPos: 'object-[56%_36%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-amber-700/20 via-violet-950/16 to-transparent',
+      selectedRingClass: 'ring-amber-300/70',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#241e14] via-[#14110c] to-[#0b0a08]',
+      disciplineLabel: isCompanion ? 'Celestial Emissary' : 'Celestial'
+    });
+  }
+  if (type.includes('dragon')) {
+    return hydrate({
+      plateKey: 'deityInfernal',
+      objectPos: 'object-[50%_46%]',
+      heroPos: 'object-[52%_46%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-amber-800/24 via-rose-950/22 to-transparent',
+      selectedRingClass: 'ring-amber-400/70',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#261510] via-[#150e0b] to-[#0b0807]',
+      disciplineLabel: isCompanion ? 'Draconic Brood' : 'Dragon'
+    });
+  }
+  if (type.includes('fiend')) {
+    return hydrate({
+      plateKey: 'deityInfernal',
+      objectPos: 'object-[44%_56%]',
+      heroPos: 'object-[46%_54%]',
+      flipped: true,
+      washClass: 'bg-gradient-to-br from-rose-950/34 via-amber-950/18 to-transparent',
+      selectedRingClass: 'ring-rose-400/70',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#281212] via-[#150c0c] to-[#0b0808]',
+      disciplineLabel: isCompanion ? 'Infernal Pact Form' : 'Fiend'
+    });
+  }
+  if (type.includes('fey')) {
+    return hydrate({
+      plateKey: 'deitySylvan',
+      objectPos: 'object-[46%_38%]',
+      heroPos: 'object-[48%_38%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-violet-950/24 via-cyan-950/18 to-transparent',
+      selectedRingClass: 'ring-violet-400/65',
+      accentTextClass: 'text-violet-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#191d1d] via-[#101313] to-[#090a0a]',
+      disciplineLabel: isCompanion ? 'Fey Sprite' : 'Fey Creature'
+    });
+  }
+  if (type.includes('plant')) {
+    return hydrate({
+      plateKey: 'deitySylvan',
+      objectPos: 'object-[60%_48%]',
+      heroPos: 'object-[62%_48%]',
+      flipped: true,
+      washClass: 'bg-gradient-to-br from-cyan-950/22 via-amber-950/16 to-transparent',
+      selectedRingClass: 'ring-amber-400/65',
+      accentTextClass: 'text-cyan-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#161e17] via-[#0f1410] to-[#080a08]',
+      disciplineLabel: isCompanion ? 'Bramble Sprite' : 'Awakened Flora'
+    });
+  }
+  if (type.includes('ooze')) {
+    return hydrate({
+      plateKey: 'lineageCavern',
+      objectPos: 'object-[66%_52%]',
+      heroPos: 'object-[68%_50%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-cyan-950/28 via-violet-950/18 to-transparent',
+      selectedRingClass: 'ring-cyan-400/65',
+      accentTextClass: 'text-cyan-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#141d1d] via-[#0d1213] to-[#080a0b]',
+      disciplineLabel: isCompanion ? 'Alchemical Ooze' : 'Subterranean Ooze'
+    });
+  }
+  if (type.includes('elemental')) {
+    return hydrate({
+      plateKey: 'deityTempest',
+      objectPos: 'object-[66%_44%]',
+      heroPos: 'object-[68%_44%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-cyan-950/28 via-amber-950/16 to-transparent',
+      selectedRingClass: 'ring-cyan-400/65',
+      accentTextClass: 'text-cyan-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#141f24] via-[#0d1417] to-[#080b0d]',
+      disciplineLabel: isCompanion ? 'Elemental Spark' : 'Elemental'
+    });
+  }
+  if (type.includes('construct')) {
+    return hydrate({
+      plateKey: 'classArmory',
+      objectPos: 'object-[58%_42%]',
+      heroPos: 'object-[60%_42%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-amber-800/20 via-violet-950/16 to-transparent',
+      selectedRingClass: 'ring-violet-400/65',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#201914] via-[#130f0c] to-[#0a0908]',
+      disciplineLabel: isCompanion ? 'Wrought Construct' : 'Construct'
+    });
+  }
+  if (type.includes('giant')) {
+    return hydrate({
+      plateKey: 'vyrun',
+      objectPos: 'object-[56%_40%]',
+      heroPos: 'object-[58%_40%]',
+      flipped: true,
+      washClass: 'bg-gradient-to-br from-amber-900/22 via-stone-950/20 to-transparent',
+      selectedRingClass: 'ring-amber-400/65',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#1e1b16] via-[#12100d] to-[#0a0908]',
+      disciplineLabel: isCompanion ? 'Jotun Kin' : 'Giant'
+    });
+  }
+  if (type.includes('undead')) {
+    return hydrate({
+      plateKey: 'classShadow',
+      objectPos: 'object-[54%_42%]',
+      heroPos: 'object-[56%_42%]',
+      flipped: true,
+      washClass: 'bg-gradient-to-br from-rose-950/28 via-violet-950/22 to-transparent',
+      selectedRingClass: 'ring-rose-400/65',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#1d141a] via-[#110c10] to-[#090709]',
+      disciplineLabel: isCompanion ? 'Bound Undead' : 'Undead Specimen'
+    });
+  }
+  if (type.includes('monstrosity')) {
+    return hydrate({
+      plateKey: 'bestiaryMenagerie',
+      objectPos: 'object-[76%_48%]',
+      heroPos: 'object-[78%_48%]',
+      flipped: true,
+      washClass: 'bg-gradient-to-br from-amber-900/22 via-rose-950/20 to-transparent',
+      selectedRingClass: 'ring-amber-400/65',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#211614] via-[#130d0c] to-[#0a0808]',
+      disciplineLabel: isCompanion ? 'Pact Monstrosity' : 'Monstrosity'
+    });
+  }
+
+  return hydrate({
+    plateKey: isCompanion ? 'bestiaryFamiliar' : 'bestiaryMenagerie',
+    objectPos: 'object-[78%_46%]',
+    heroPos: 'object-[80%_46%]',
+    flipped: false,
+    washClass: isCompanion
+      ? 'bg-gradient-to-br from-violet-950/30 via-stone-950/20 to-transparent'
+      : 'bg-gradient-to-br from-rose-950/28 via-amber-950/18 to-transparent',
+    selectedRingClass: isCompanion ? 'ring-violet-400/65' : 'ring-amber-400/65',
+    accentTextClass: isCompanion ? 'text-violet-200' : 'text-amber-200',
+    fallbackBgClass: isCompanion
+      ? 'bg-gradient-to-br from-[#1c1624] via-[#110e16] to-[#09080c]'
+      : 'bg-gradient-to-br from-[#201414] via-[#130d0d] to-[#0a0808]',
+    disciplineLabel: isCompanion ? 'Bound Familiar' : 'Bestiary Specimen'
+  });
+}
+
 export function resolveEntryAtmosphere(entry?: ArchiveEntry | null): CardAtmosphere {
   if (!entry) return DEFAULT_ATMOSPHERE;
+  if (
+    entry.category === 'monsters' ||
+    entry.creature_role === 'monster' ||
+    entry.creature_role === 'familiar' ||
+    entry.creature_role === 'companion' ||
+    entry.creature_role === 'summon'
+  ) {
+    return resolveCreatureAtmosphere(entry);
+  }
   if (entry.category === 'classes' || /^character-options\/classes\/[^/]+$/.test(entry.id)) {
     return resolveClassAtmosphere(entry);
   }
@@ -1184,22 +1616,6 @@ export function resolveEntryAtmosphere(entry?: ArchiveEntry | null): CardAtmosph
       accentTextClass: 'text-rose-200',
       fallbackBgClass: 'bg-gradient-to-br from-[#1e1513] via-[#120e0c] to-[#0a0807]',
       disciplineLabel: 'Campaign Chronicle'
-    });
-  }
-  if (entry.category === 'monsters') {
-    const text = `${entry.title} ${entry.summary || ''}`.toLowerCase();
-    const isUnderdark = /cavern|ooze|fung|mycel|deep|crypt|tomb|spider|aboleth/.test(text);
-    const isVampOrNight = /strahd|vampir|night|wolf|were|ghost|specter|shadow|wraith|hag/.test(text);
-    return hydrate({
-      plateKey: isUnderdark ? 'lineageCavern' : isVampOrNight ? 'classShadow' : 'deityAbyssal',
-      objectPos: isUnderdark ? 'object-[64%_50%]' : isVampOrNight ? 'object-[56%_40%]' : 'object-[54%_34%]',
-      heroPos: isUnderdark ? 'object-[64%_50%]' : isVampOrNight ? 'object-[56%_40%]' : 'object-[54%_34%]',
-      flipped: false,
-      washClass: 'bg-gradient-to-br from-rose-950/34 via-stone-950/22 to-transparent',
-      selectedRingClass: 'ring-rose-400/70',
-      accentTextClass: 'text-rose-200',
-      fallbackBgClass: 'bg-gradient-to-br from-[#231214] via-[#130c0d] to-[#0a0808]',
-      disciplineLabel: 'Bestiary Specimen'
     });
   }
   if (entry.category === 'pantheons') {

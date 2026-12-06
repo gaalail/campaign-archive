@@ -289,7 +289,9 @@ const PLATE_CROPS: Record<ArchivalPlateKey, string[]> = {
   classShadow: ['object-[54%_40%]', 'object-[44%_46%]'],
   lineageCavern: ['object-[66%_52%]', 'object-[50%_46%]'],
   backgroundHearth: ['object-[68%_56%]', 'object-[56%_48%]'],
-  graphAtlas: ['object-[76%_50%]', 'object-[64%_46%]']
+  graphAtlas: ['object-[76%_50%]', 'object-[64%_46%]'],
+  bestiaryMenagerie: ['object-[78%_44%]', 'object-[66%_52%]'],
+  bestiaryFamiliar: ['object-[76%_48%]', 'object-[64%_44%]']
 };
 
 export interface DeityAtmosphere {

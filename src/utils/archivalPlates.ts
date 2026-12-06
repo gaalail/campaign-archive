@@ -16,6 +16,8 @@ import classBgShadow from '../assets/images/class_bg_shadow_1796546946733.jpg';
 import lineageCavernVault from '../assets/images/lineage_cavern_vault_1796547819433.jpg';
 import backgroundHearthHall from '../assets/images/background_hearth_hall_1796547820093.jpg';
 import graphCelestialAtlas from '../assets/images/graph_celestial_atlas_1796549601110.jpg';
+import bestiarySpecimenHall from '../assets/images/bestiary_specimen_hall_1796550496231.jpg';
+import bestiaryFamiliarSanctum from '../assets/images/bestiary_familiar_sanctum_1796550496887.jpg';
 
 export const ARCHIVAL_PLATES = {
   heroCodex: {
@@ -107,6 +109,16 @@ export const ARCHIVAL_PLATES = {
     src: graphCelestialAtlas,
     alt: 'Chiaroscuro oil painting of a candlelit dark walnut and basalt cartographer table inlaid with antique brass armillary rings, golden constellation meridians, brass dividers, and a crystal prism.',
     caption: 'Plate XVIII — The Cartographer’s Table'
+  },
+  bestiaryMenagerie: {
+    src: bestiarySpecimenHall,
+    alt: 'Chiaroscuro oil painting of an arched basalt balcony opening onto mist-veiled midnight pines beneath a blood-amber crescent moon, lit by a wrought-iron lantern beside a silvered spearhead, field folio, and raven feathers.',
+    caption: 'Plate XIX — The Naturalist’s Watch'
+  },
+  bestiaryFamiliar: {
+    src: bestiaryFamiliarSanctum,
+    alt: 'Chiaroscuro oil painting of a candlelit witch apothecary alcove with a gnarled oak perch, silver moonflowers, ajar brass birdcage, glass bell jar holding pale violet wisp motes, and amber phials.',
+    caption: 'Plate XX — The Familiar’s Perch'
   }
 } as const;
 
