@@ -55,7 +55,6 @@ import {
   Network,
   User,
   ArrowUpDown,
-  List,
   Plus,
   Minus,
   Users
@@ -84,6 +83,7 @@ import { resolveSpellAtmosphere } from './character-builder/builderAtmosphere';
 import { PinToggleButton } from './PinToggleButton';
 import { useEncounterBuilder, getCreatureDefaultHp } from '../utils/encounterUtils';
 import { ARCHIVAL_PLATES } from '../utils/archivalPlates';
+import { PageGuideDesktop, PageGuideMobile, type PageGuideQuickLink } from './PageGuideToc';
 
 function stripDuplicateDivineProfile(body: string): string {
   return body
@@ -95,6 +95,7 @@ interface EntryDetailProps {
   entry: ArchiveEntry;
   onNavigate: (entryId: string) => void;
   onBack?: () => void;
+  sidebarCollapsed?: boolean;
 }
 
 function formatFeatureLevel(level?: string): string {
@@ -125,7 +126,7 @@ const DEFAULT_ENTRY_DETAIL_STATE: EntryDetailViewState = {
   optionSearch: ''
 };
 
-export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onBack }) => {
+export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onBack, sidebarCollapsed = false }) => {
   const initialSaved = readViewState<EntryDetailViewState | null>(`entry_detail:${entry.id}`, null);
   const [activeTab, setActiveTab] = useState<'content' | 'spells' | 'subclasses' | 'options' | 'backlinks'>(
     initialSaved?.activeTab || DEFAULT_ENTRY_DETAIL_STATE.activeTab
@@ -140,20 +141,24 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   const [optionPoolFilter, setOptionPoolFilter] = useState<string>(initialSaved?.optionPoolFilter || 'all');
   const [optionSearch, setOptionSearch] = useState<string>(initialSaved?.optionSearch || '');
   const [activeHeadingSlug, setActiveHeadingSlug] = useState<string>('');
+  const [readProgressPct, setReadProgressPct] = useState<number>(0);
   const [mobileOutlineOpen, setMobileOutlineOpen] = useState<boolean>(false);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const bar = progressBarRef.current;
-    if (!bar) return;
     let rafId = 0;
     const update = () => {
       rafId = 0;
       const doc = document.documentElement;
       const scrollable = doc.scrollHeight - window.innerHeight;
       const ratio = scrollable > 160 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
-      bar.style.transform = `scaleX(${ratio})`;
-      bar.style.opacity = ratio > 0.01 ? '1' : '0';
+      const bar = progressBarRef.current;
+      if (bar) {
+        bar.style.transform = `scaleX(${ratio})`;
+        bar.style.opacity = ratio > 0.01 ? '1' : '0';
+      }
+      const nextPct = scrollable <= 160 ? 100 : Math.round(ratio * 100);
+      setReadProgressPct(prev => (prev === nextPct ? prev : nextPct));
     };
     const onScroll = () => {
       if (!rafId) rafId = window.requestAnimationFrame(update);
@@ -166,7 +171,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
       window.removeEventListener('resize', onScroll);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [entry.id]);
+  }, [entry.id, activeTab]);
   const encounter = useEncounterBuilder();
   const hydratedEntryIdRef = useRef<string>(entry.id);
 
@@ -183,6 +188,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
     setOptionPoolFilter(saved?.optionPoolFilter || 'all');
     setOptionSearch(saved?.optionSearch || '');
     setActiveHeadingSlug('');
+    setReadProgressPct(0);
     setMobileOutlineOpen(false);
 
     // Check for anchor hash scroll (only match a secondary #anchor fragment)
@@ -317,35 +323,125 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
         : extractMarkdownHeadings(markdownContentForBody, !isHome),
     [isHome, isMonster, effectiveTab, markdownContentForBody]
   );
-  const hasOutline = documentHeadings.length >= 3;
+  const hasOutline = documentHeadings.length >= 2;
+
+  const readingMinutes = useMemo(() => {
+    if (!markdownContentForBody) return 1;
+    const plain = markdownContentForBody
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+      .replace(/[#*_`>|[\]()-]/g, ' ');
+    const words = plain.trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(1, Math.round(words / 220));
+  }, [markdownContentForBody]);
+
+  const pageGuideQuickLinks = useMemo<PageGuideQuickLink[]>(() => {
+    if (!(isClass || (isSubclass && classSpells.length > 0))) return [];
+    const links: PageGuideQuickLink[] = [];
+    const switchTab = (tab: 'spells' | 'subclasses' | 'options' | 'backlinks') => {
+      setActiveTab(tab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    if (subclasses.length > 0) {
+      links.push({
+        id: 'subclasses',
+        label: classTerm.plural,
+        count: subclasses.length,
+        onClick: () => switchTab('subclasses')
+      });
+    }
+    if (classSpells.length > 0) {
+      links.push({
+        id: 'spells',
+        label: 'Spells',
+        count: classSpells.length,
+        onClick: () => switchTab('spells')
+      });
+    }
+    if (classOptions.length > 0) {
+      links.push({
+        id: 'options',
+        label: isWarlockClass
+          ? 'Pact Options'
+          : isClericClass
+            ? 'Sacred Callings'
+            : 'Options & Exploits',
+        count: classOptions.length,
+        onClick: () => switchTab('options')
+      });
+    }
+    if (entry.incomingLinks && entry.incomingLinks.length > 0) {
+      links.push({
+        id: 'backlinks',
+        label: 'Backlinks',
+        count: entry.incomingLinks.length,
+        onClick: () => switchTab('backlinks')
+      });
+    }
+    return links;
+  }, [
+    isClass,
+    isSubclass,
+    isWarlockClass,
+    isClericClass,
+    subclasses.length,
+    classSpells.length,
+    classOptions.length,
+    classTerm.plural,
+    entry.incomingLinks
+  ]);
 
   useEffect(() => {
     if (!hasOutline) {
       setActiveHeadingSlug('');
       return;
     }
-    setActiveHeadingSlug(documentHeadings[0]?.slug || '');
 
-    if (typeof IntersectionObserver === 'undefined') return;
-    const elements = documentHeadings
-      .map(h => document.getElementById(h.slug))
-      .filter((el): el is HTMLElement => Boolean(el));
-    if (elements.length === 0) return;
+    let rafId = 0;
+    const syncActiveHeading = () => {
+      rafId = 0;
+      const elements = documentHeadings
+        .map(h => document.getElementById(h.slug))
+        .filter((el): el is HTMLElement => Boolean(el));
+      if (elements.length === 0) {
+        setActiveHeadingSlug(documentHeadings[0]?.slug || '');
+        return;
+      }
 
-    const observer = new IntersectionObserver(
-      entries => {
-        const visible = entries
-          .filter(e => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0 && visible[0].target.id) {
-          setActiveHeadingSlug(visible[0].target.id);
+      const doc = document.documentElement;
+      const atBottom =
+        doc.scrollHeight - (window.scrollY + window.innerHeight) <= 48 &&
+        window.scrollY > 40;
+      if (atBottom) {
+        const lastId = elements[elements.length - 1].id;
+        setActiveHeadingSlug(prev => (prev === lastId ? prev : lastId));
+        return;
+      }
+
+      const threshold = 132;
+      let currentId = elements[0].id;
+      for (const el of elements) {
+        if (el.getBoundingClientRect().top <= threshold) {
+          currentId = el.id;
+        } else {
+          break;
         }
-      },
-      { rootMargin: '-72px 0px -68% 0px', threshold: 0 }
-    );
+      }
+      setActiveHeadingSlug(prev => (prev === currentId ? prev : currentId));
+    };
 
-    elements.forEach(el => observer.observe(el));
-    return () => observer.disconnect();
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncActiveHeading);
+    };
+
+    syncActiveHeading();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [hasOutline, documentHeadings]);
 
   const jumpToSection = (slug: string) => {
@@ -411,12 +507,12 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           : null;
 
   return (
-    <div className={`${hasOutline ? 'max-w-[78rem] mx-auto xl:flex xl:items-start xl:gap-8' : 'max-w-5xl mx-auto'} folio-enter`}>
+    <div className={`${hasOutline ? 'max-w-[80rem] mx-auto xl:flex xl:items-start xl:gap-10' : 'max-w-5xl mx-auto'} folio-enter`}>
       {/* Compositor-only reading depth hairline */}
       <div
         ref={progressBarRef}
         aria-hidden="true"
-        className={`fixed top-0 left-0 md:left-72 right-0 h-[2px] origin-left scale-x-0 opacity-0 z-30 pointer-events-none transition-opacity duration-200 print:hidden ${
+        className={`fixed top-0 left-0 ${sidebarCollapsed ? 'md:left-0' : 'md:left-72'} right-0 h-[2px] origin-left scale-x-0 opacity-0 z-30 pointer-events-none transition-[left,opacity] duration-200 print:hidden ${
           isStrahd ? 'bg-rose-400/80' : 'bg-amber-400/75'
         }`}
       />
@@ -1858,53 +1954,17 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
         {effectiveTab === 'content' && (
           <div className="space-y-6">
             {hasOutline && (
-              <div className="xl:hidden rounded-xl border border-stone-800 bg-stone-950/80 overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobileOutlineOpen(prev => !prev)}
-                  aria-expanded={mobileOutlineOpen}
-                  className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-sans font-semibold text-stone-200 hover:bg-stone-900/70 transition-colors cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <List className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>Jump to Section</span>
-                    <span className="font-mono tabular-nums text-[11px] font-normal text-stone-400">
-                      ({documentHeadings.length})
-                    </span>
-                  </span>
-                  {mobileOutlineOpen ? (
-                    <ChevronUp className="w-4 h-4 text-stone-400 shrink-0" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-stone-400 shrink-0" />
-                  )}
-                </button>
-                {mobileOutlineOpen && (
-                  <nav
-                    aria-label="Jump to section"
-                    className="border-t border-stone-800/80 p-2 grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-64 overflow-y-auto"
-                  >
-                    {documentHeadings.map(heading => {
-                      const isActive = activeHeadingSlug === heading.slug;
-                      return (
-                        <button
-                          key={heading.slug}
-                          type="button"
-                          onClick={() => jumpToSection(heading.slug)}
-                          className={`text-left px-2.5 py-1.5 rounded-lg text-xs font-sans transition-colors cursor-pointer truncate ${
-                            heading.level === 3 ? 'pl-5 text-[11px]' : 'font-medium'
-                          } ${
-                            isActive
-                              ? 'bg-amber-500/15 text-amber-300'
-                              : 'text-stone-400 hover:text-stone-100 hover:bg-stone-900/70'
-                          }`}
-                        >
-                          {heading.text}
-                        </button>
-                      );
-                    })}
-                  </nav>
-                )}
-              </div>
+              <PageGuideMobile
+                headings={documentHeadings}
+                activeSlug={activeHeadingSlug}
+                readProgressPct={readProgressPct}
+                readingMinutes={readingMinutes}
+                isStrahd={isStrahd}
+                isOpen={mobileOutlineOpen}
+                quickLinks={pageGuideQuickLinks}
+                onToggle={() => setMobileOutlineOpen(prev => !prev)}
+                onJumpToSection={jumpToSection}
+              />
             )}
 
             {isMonster ? (
@@ -2582,43 +2642,16 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
       </div>
 
       {hasOutline && (
-        <aside
-          aria-label="On this page"
-          className="hidden xl:block w-56 shrink-0 sticky top-8"
-        >
-          <div className="rounded-xl border border-stone-800 bg-stone-900/80 p-3.5 space-y-2.5 max-h-[calc(100vh-4rem)] overflow-y-auto">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-stone-800/80">
-              <div className="flex items-center gap-1.5 text-[11px] font-sans font-bold uppercase tracking-wider text-amber-400">
-                <List className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>On This Page</span>
-              </div>
-              <span className="font-mono tabular-nums text-[10px] text-stone-400">
-                {documentHeadings.length}
-              </span>
-            </div>
-            <nav className="space-y-0.5">
-              {documentHeadings.map(heading => {
-                const isActive = activeHeadingSlug === heading.slug;
-                return (
-                  <button
-                    key={heading.slug}
-                    type="button"
-                    onClick={() => jumpToSection(heading.slug)}
-                    className={`w-full text-left py-1.5 pr-2 rounded-lg font-sans transition-colors cursor-pointer leading-snug block ${
-                      heading.level === 3 ? 'pl-4 text-[11px]' : 'pl-2.5 text-xs font-medium'
-                    } ${
-                      isActive
-                        ? 'bg-amber-500/15 text-amber-300'
-                        : 'text-stone-400 hover:text-stone-100 hover:bg-stone-800/60'
-                    }`}
-                  >
-                    {heading.text}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-        </aside>
+        <PageGuideDesktop
+          entryId={entry.id}
+          headings={documentHeadings}
+          activeSlug={activeHeadingSlug}
+          readProgressPct={readProgressPct}
+          readingMinutes={readingMinutes}
+          isStrahd={isStrahd}
+          quickLinks={pageGuideQuickLinks}
+          onJumpToSection={jumpToSection}
+        />
       )}
     </div>
   );

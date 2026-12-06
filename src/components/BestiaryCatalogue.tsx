@@ -46,6 +46,7 @@ interface BestiaryCatalogueProps {
   initialTab?: BestiaryTab;
   initialCampaign?: string;
   initialWorkbenchOpen?: boolean;
+  sidebarCollapsed?: boolean;
 }
 
 // Canonical difficulty tones (zero emerald / orange)
@@ -105,7 +106,8 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
   onSelectMonster,
   initialTab = 'monsters',
   initialCampaign = 'all',
-  initialWorkbenchOpen = false
+  initialWorkbenchOpen = false,
+  sidebarCollapsed = false
 }) => {
   const monsters = useMemo(() => getAllMonsters(), []);
   const companions = useMemo(() => getAllFamiliarsAndCompanions(), []);
@@ -1917,7 +1919,7 @@ export const BestiaryCatalogue: React.FC<BestiaryCatalogueProps> = ({
 
       {/* Floating Quick-Return Encounter Bar when Workbench is closed or scrolled away */}
       {encounterSummary.totalMonsters > 0 && (!workbenchOpen || !workbenchInView) && (
-        <div className="fixed bottom-4 left-4 lg:left-72 z-30 print:hidden">
+        <div className={`fixed bottom-4 left-4 ${sidebarCollapsed ? 'lg:left-4' : 'lg:left-72'} z-30 transition-[left] duration-200 print:hidden`}>
           <button
             type="button"
             onClick={openWorkbenchAndScroll}

@@ -13,8 +13,10 @@ import { PantheonCatalogue } from './components/PantheonCatalogue';
 import { ChangelogModal } from './components/ChangelogModal';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { DiceProvider } from './components/DiceRoller';
-import { Search, Menu } from 'lucide-react';
+import { Search, Menu, PanelLeftOpen } from 'lucide-react';
 import { QuillScroll } from './components/GothicIcons';
+
+const SIDEBAR_COLLAPSED_KEY = 'codex_sidebar_collapsed';
 
 export type AppView = 'reader' | 'builder' | 'graph' | 'items' | 'campaigns' | 'pantheons' | 'spells' | 'monsters' | 'companions';
 
@@ -108,8 +110,28 @@ export default function App() {
   const [entryId, setEntryId] = useState<string | null>(initialRoute.entryId);
   const [routeParams, setRouteParams] = useState<Record<string, string>>(initialRoute.params);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed(prev => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const entry = useMemo(() => entryId ? getEntryById(entryId) : undefined, [entryId]);
 
@@ -197,31 +219,37 @@ export default function App() {
         ? 'Character Builder'
         : view === 'graph'
           ? 'Knowledge Graph'
-          : view === 'pantheons'
-            ? 'Pantheons & Deities'
-            : view === 'companions'
-              ? 'Familiars & Companions'
-              : view.charAt(0).toUpperCase() + view.slice(1);
+          : view === 'spells'
+            ? 'Grimoire'
+            : view === 'monsters'
+              ? 'Bestiary'
+              : view === 'items'
+                ? 'Armory & Relics'
+                : view === 'pantheons'
+                  ? 'Pantheons & Deities'
+                  : view === 'companions'
+                    ? 'Companions'
+                    : view.charAt(0).toUpperCase() + view.slice(1);
 
   return (
     <DiceProvider>
       <div className="min-h-screen text-stone-100 print:bg-white print:text-black">
         {/* Docked Sticky Mobile Top Bar */}
         <header className="sticky top-0 z-40 md:hidden print:hidden bg-[#0e0c0a]/95 backdrop-blur-md border-b border-stone-800/85 px-3 py-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              className="rounded-lg border border-stone-800 bg-stone-900 hover:border-amber-500/50 px-2.5 py-1.5 text-xs font-sans font-semibold text-stone-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              className="rounded-xs border border-stone-800/90 bg-[#14110e] hover:border-amber-500/50 px-2.5 py-1.5 text-xs font-sans font-medium text-stone-200 hover:text-amber-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation"
             >
-              <Menu className="w-3.5 h-3.5 text-amber-400" />
-              <span>Menu</span>
+              <Menu className="w-3.5 h-3.5 text-amber-300" />
+              <span>Index</span>
             </button>
             <button
               type="button"
               onClick={() => navigate('index')}
-              className="font-fantasy text-xs font-bold tracking-wide text-amber-200 truncate cursor-pointer text-left"
+              className="font-fantasy text-[13px] font-medium tracking-wide text-stone-100 hover:text-amber-200 truncate transition-colors cursor-pointer text-left"
               title="Return to Home Hub"
             >
               {mobileBarTitle}
@@ -231,24 +259,49 @@ export default function App() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              className="rounded-lg border border-stone-800 bg-stone-900 hover:border-amber-500/50 px-2.5 py-1.5 text-xs font-sans font-semibold text-amber-300 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              className="rounded-xs border border-stone-800/90 bg-[#14110e] hover:border-amber-500/50 px-2.5 py-1.5 text-xs font-sans font-medium text-stone-200 hover:text-amber-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               onClick={() => setCommandPaletteOpen(true)}
               aria-label="Quick search"
             >
-              <Search className="w-3.5 h-3.5 text-amber-400" />
+              <Search className="w-3.5 h-3.5 text-amber-300" />
               <span>Search</span>
             </button>
             <button
               type="button"
-              className="rounded-lg border border-stone-800 bg-stone-900 hover:border-amber-500/50 px-2.5 py-1.5 text-xs font-sans font-semibold text-amber-300 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              className="rounded-xs border border-stone-800/90 bg-[#14110e] hover:border-amber-500/50 p-1.5 text-xs font-sans font-medium text-stone-300 hover:text-amber-100 flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap shrink-0"
               onClick={() => setChangelogOpen(true)}
               aria-label="What's New"
+              title="What's New"
             >
-              <QuillScroll className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden xs:inline">What&apos;s New</span>
+              <QuillScroll className="w-3.5 h-3.5 text-amber-300" />
             </button>
           </div>
         </header>
+
+        {/* Quiet Floating Desktop Opener when Index Rail is Collapsed */}
+        {sidebarCollapsed && (
+          <div className="hidden md:flex items-center gap-1.5 fixed top-4 left-4 z-30 print:hidden">
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              aria-label="Open index rail"
+              title="Open index rail"
+              className="rounded-xs border border-stone-800/90 bg-[#0e0c0a]/95 hover:border-amber-500/45 px-2.5 py-1.5 text-xs font-sans font-medium text-stone-200 hover:text-amber-100 inline-flex items-center gap-1.5 backdrop-blur-md shadow-lg transition-colors cursor-pointer"
+            >
+              <PanelLeftOpen className="w-3.5 h-3.5 text-amber-300" />
+              <span>Index</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              aria-label="Search codex"
+              title="Search codex (Ctrl+K)"
+              className="rounded-xs border border-stone-800/90 bg-[#0e0c0a]/95 hover:border-amber-500/45 p-1.5 text-stone-300 hover:text-amber-100 inline-flex items-center justify-center backdrop-blur-md shadow-lg transition-colors cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5 text-amber-300" />
+            </button>
+          </div>
+        )}
 
         <Sidebar
           currentEntryId={entryId}
@@ -259,9 +312,15 @@ export default function App() {
           onClose={() => setSidebarOpen(false)}
           onOpenChangelog={() => setChangelogOpen(true)}
           onOpenSearch={() => setCommandPaletteOpen(true)}
+          isDesktopCollapsed={sidebarCollapsed}
+          onToggleDesktopCollapse={toggleSidebarCollapsed}
         />
-        
-        <main className="md:ml-72 min-h-screen px-4 py-6 md:px-10 md:py-9 print:ml-0 print:p-0 print:min-h-0">
+
+        <main
+          className={`min-h-screen px-4 py-6 md:px-10 transition-[margin,padding] duration-200 ease-out print:ml-0 print:p-0 print:min-h-0 ${
+            sidebarCollapsed ? 'md:ml-0 md:pt-16 md:pb-9' : 'md:ml-72 md:py-9'
+          }`}
+        >
           {view === 'reader' && entry && entry.id === 'index' && (
             <HomeHub
               entry={entry}
@@ -275,18 +334,19 @@ export default function App() {
               entry={entry}
               onNavigate={navigate}
               onBack={() => window.history.back()}
+              sidebarCollapsed={sidebarCollapsed}
             />
           )}
           {view === 'reader' && !entry && (
-            <div className="folio-sheet p-8 text-center text-stone-400 border border-stone-800 rounded-md max-w-lg mx-auto space-y-3 font-sans folio-enter">
-              <h2 className="font-fantasy text-xl font-bold text-amber-200">Chronicle Page Not Found</h2>
+            <div className="folio-sheet p-8 text-center text-stone-400 border border-stone-800 rounded-sm max-w-lg mx-auto space-y-3 font-sans folio-enter">
+              <h2 className="font-fantasy text-xl font-medium text-amber-200">Chronicle Page Not Found</h2>
               <p className="text-xs text-stone-400">
                 The requested entry <code className="text-amber-400 font-mono">{entryId}</code> could not be found in the current codex.
               </p>
               <button
                 type="button"
                 onClick={() => navigate('index')}
-                className="px-4 py-2 rounded-xl bg-amber-500 text-stone-950 font-sans font-bold text-xs hover:bg-amber-400 cursor-pointer whitespace-nowrap shrink-0"
+                className="px-4 py-2 rounded-xs border border-amber-500/60 bg-amber-500 text-stone-950 font-sans font-medium text-xs hover:bg-amber-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 Return to Home Hub
               </button>
@@ -304,6 +364,7 @@ export default function App() {
               initialTab={view === 'companions' ? 'companions' : 'monsters'}
               initialCampaign={routeParams.campaign || 'all'}
               initialWorkbenchOpen={routeParams.workbench === '1'}
+              sidebarCollapsed={sidebarCollapsed}
             />
           )}
           {view === 'builder' && (

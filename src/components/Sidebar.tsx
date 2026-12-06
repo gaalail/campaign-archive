@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   archiveDb,
   getEntryById,
@@ -6,16 +6,15 @@ import {
   getSubclassIndexForClass,
   getSubclassTerminology,
   getAllMonsters,
-  getAllFamiliarsAndCompanions
+  getAllFamiliarsAndCompanions,
+  getRecentEntryIds,
+  clearRecentEntries
 } from '../utils/archiveUtils';
+import { ARCHIVAL_PLATES } from '../utils/archivalPlates';
 import { usePinnedEntries } from '../utils/pinboardUtils';
 import { useEncounterBuilder, evaluateEncounter } from '../utils/encounterUtils';
 import {
-  BookOpen,
   Compass,
-  Sword,
-  Shield,
-  User,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -24,7 +23,8 @@ import {
   X,
   Search,
   Bookmark,
-  Trash2
+  Clock,
+  PanelLeftClose
 } from 'lucide-react';
 import {
   GothicRaven,
@@ -32,22 +32,82 @@ import {
   CrossedSwords,
   SpellTome,
   DragonShield,
-  ArcaneSigil,
   QuillScroll,
   LanternIcon,
-  PantheonCrest
+  PantheonCrest,
+  TaperedRule
 } from './GothicIcons';
+
+export type SidebarView =
+  | 'reader'
+  | 'builder'
+  | 'graph'
+  | 'items'
+  | 'campaigns'
+  | 'pantheons'
+  | 'spells'
+  | 'monsters'
+  | 'companions';
 
 interface SidebarProps {
   currentEntryId: string | null;
-  currentView: 'reader' | 'builder' | 'graph' | 'items' | 'campaigns' | 'pantheons' | 'spells' | 'monsters' | 'companions';
+  currentView: SidebarView;
   onNavigateToEntry: (id: string) => void;
-  onSetView: (view: 'reader' | 'builder' | 'graph' | 'items' | 'campaigns' | 'pantheons' | 'spells' | 'monsters' | 'companions') => void;
+  onSetView: (view: SidebarView) => void;
   isOpen: boolean;
   onClose: () => void;
   onOpenChangelog?: () => void;
   onOpenSearch?: () => void;
+  isDesktopCollapsed?: boolean;
+  onToggleDesktopCollapse?: () => void;
 }
+
+const SPELL_CIRCLES: ReadonlyArray<{ folder: string; roman: string; label: string; search: string }> = [
+  { folder: 'cantrips', roman: '0', label: 'Cantrips', search: '0 cantrip cantrips' },
+  { folder: '1st-level', roman: 'I', label: '1st', search: '1 1st first level' },
+  { folder: '2nd-level', roman: 'II', label: '2nd', search: '2 2nd second level' },
+  { folder: '3rd-level', roman: 'III', label: '3rd', search: '3 3rd third level' },
+  { folder: '4th-level', roman: 'IV', label: '4th', search: '4 4th fourth level' },
+  { folder: '5th-level', roman: 'V', label: '5th', search: '5 5th fifth level' },
+  { folder: '6th-level', roman: 'VI', label: '6th', search: '6 6th sixth level' },
+  { folder: '7th-level', roman: 'VII', label: '7th', search: '7 7th seventh level' },
+  { folder: '8th-level', roman: 'VIII', label: '8th', search: '8 8th eighth level' },
+  { folder: '9th-level', roman: 'IX', label: '9th', search: '9 9th ninth level' }
+];
+
+const CAMPAIGN_REALMS = [
+  {
+    id: 'campaigns/curse-of-strahd/index',
+    prefix: 'campaigns/curse-of-strahd',
+    pantheonId: 'campaigns/curse-of-strahd/pantheon/index',
+    pantheonLabel: 'Faiths of Barovia',
+    title: 'Curse of Strahd',
+    tone: 'rose' as const
+  },
+  {
+    id: 'campaigns/ra-golvek/index',
+    prefix: 'campaigns/ra-golvek',
+    pantheonId: 'campaigns/ra-golvek/pantheon/index',
+    pantheonLabel: 'Deitric Realms',
+    title: "Ra Gol'vek",
+    tone: 'cyan' as const
+  },
+  {
+    id: 'campaigns/vyrun/index',
+    prefix: 'campaigns/vyrun',
+    pantheonId: 'campaigns/vyrun/pantheon/index',
+    pantheonLabel: 'Reawakened Old Gods',
+    title: 'Vyrun',
+    tone: 'amber' as const
+  }
+];
+
+const GUIDE_LINKS = [
+  { id: 'getting-started', label: 'Getting Started Guide' },
+  { id: 'character-builder', label: 'How to Build a Character' },
+  { id: 'discovery-features', label: 'Discovery & Cross-Linking' },
+  { id: 'rules/licensing', label: 'Open Game License & Attribution' }
+];
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentEntryId,
@@ -57,38 +117,161 @@ export const Sidebar: React.FC<SidebarProps> = ({
   isOpen,
   onClose,
   onOpenChangelog,
-  onOpenSearch
+  onOpenSearch,
+  isDesktopCollapsed = false,
+  onToggleDesktopCollapse
 }) => {
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    pinned: true,
-    classes: true,
-    campaigns: true,
-    spells: true,
-    races: false,
-    backgrounds: false,
-    feats: false,
-    fightingStyles: false,
-    classOptions: false
-  });
-
   const { pinnedEntries, unpin, movePin, clearPins } = usePinnedEntries();
   const encounter = useEncounterBuilder();
+
+  const [tocQuery, setTocQuery] = useState('');
+  const [recentIds, setRecentIds] = useState<string[]>(() => getRecentEntryIds());
+  const [expandedClasses, setExpandedClasses] = useState<Record<string, boolean>>({});
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => ({
+    pinned: pinnedEntries.length > 0,
+    recent: false,
+    campaigns: true,
+    classes: true,
+    spells: false,
+    origins: false,
+    featsStyles: false,
+    guides: false
+  }));
+
+  const prevPinCountRef = useRef<number>(pinnedEntries.length);
+
+  // Auto-open Session Prep the first time a pin is added; collapse quietly when cleared
+  useEffect(() => {
+    const prev = prevPinCountRef.current;
+    prevPinCountRef.current = pinnedEntries.length;
+    if (prev === 0 && pinnedEntries.length > 0) {
+      setOpenSections(s => ({ ...s, pinned: true }));
+    } else if (prev > 0 && pinnedEntries.length === 0) {
+      setOpenSections(s => ({ ...s, pinned: false }));
+    }
+  }, [pinnedEntries.length]);
+
+  // Refresh Recent Folios whenever the active entry changes
+  useEffect(() => {
+    setRecentIds(getRecentEntryIds());
+  }, [currentEntryId, currentView]);
 
   const toggleSection = (section: string) => {
     setOpenSections(prev => ({ ...prev, [section]: !prev[section] }));
   };
 
-  const spells = archiveDb.entries.filter(e => e.category === 'spells' && !e.id.endsWith('/index'));
-  const rules = archiveDb.entries.filter(e => e.category === 'rules' && !e.id.endsWith('/index'));
+  const toggleClassBranch = (classId: string) => {
+    setExpandedClasses(prev => ({ ...prev, [classId]: !prev[classId] }));
+  };
+
+  // Precomputed archive collections
+  const spells = useMemo(
+    () => archiveDb.entries.filter(e => e.category === 'spells' && !e.id.endsWith('/index')),
+    []
+  );
+  const spellCountsByFolder = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const s of spells) {
+      const key = s.subcategory || '';
+      map[key] = (map[key] || 0) + 1;
+    }
+    return map;
+  }, [spells]);
+
+  const rules = useMemo(
+    () => archiveDb.entries.filter(e => e.category === 'rules' && !e.id.endsWith('/index')),
+    []
+  );
   const monsters = useMemo(() => getAllMonsters(), []);
   const companions = useMemo(() => getAllFamiliarsAndCompanions(), []);
   const companionIds = useMemo(() => new Set(companions.map(c => c.id)), [companions]);
-  const classes = archiveDb.entries.filter(e => e.category === 'classes' && !e.id.endsWith('/index'));
-  const races = archiveDb.entries.filter(e => e.category === 'races' && !e.id.endsWith('/index'));
-  const backgrounds = archiveDb.entries.filter(e => e.category === 'backgrounds' && !e.id.endsWith('/index'));
-  const feats = archiveDb.entries.filter(e => e.category === 'feats' && !e.id.endsWith('/index'));
-  const fightingStyles = archiveDb.entries.filter(e => e.category === 'fighting-styles' && !e.id.endsWith('/index'));
-  const deities = archiveDb.entries.filter(e => e.category === 'pantheons' && !e.id.endsWith('/index'));
+  const deities = useMemo(
+    () => archiveDb.entries.filter(e => e.category === 'pantheons' && !e.id.endsWith('/index')),
+    []
+  );
+  const races = useMemo(
+    () => archiveDb.entries.filter(e => e.category === 'races' && !e.id.endsWith('/index')),
+    []
+  );
+  const backgrounds = useMemo(
+    () => archiveDb.entries.filter(e => e.category === 'backgrounds' && !e.id.endsWith('/index')),
+    []
+  );
+  const feats = useMemo(
+    () => archiveDb.entries.filter(e => e.category === 'feats' && !e.id.endsWith('/index')),
+    []
+  );
+  const fightingStyles = useMemo(
+    () => archiveDb.entries.filter(e => e.category === 'fighting-styles' && !e.id.endsWith('/index')),
+    []
+  );
+
+  const classBranches = useMemo(() => {
+    const classes = archiveDb.entries.filter(e => e.category === 'classes' && !e.id.endsWith('/index'));
+    return classes.map(cls => ({
+      entry: cls,
+      subclassIdx: getSubclassIndexForClass(cls.title),
+      pools: getClassOptionPoolsForClass(cls.title),
+      term: getSubclassTerminology(cls.title)
+    }));
+  }, []);
+
+  const currentEntry = useMemo(
+    () => (currentEntryId ? getEntryById(currentEntryId) : undefined),
+    [currentEntryId]
+  );
+
+  const activeClassId = useMemo(() => {
+    if (currentView !== 'reader' || !currentEntryId) return null;
+    for (const branch of classBranches) {
+      if (branch.entry.id === currentEntryId) return branch.entry.id;
+      if (branch.subclassIdx?.id === currentEntryId) return branch.entry.id;
+      if (branch.pools.some(p => p.id === currentEntryId)) return branch.entry.id;
+      if (
+        currentEntry?.parentClass &&
+        currentEntry.parentClass.toLowerCase() === branch.entry.title.toLowerCase()
+      ) {
+        return branch.entry.id;
+      }
+    }
+    return null;
+  }, [currentView, currentEntryId, currentEntry, classBranches]);
+
+  // Auto-open the chapter & class branch matching the current route
+  useEffect(() => {
+    if (currentView !== 'reader' || !currentEntryId) return;
+    if (currentEntryId.startsWith('campaigns/')) {
+      setOpenSections(s => (s.campaigns ? s : { ...s, campaigns: true }));
+    } else if (activeClassId) {
+      setOpenSections(s => (s.classes ? s : { ...s, classes: true }));
+      setExpandedClasses(prev => (prev[activeClassId] ? prev : { ...prev, [activeClassId]: true }));
+    } else if (currentEntryId.startsWith('spells/')) {
+      setOpenSections(s => (s.spells ? s : { ...s, spells: true }));
+    } else if (
+      currentEntry?.category === 'races' ||
+      currentEntry?.category === 'backgrounds' ||
+      currentEntryId.startsWith('races/') ||
+      currentEntryId.startsWith('backgrounds/')
+    ) {
+      setOpenSections(s => (s.origins ? s : { ...s, origins: true }));
+    } else if (
+      currentEntry?.category === 'feats' ||
+      currentEntry?.category === 'fighting-styles' ||
+      currentEntryId.includes('/feats/') ||
+      currentEntryId.includes('fighting-styles')
+    ) {
+      setOpenSections(s => (s.featsStyles ? s : { ...s, featsStyles: true }));
+    } else if (GUIDE_LINKS.some(g => g.id === currentEntryId)) {
+      setOpenSections(s => (s.guides ? s : { ...s, guides: true }));
+    }
+  }, [currentView, currentEntryId, currentEntry, activeClassId]);
+
+  const recentEntries = useMemo(() => {
+    return recentIds
+      .map(id => getEntryById(id))
+      .filter((e): e is NonNullable<ReturnType<typeof getEntryById>> => Boolean(e && e.id !== 'index'))
+      .slice(0, 6);
+  }, [recentIds]);
 
   const encounterSummary = useMemo(() => {
     if (encounter.items.length === 0) return null;
@@ -102,6 +285,160 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return evaluateEncounter(roster, encounter.partySize, encounter.partyLevel);
   }, [encounter.items, encounter.partySize, encounter.partyLevel]);
 
+  // Inline Table of Contents quick-filter
+  const normalizedQuery = tocQuery.trim().toLowerCase();
+  const isFiltering = normalizedQuery.length > 0;
+
+  const filteredRealms = useMemo(() => {
+    if (!isFiltering) return CAMPAIGN_REALMS;
+    return CAMPAIGN_REALMS.filter(
+      r =>
+        r.title.toLowerCase().includes(normalizedQuery) ||
+        r.pantheonLabel.toLowerCase().includes(normalizedQuery)
+    );
+  }, [isFiltering, normalizedQuery]);
+
+  const filteredClassBranches = useMemo(() => {
+    if (!isFiltering) return classBranches;
+    return classBranches.filter(b => {
+      if (b.entry.title.toLowerCase().includes(normalizedQuery)) return true;
+      if (b.term.plural.toLowerCase().includes(normalizedQuery)) return true;
+      if (b.pools.some(p => p.title.toLowerCase().includes(normalizedQuery))) return true;
+      return false;
+    });
+  }, [isFiltering, normalizedQuery, classBranches]);
+
+  const filteredCircles = useMemo(() => {
+    if (!isFiltering) return SPELL_CIRCLES;
+    return SPELL_CIRCLES.filter(
+      c =>
+        c.label.toLowerCase().includes(normalizedQuery) ||
+        c.search.includes(normalizedQuery)
+    );
+  }, [isFiltering, normalizedQuery]);
+
+  const filteredRaces = useMemo(() => {
+    if (!isFiltering) return races;
+    return races.filter(r => r.title.toLowerCase().includes(normalizedQuery));
+  }, [isFiltering, normalizedQuery, races]);
+
+  const filteredBackgrounds = useMemo(() => {
+    if (!isFiltering) return backgrounds;
+    return backgrounds.filter(b => b.title.toLowerCase().includes(normalizedQuery));
+  }, [isFiltering, normalizedQuery, backgrounds]);
+
+  const filteredFeats = useMemo(() => {
+    if (!isFiltering) return feats;
+    return feats.filter(f => f.title.toLowerCase().includes(normalizedQuery));
+  }, [isFiltering, normalizedQuery, feats]);
+
+  const filteredStyles = useMemo(() => {
+    if (!isFiltering) return fightingStyles;
+    return fightingStyles.filter(fs => fs.title.toLowerCase().includes(normalizedQuery));
+  }, [isFiltering, normalizedQuery, fightingStyles]);
+
+  const filteredGuides = useMemo(() => {
+    if (!isFiltering) return GUIDE_LINKS;
+    return GUIDE_LINKS.filter(g => g.label.toLowerCase().includes(normalizedQuery));
+  }, [isFiltering, normalizedQuery]);
+
+  const totalFilterHits =
+    filteredRealms.length +
+    filteredClassBranches.length +
+    filteredCircles.length +
+    filteredRaces.length +
+    filteredBackgrounds.length +
+    filteredFeats.length +
+    filteredStyles.length +
+    filteredGuides.length;
+
+  // Primary view active states
+  const isHomeActive = currentView === 'reader' && (currentEntryId === 'index' || !currentEntryId);
+  const isBuilderActive = currentView === 'builder';
+  const isGraphActive = currentView === 'graph';
+  const isSpellsActive = currentView === 'spells';
+  const isRulesActive = currentView === 'reader' && Boolean(currentEntryId?.startsWith('rules/')) && currentEntryId !== 'rules/licensing';
+  const isMonstersActive =
+    currentView === 'monsters' ||
+    (currentView === 'reader' && Boolean(currentEntryId?.startsWith('monsters/')) && !companionIds.has(currentEntryId || ''));
+  const isCompanionsActive =
+    currentView === 'companions' ||
+    (currentView === 'reader' && Boolean(currentEntryId && companionIds.has(currentEntryId)));
+  const isItemsActive = currentView === 'items';
+  const isCampaignsActive = currentView === 'campaigns';
+  const isPantheonsActive =
+    currentView === 'pantheons' ||
+    (currentView === 'reader' && Boolean(currentEntryId?.includes('/pantheon/')));
+
+  const primaryItemClass = (active: boolean) =>
+    `w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xs text-[12.5px] transition-colors cursor-pointer group ${
+      active
+        ? 'bg-stone-900/95 text-amber-100 font-medium ring-1 ring-inset ring-amber-500/30'
+        : 'text-stone-300 hover:bg-stone-900/60 hover:text-stone-100 font-normal'
+    }`;
+
+  const primaryIconClass = (active: boolean) =>
+    `w-3.5 h-3.5 shrink-0 transition-colors ${
+      active ? 'text-amber-300' : 'text-stone-400 group-hover:text-amber-300/80'
+    }`;
+
+  const handleGo = (id: string) => {
+    onNavigateToEntry(id);
+    onClose();
+  };
+
+  const handleView = (v: SidebarView) => {
+    onSetView(v);
+    onClose();
+  };
+
+  const renderChapterHeader = (
+    num: string,
+    title: string,
+    isOpenSection: boolean,
+    onToggle: () => void,
+    count?: number,
+    isActiveGroup?: boolean
+  ) => (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={isOpenSection}
+      className="w-full flex items-center justify-between gap-2 py-1.5 px-1 rounded-xs text-left group cursor-pointer hover:bg-stone-900/45 transition-colors"
+    >
+      <span className="flex items-baseline gap-2 min-w-0">
+        <span
+          className={`font-mono tabular-nums text-[9.5px] shrink-0 select-none ${
+            isActiveGroup ? 'text-amber-400' : 'text-stone-500 group-hover:text-stone-400'
+          }`}
+        >
+          {num}
+        </span>
+        <span
+          className={`text-[12px] font-sans tracking-normal truncate ${
+            isActiveGroup
+              ? 'text-amber-100 font-medium'
+              : 'text-stone-200 group-hover:text-stone-100 font-medium'
+          }`}
+        >
+          {title}
+        </span>
+      </span>
+      <span className="flex items-center gap-1.5 shrink-0">
+        {typeof count === 'number' && (
+          <span className="font-mono tabular-nums text-[10px] text-stone-500">
+            {count}
+          </span>
+        )}
+        {isOpenSection ? (
+          <ChevronDown className="w-3 h-3 text-stone-500 group-hover:text-stone-300" />
+        ) : (
+          <ChevronRight className="w-3 h-3 text-stone-500 group-hover:text-stone-300" />
+        )}
+      </span>
+    </button>
+  );
+
   return (
     <>
       {/* Mobile backdrop */}
@@ -113,53 +450,76 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 w-72 bg-[#0e0c0a] border-r border-stone-800/80 flex flex-col transition-transform duration-200 ease-out md:translate-x-0 print:hidden ${
+        aria-label="Codex navigation"
+        className={`fixed top-0 bottom-0 left-0 z-40 w-72 bg-[#0e0c0a] border-r border-stone-800/80 flex flex-col transition-transform duration-200 ease-out print:hidden ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        } ${isDesktopCollapsed ? 'md:-translate-x-full' : 'md:translate-x-0'}`}
       >
-        {/* Brand Header */}
-        <div className="px-4 py-4 border-b border-stone-800/75 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => {
-              onNavigateToEntry('index');
-              onClose();
-            }}
-            className="flex items-center gap-3 text-left group cursor-pointer"
-          >
-            <div className="w-7 h-7 rounded-sm border border-amber-500/40 bg-amber-500/8 flex items-center justify-center text-amber-300 shrink-0 group-hover:border-amber-400/70 transition-colors">
-              <CrossedSwords className="w-3.5 h-3.5" />
-            </div>
-            <div className="leading-tight">
-              <div className="font-fantasy font-medium text-stone-100 text-[15px] tracking-wide group-hover:text-amber-200 transition-colors">
-                Campaign Archive
+        {/* Brand Colophon Header with faint chiaroscuro plate vignette */}
+        <div className="relative overflow-hidden px-4 py-3.5 border-b border-stone-800/80 bg-[#0b0908] shrink-0">
+          <img
+            src={ARCHIVAL_PLATES.heroCodex.src}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.17] pointer-events-none select-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#0e0c0a]/95 via-[#0e0c0a]/82 to-[#0e0c0a]/45 pointer-events-none"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => handleGo('index')}
+              className="flex items-center gap-3 text-left group cursor-pointer min-w-0"
+            >
+              <div className="w-7 h-7 rounded-xs border border-amber-500/45 bg-[#0e0c0a]/80 flex items-center justify-center text-amber-300 shrink-0 group-hover:border-amber-400/80 transition-colors">
+                <CrossedSwords className="w-3.5 h-3.5" />
               </div>
-              <div className="text-[11px] font-serif italic text-stone-400">
-                Fifth Edition Codex
+              <div className="leading-tight min-w-0">
+                <div className="font-fantasy font-medium text-stone-100 text-[14.5px] tracking-wide group-hover:text-amber-200 transition-colors truncate">
+                  Campaign Archive
+                </div>
+                <div className="text-[11px] font-serif italic text-stone-400 truncate">
+                  Fifth Edition Codex
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close navigation"
-            className="p-1.5 text-stone-400 hover:text-stone-100 rounded-sm hover:bg-stone-800/80 md:hidden cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            <div className="flex items-center shrink-0">
+              {onToggleDesktopCollapse && (
+                <button
+                  type="button"
+                  onClick={onToggleDesktopCollapse}
+                  aria-label="Collapse index rail"
+                  title="Collapse index rail"
+                  className="hidden md:inline-flex p-1.5 text-stone-400 hover:text-amber-200 rounded-xs hover:bg-stone-900/80 transition-colors cursor-pointer"
+                >
+                  <PanelLeftClose className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close navigation"
+                className="p-1.5 text-stone-400 hover:text-stone-100 rounded-xs hover:bg-stone-800/80 md:hidden cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Primary Views Rail */}
-        <nav aria-label="Primary sections" className="px-3 py-3 border-b border-stone-800/75 space-y-0.5 font-sans">
-          {onOpenSearch && (
+        {/* Global Search Bar (pinned) */}
+        {onOpenSearch && (
+          <div className="px-3 py-2.5 border-b border-stone-800/75 bg-[#0d0b09] shrink-0">
             <button
               type="button"
               onClick={() => {
                 onOpenSearch();
                 onClose();
               }}
-              className="w-full flex items-center justify-between px-2.5 py-2 mb-2.5 rounded-sm text-xs bg-[#151210] border border-stone-800 hover:border-amber-500/50 text-stone-300 hover:text-stone-100 transition-colors group cursor-pointer"
+              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xs text-xs font-sans bg-[#14110e] border border-stone-800/90 hover:border-amber-500/45 text-stone-300 hover:text-stone-100 transition-colors group cursor-pointer"
             >
               <span className="flex items-center gap-2">
                 <Search className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-colors" />
@@ -169,723 +529,858 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 Ctrl+K
               </kbd>
             </button>
-          )}
+          </div>
+        )}
 
-          {(() => {
-            const isHomeActive = currentView === 'reader' && (currentEntryId === 'index' || !currentEntryId);
-            const isBuilderActive = currentView === 'builder';
-            const isGraphActive = currentView === 'graph';
-            const isSpellsActive = currentView === 'spells';
-            const isRulesActive = currentView === 'reader' && Boolean(currentEntryId?.startsWith('rules/'));
-            const isMonstersActive =
-              currentView === 'monsters' ||
-              (currentView === 'reader' && Boolean(currentEntryId?.startsWith('monsters/')) && !companionIds.has(currentEntryId || ''));
-            const isCompanionsActive =
-              currentView === 'companions' ||
-              (currentView === 'reader' && Boolean(currentEntryId && companionIds.has(currentEntryId)));
-            const isItemsActive = currentView === 'items';
-            const isCampaignsActive = currentView === 'campaigns';
-            const isPantheonsActive =
-              currentView === 'pantheons' ||
-              (currentView === 'reader' && Boolean(currentEntryId?.includes('/pantheon/')));
-
-            const itemClass = (active: boolean) =>
-              `w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-sm text-[12.5px] transition-colors cursor-pointer group ${
-                active
-                  ? 'bg-stone-900/95 text-amber-100 font-medium ring-1 ring-inset ring-amber-500/30'
-                  : 'text-stone-300 hover:bg-stone-900/60 hover:text-stone-100 font-normal'
-              }`;
-
-            const iconClass = (active: boolean) =>
-              `w-3.5 h-3.5 shrink-0 transition-colors ${
-                active ? 'text-amber-300' : 'text-stone-400 group-hover:text-amber-300/80'
-              }`;
-
-            return (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigateToEntry('index');
-                    onClose();
-                  }}
-                  className={itemClass(isHomeActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <Compass className={iconClass(isHomeActive)} />
-                    <span className="truncate">Home</span>
-                  </span>
-                  {isHomeActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetView('builder');
-                    onClose();
-                  }}
-                  className={itemClass(isBuilderActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <CrossedSwords className={iconClass(isBuilderActive)} />
-                    <span className="truncate">Character Builder</span>
-                  </span>
-                  {isBuilderActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetView('campaigns');
-                    onClose();
-                  }}
-                  className={itemClass(isCampaignsActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <GothicRaven className={iconClass(isCampaignsActive)} />
-                    <span className="truncate">Campaigns</span>
-                  </span>
-                  {isCampaignsActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetView('spells');
-                    onClose();
-                  }}
-                  className={itemClass(isSpellsActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <SpellTome className={iconClass(isSpellsActive)} />
-                    <span className="truncate">Grimoire</span>
-                  </span>
-                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isSpellsActive ? 'text-amber-300' : 'text-stone-400'}`}>
-                    {spells.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigateToEntry('monsters/index');
-                    onClose();
-                  }}
-                  className={itemClass(isMonstersActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <GothicBat className={iconClass(isMonstersActive)} />
-                    <span className="truncate">Bestiary</span>
-                  </span>
-                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isMonstersActive ? 'text-amber-300' : 'text-stone-400'}`}>
-                    {monsters.length}
-                  </span>
-                </button>
-
-                {encounterSummary && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onNavigateToEntry('monsters?workbench=1');
-                      onClose();
-                    }}
-                    className="w-full flex items-center justify-between gap-2 pl-7 pr-2.5 py-1 rounded-sm border border-stone-800/80 bg-stone-900/50 hover:border-amber-500/45 text-[11px] font-sans text-stone-300 hover:text-amber-200 transition-colors cursor-pointer"
-                    title="Jump directly to the staged Encounter Workbench"
-                  >
-                    <span className="truncate">Encounter staged</span>
-                    <span className="font-mono tabular-nums text-[10px] text-amber-300 whitespace-nowrap shrink-0">
-                      {encounterSummary.totalMonsters} · {encounterSummary.difficulty}
-                    </span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigateToEntry('companions');
-                    onClose();
-                  }}
-                  className={itemClass(isCompanionsActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <LanternIcon className={iconClass(isCompanionsActive)} />
-                    <span className="truncate">Companions</span>
-                  </span>
-                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isCompanionsActive ? 'text-amber-300' : 'text-stone-400'}`}>
-                    {companions.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetView('items');
-                    onClose();
-                  }}
-                  className={itemClass(isItemsActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <DragonShield className={iconClass(isItemsActive)} />
-                    <span className="truncate">Armory &amp; Relics</span>
-                  </span>
-                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isItemsActive ? 'text-amber-300' : 'text-stone-400'}`}>
-                    {archiveDb.stats.items}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetView('pantheons');
-                    onClose();
-                  }}
-                  className={itemClass(isPantheonsActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <PantheonCrest className={iconClass(isPantheonsActive)} />
-                    <span className="truncate">Pantheons</span>
-                  </span>
-                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isPantheonsActive ? 'text-amber-300' : 'text-stone-400'}`}>
-                    {deities.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigateToEntry('rules/index');
-                    onClose();
-                  }}
-                  className={itemClass(isRulesActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <QuillScroll className={iconClass(isRulesActive)} />
-                    <span className="truncate">Rules Codex</span>
-                  </span>
-                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isRulesActive ? 'text-amber-300' : 'text-stone-400'}`}>
-                    {rules.length}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetView('graph');
-                    onClose();
-                  }}
-                  className={itemClass(isGraphActive)}
-                >
-                  <span className="flex items-center gap-2.5 truncate">
-                    <Network className={iconClass(isGraphActive)} />
-                    <span className="truncate">Knowledge Graph</span>
-                  </span>
-                  {isGraphActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
-                </button>
-              </>
-            );
-          })()}
-        </nav>
-
-        {/* Scrollable Tree Navigation */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-4 text-xs font-sans">
-          {/* SESSION PREP PINBOARD */}
-          <div>
-            <div className="flex items-center justify-between py-1">
+        {/* Unified Scrollable Column: Primary Views + Utility Drawers + Table of Contents */}
+        <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4 font-sans">
+          {/* Primary Views Rail — 3 calm thematic bands */}
+          <nav aria-label="Primary sections" className="space-y-3">
+            {/* Band I: Atlas */}
+            <div className="space-y-0.5">
+              <div className="px-2.5 pb-0.5 font-serif italic text-[11px] text-stone-500">
+                Atlas
+              </div>
               <button
                 type="button"
-                onClick={() => toggleSection('pinned')}
-                className="flex-1 flex items-center justify-between text-stone-300 hover:text-amber-200 font-semibold uppercase text-[11px] tracking-wider cursor-pointer"
+                onClick={() => handleGo('index')}
+                className={primaryItemClass(isHomeActive)}
               >
-                <div className="flex items-center gap-1.5">
-                  <Bookmark className={`w-3.5 h-3.5 ${pinnedEntries.length > 0 ? 'text-amber-400 fill-amber-400/80' : 'text-stone-400'}`} />
-                  <span>
-                    Session Prep (<span className="font-mono tabular-nums">{pinnedEntries.length}</span>)
-                  </span>
-                </div>
-                {openSections.pinned ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                <span className="flex items-center gap-2.5 truncate">
+                  <Compass className={primaryIconClass(isHomeActive)} />
+                  <span className="truncate">Home</span>
+                </span>
+                {isHomeActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
               </button>
-              {pinnedEntries.length > 0 && openSections.pinned && (
+              <button
+                type="button"
+                onClick={() => handleView('campaigns')}
+                className={primaryItemClass(isCampaignsActive)}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <GothicRaven className={primaryIconClass(isCampaignsActive)} />
+                  <span className="truncate">Campaigns</span>
+                </span>
+                {isCampaignsActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleView('graph')}
+                className={primaryItemClass(isGraphActive)}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <Network className={primaryIconClass(isGraphActive)} />
+                  <span className="truncate">Knowledge Graph</span>
+                </span>
+                {isGraphActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
+              </button>
+            </div>
+
+            {/* Band II: Compendia */}
+            <div className="space-y-0.5">
+              <div className="px-2.5 pb-0.5 font-serif italic text-[11px] text-stone-500">
+                Compendia
+              </div>
+              <button
+                type="button"
+                onClick={() => handleView('spells')}
+                className={primaryItemClass(isSpellsActive)}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <SpellTome className={primaryIconClass(isSpellsActive)} />
+                  <span className="truncate">Grimoire</span>
+                </span>
+                <span className={`font-mono tabular-nums text-[10.5px] shrink-0 ${isSpellsActive ? 'text-amber-300' : 'text-stone-500'}`}>
+                  {spells.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleGo('monsters/index')}
+                className={primaryItemClass(isMonstersActive)}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <GothicBat className={primaryIconClass(isMonstersActive)} />
+                  <span className="truncate">Bestiary</span>
+                </span>
+                <span className={`font-mono tabular-nums text-[10.5px] shrink-0 ${isMonstersActive ? 'text-amber-300' : 'text-stone-500'}`}>
+                  {monsters.length}
+                </span>
+              </button>
+
+              {encounterSummary && (
                 <button
                   type="button"
-                  onClick={clearPins}
-                  title="Clear all pinned entries"
-                  aria-label="Clear all pinned entries"
-                  className="ml-1.5 p-1 rounded text-stone-400 hover:text-rose-300 hover:bg-stone-900 cursor-pointer"
+                  onClick={() => handleGo('monsters?workbench=1')}
+                  className="w-full flex items-center justify-between gap-2 pl-7 pr-2.5 py-1 rounded-xs border border-stone-800/80 bg-[#13100d] hover:border-amber-500/45 text-[11px] text-stone-300 hover:text-amber-200 transition-colors cursor-pointer"
+                  title="Jump directly to the staged Encounter Workbench"
                 >
-                  <Trash2 className="w-3 h-3" />
+                  <span className="truncate font-serif italic">Encounter staged</span>
+                  <span className="font-mono tabular-nums text-[10px] text-amber-300 whitespace-nowrap shrink-0">
+                    {encounterSummary.totalMonsters} · {encounterSummary.difficulty}
+                  </span>
                 </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => handleGo('companions')}
+                className={primaryItemClass(isCompanionsActive)}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <LanternIcon className={primaryIconClass(isCompanionsActive)} />
+                  <span className="truncate">Companions</span>
+                </span>
+                <span className={`font-mono tabular-nums text-[10.5px] shrink-0 ${isCompanionsActive ? 'text-amber-300' : 'text-stone-500'}`}>
+                  {companions.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleView('items')}
+                className={primaryItemClass(isItemsActive)}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <DragonShield className={primaryIconClass(isItemsActive)} />
+                  <span className="truncate">Armory &amp; Relics</span>
+                </span>
+                <span className={`font-mono tabular-nums text-[10.5px] shrink-0 ${isItemsActive ? 'text-amber-300' : 'text-stone-500'}`}>
+                  {archiveDb.stats.items}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleView('pantheons')}
+                className={primaryItemClass(isPantheonsActive)}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <PantheonCrest className={primaryIconClass(isPantheonsActive)} />
+                  <span className="truncate">Pantheons</span>
+                </span>
+                <span className={`font-mono tabular-nums text-[10.5px] shrink-0 ${isPantheonsActive ? 'text-amber-300' : 'text-stone-500'}`}>
+                  {deities.length}
+                </span>
+              </button>
+            </div>
+
+            {/* Band III: Atelier */}
+            <div className="space-y-0.5">
+              <div className="px-2.5 pb-0.5 font-serif italic text-[11px] text-stone-500">
+                Atelier
+              </div>
+              <button
+                type="button"
+                onClick={() => handleView('builder')}
+                className={primaryItemClass(isBuilderActive)}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <CrossedSwords className={primaryIconClass(isBuilderActive)} />
+                  <span className="truncate">Character Builder</span>
+                </span>
+                {isBuilderActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleGo('rules/index')}
+                className={primaryItemClass(isRulesActive)}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <QuillScroll className={primaryIconClass(isRulesActive)} />
+                  <span className="truncate">Rules Codex</span>
+                </span>
+                <span className={`font-mono tabular-nums text-[10.5px] shrink-0 ${isRulesActive ? 'text-amber-300' : 'text-stone-500'}`}>
+                  {rules.length}
+                </span>
+              </button>
+            </div>
+          </nav>
+
+          <TaperedRule variant="stone" />
+
+          {/* Quiet Desk Drawers: Session Prep & Recent Folios */}
+          <div className="space-y-1.5 text-xs">
+            {/* Session Prep Pinboard */}
+            <div>
+              <div className="flex items-center justify-between gap-1">
+                <button
+                  type="button"
+                  onClick={() => toggleSection('pinned')}
+                  aria-expanded={openSections.pinned}
+                  className="flex-1 flex items-center justify-between gap-2 py-1 px-1.5 rounded-xs text-stone-300 hover:text-amber-200 hover:bg-stone-900/45 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Bookmark
+                      className={`w-3 h-3 shrink-0 ${
+                        pinnedEntries.length > 0 ? 'text-amber-400 fill-amber-400/75' : 'text-stone-500'
+                      }`}
+                    />
+                    <span className="text-[11.5px] font-medium truncate">Session Prep</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <span className="font-mono tabular-nums text-[10px] text-stone-500">
+                      {pinnedEntries.length}
+                    </span>
+                    {openSections.pinned ? (
+                      <ChevronDown className="w-3 h-3 text-stone-500" />
+                    ) : (
+                      <ChevronRight className="w-3 h-3 text-stone-500" />
+                    )}
+                  </span>
+                </button>
+                {pinnedEntries.length > 0 && openSections.pinned && (
+                  <button
+                    type="button"
+                    onClick={clearPins}
+                    className="px-1.5 py-0.5 text-[10px] text-stone-500 hover:text-rose-300 transition-colors cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {openSections.pinned && (
+                <div className="ml-2.5 pl-2.5 mt-1 space-y-0.5 border-l border-stone-800/75">
+                  {pinnedEntries.length === 0 ? (
+                    <p className="py-1 text-[11px] font-serif italic text-stone-500 leading-snug">
+                      Pin any folio while reading to keep it ready at the table.
+                    </p>
+                  ) : (
+                    pinnedEntries.map((pe, idx) => {
+                      const isActive = currentView === 'reader' && currentEntryId === pe.id;
+                      return (
+                        <div
+                          key={pe.id}
+                          className={`group flex items-center justify-between gap-1 rounded-xs px-2 py-1 transition-colors ${
+                            isActive
+                              ? 'bg-stone-900/95 text-amber-100 font-medium ring-1 ring-inset ring-amber-500/25'
+                              : 'text-stone-300 hover:bg-stone-900/60 hover:text-stone-100'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleGo(pe.id)}
+                            className="flex-1 text-left min-w-0 cursor-pointer"
+                          >
+                            <div className="truncate text-[11.5px] leading-tight">{pe.title}</div>
+                            <div className="text-[10px] font-serif italic text-stone-500 capitalize truncate">
+                              {pe.category.replace(/-/g, ' ')}
+                            </div>
+                          </button>
+                          <div className="flex items-center shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                            {pinnedEntries.length > 1 && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => movePin(pe.id, 'up')}
+                                  disabled={idx === 0}
+                                  aria-label={`Move ${pe.title} up`}
+                                  className="p-0.5 text-stone-500 hover:text-amber-300 disabled:opacity-25 cursor-pointer"
+                                >
+                                  <ChevronUp className="w-3 h-3" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => movePin(pe.id, 'down')}
+                                  disabled={idx === pinnedEntries.length - 1}
+                                  aria-label={`Move ${pe.title} down`}
+                                  className="p-0.5 text-stone-500 hover:text-amber-300 disabled:opacity-25 cursor-pointer"
+                                >
+                                  <ChevronDown className="w-3 h-3" />
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => unpin(pe.id)}
+                              aria-label={`Unpin ${pe.title}`}
+                              className="p-0.5 text-stone-500 hover:text-rose-300 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               )}
             </div>
 
-            {openSections.pinned && (
-              <div className="pl-2 mt-1 space-y-1 border-l border-stone-800">
-                {pinnedEntries.length === 0 ? (
-                  <p className="px-2 py-1.5 text-[11px] text-stone-400 leading-snug">
-                    Pin spells, monsters, items, deities, or rules from any page for instant mid-session access.
-                  </p>
-                ) : (
-                  pinnedEntries.map((pe, idx) => (
-                    <div
-                      key={pe.id}
-                      className={`group flex items-center justify-between gap-1 rounded-lg px-2 py-1 transition-colors ${
-                        currentView === 'reader' && currentEntryId === pe.id
-                          ? 'bg-amber-500/15 text-amber-200 font-semibold'
-                          : 'text-stone-300 hover:bg-stone-900/80 hover:text-white'
-                      }`}
+            {/* Recent Folios (appears once the reader has visited entries) */}
+            {recentEntries.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleSection('recent')}
+                    aria-expanded={openSections.recent}
+                    className="flex-1 flex items-center justify-between gap-2 py-1 px-1.5 rounded-xs text-stone-300 hover:text-amber-200 hover:bg-stone-900/45 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Clock className="w-3 h-3 shrink-0 text-stone-500" />
+                      <span className="text-[11.5px] font-medium truncate">Recent Folios</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-mono tabular-nums text-[10px] text-stone-500">
+                        {recentEntries.length}
+                      </span>
+                      {openSections.recent ? (
+                        <ChevronDown className="w-3 h-3 text-stone-500" />
+                      ) : (
+                        <ChevronRight className="w-3 h-3 text-stone-500" />
+                      )}
+                    </span>
+                  </button>
+                  {openSections.recent && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearRecentEntries();
+                        setRecentIds([]);
+                        setOpenSections(s => ({ ...s, recent: false }));
+                      }}
+                      className="px-1.5 py-0.5 text-[10px] text-stone-500 hover:text-rose-300 transition-colors cursor-pointer"
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onNavigateToEntry(pe.id);
-                          onClose();
-                        }}
-                        className="flex-1 text-left min-w-0 cursor-pointer"
-                      >
-                        <div className="truncate text-xs">{pe.title}</div>
-                        <div className="text-[10px] text-stone-400 capitalize truncate">
-                          {pe.category.replace(/-/g, ' ')}
-                        </div>
-                      </button>
-                      <div className="flex items-center shrink-0">
-                        {pinnedEntries.length > 1 && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => movePin(pe.id, 'up')}
-                              disabled={idx === 0}
-                              aria-label={`Move ${pe.title} up`}
-                              title="Move up"
-                              className="p-0.5 text-stone-400 hover:text-amber-300 disabled:opacity-30 disabled:cursor-not-allowed rounded cursor-pointer"
-                            >
-                              <ChevronUp className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => movePin(pe.id, 'down')}
-                              disabled={idx === pinnedEntries.length - 1}
-                              aria-label={`Move ${pe.title} down`}
-                              title="Move down"
-                              className="p-0.5 text-stone-400 hover:text-amber-300 disabled:opacity-30 disabled:cursor-not-allowed rounded cursor-pointer"
-                            >
-                              <ChevronDown className="w-3 h-3" />
-                            </button>
-                          </>
-                        )}
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                {openSections.recent && (
+                  <div className="ml-2.5 pl-2.5 mt-1 space-y-0.5 border-l border-stone-800/75">
+                    {recentEntries.map(re => {
+                      const isActive = currentView === 'reader' && currentEntryId === re.id;
+                      return (
                         <button
+                          key={re.id}
                           type="button"
-                          onClick={() => unpin(pe.id)}
-                          aria-label={`Unpin ${pe.title}`}
-                          title="Unpin"
-                          className="p-1 text-stone-400 hover:text-rose-300 rounded cursor-pointer"
+                          onClick={() => handleGo(re.id)}
+                          className={`w-full text-left rounded-xs px-2 py-1 transition-colors flex items-baseline justify-between gap-2 cursor-pointer ${
+                            isActive
+                              ? 'bg-stone-900/95 text-amber-100 font-medium'
+                              : 'text-stone-400 hover:bg-stone-900/60 hover:text-stone-100'
+                          }`}
                         >
-                          <X className="w-3 h-3" />
+                          <span className="truncate text-[11.5px]">{re.title}</span>
+                          <span className="text-[9.5px] font-serif italic text-stone-500 capitalize shrink-0">
+                            {re.category.replace(/-/g, ' ')}
+                          </span>
                         </button>
-                      </div>
-                    </div>
-                  ))
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             )}
           </div>
 
-          {/* CAMPAIGNS ACCORDION */}
-          <div>
-            <button
-              onClick={() => toggleSection('campaigns')}
-              className="w-full flex items-center justify-between text-stone-400 hover:text-stone-200 font-semibold uppercase text-[11px] tracking-wider py-1 cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <Compass className="w-3.5 h-3.5 text-amber-500" />
-                <span>Campaign Realms</span>
-              </div>
-              {openSections.campaigns ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
+          <TaperedRule variant="stone" />
 
-            {openSections.campaigns && (
-              <div className="pl-2 mt-1 space-y-0.5 border-l border-stone-800">
-                {[
-                  {
-                    id: 'campaigns/curse-of-strahd/index',
-                    pantheonId: 'campaigns/curse-of-strahd/pantheon/index',
-                    pantheonLabel: 'Faiths of Barovia',
-                    title: 'Curse of Strahd',
-                    icon: <GothicRaven className="w-3.5 h-3.5 text-rose-400 shrink-0" />,
-                    activeClass: 'text-rose-200 bg-rose-950/60 font-semibold border border-rose-800/60'
-                  },
-                  {
-                    id: 'campaigns/ra-golvek/index',
-                    pantheonId: 'campaigns/ra-golvek/pantheon/index',
-                    pantheonLabel: 'Deitric Realms',
-                    title: "Ra Gol'vek",
-                    icon: <LanternIcon className="w-3.5 h-3.5 text-cyan-400 shrink-0" />,
-                    activeClass: 'text-cyan-200 bg-cyan-950/60 font-semibold border border-cyan-800/60'
-                  },
-                  {
-                    id: 'campaigns/vyrun/index',
-                    pantheonId: 'campaigns/vyrun/pantheon/index',
-                    pantheonLabel: 'Reawakened Old Gods',
-                    title: 'Vyrun',
-                    icon: <Flame className="w-3.5 h-3.5 text-emerald-400 shrink-0" />,
-                    activeClass: 'text-emerald-200 bg-emerald-950/60 font-semibold border border-emerald-800/60'
-                  }
-                ].map(c => (
-                  <React.Fragment key={c.id}>
-                    <button
-                      onClick={() => {
-                        onNavigateToEntry(c.id);
-                        onClose();
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors truncate flex items-center gap-2 cursor-pointer ${
-                        currentView === 'reader' && currentEntryId === c.id
-                          ? c.activeClass
-                          : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                      }`}
-                    >
-                      {c.icon}
-                      <span className="truncate">{c.title}</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        onNavigateToEntry(c.pantheonId);
-                        onClose();
-                      }}
-                      className={`w-full text-left pl-7 pr-2.5 py-1 rounded-lg transition-colors truncate text-[11px] flex items-center gap-1.5 cursor-pointer ${
-                        currentView === 'reader' && currentEntryId === c.pantheonId
-                          ? 'text-amber-300 bg-amber-500/10 font-semibold'
-                          : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                      }`}
-                    >
-                      <PantheonCrest className="w-3 h-3 text-amber-400/80 shrink-0" />
-                      <span className="truncate">{c.pantheonLabel}</span>
-                    </button>
-                  </React.Fragment>
-                ))}
+          {/* Numbered Table of Contents Tree */}
+          <div className="space-y-2.5 text-xs">
+            <div className="space-y-1.5">
+              <div className="px-1 flex items-baseline justify-between gap-2">
+                <h2 className="font-serif italic text-[14.5px] text-stone-200 leading-none">
+                  Table of Contents
+                </h2>
+                <span className="font-mono tabular-nums text-[9.5px] text-stone-500">
+                  {isFiltering ? `${totalFilterHits} shown` : 'VI chapters'}
+                </span>
+              </div>
+
+              <div className="relative">
+                <input
+                  type="text"
+                  value={tocQuery}
+                  onChange={e => setTocQuery(e.target.value)}
+                  placeholder="Filter chapters, classes, feats…"
+                  aria-label="Filter table of contents"
+                  className="w-full pl-2.5 pr-6 py-1 rounded-xs bg-[#13100d] border border-stone-800/80 focus:border-amber-500/50 focus:outline-none text-[11px] text-stone-200 placeholder:text-stone-500 transition-colors"
+                />
+                {isFiltering && (
+                  <button
+                    type="button"
+                    onClick={() => setTocQuery('')}
+                    aria-label="Clear index filter"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-stone-500 hover:text-stone-200 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {isFiltering && totalFilterHits === 0 && (
+              <div className="px-2.5 py-3 rounded-xs border border-stone-800/75 bg-[#120f0c] text-center space-y-2">
+                <p className="font-serif italic text-[11.5px] text-stone-400">
+                  No index headings match &ldquo;{tocQuery.trim()}&rdquo;.
+                </p>
+                {onOpenSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenSearch();
+                      onClose();
+                    }}
+                    className="text-[11px] text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
+                  >
+                    Search full codex
+                  </button>
+                )}
               </div>
             )}
-          </div>
 
-          {/* SPELLS ACCORDION */}
-          <div>
-            <button
-              onClick={() => toggleSection('spells')}
-              className="w-full flex items-center justify-between text-stone-400 hover:text-stone-200 font-semibold uppercase text-[11px] tracking-wider py-1 cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <ArcaneSigil className="w-3.5 h-3.5 text-violet-400" />
-                <span>Spells (<span className="font-mono tabular-nums">{spells.length}</span>)</span>
-              </div>
-              {openSections.spells ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
+            {/* 01 · Campaign Realms */}
+            {(!isFiltering || filteredRealms.length > 0) && (
+              <div>
+                {renderChapterHeader(
+                  '01',
+                  'Campaign Realms',
+                  isFiltering || openSections.campaigns,
+                  () => toggleSection('campaigns'),
+                  filteredRealms.length,
+                  currentView === 'reader' && Boolean(currentEntryId?.startsWith('campaigns/'))
+                )}
+                {(isFiltering || openSections.campaigns) && (
+                  <div className="ml-2.5 pl-2.5 mt-0.5 space-y-0.5 border-l border-stone-800/75">
+                    {filteredRealms.map(realm => {
+                      const isRealmActive =
+                        currentView === 'reader' && currentEntryId === realm.id;
+                      const isPantheonActive =
+                        currentView === 'reader' && currentEntryId === realm.pantheonId;
+                      const realmTone = {
+                        rose: {
+                          icon: <GothicRaven className="w-3.5 h-3.5 text-rose-400 shrink-0" />,
+                          active: 'text-rose-100 bg-rose-950/50 font-medium ring-1 ring-inset ring-rose-700/45'
+                        },
+                        cyan: {
+                          icon: <LanternIcon className="w-3.5 h-3.5 text-cyan-400 shrink-0" />,
+                          active: 'text-cyan-100 bg-cyan-950/45 font-medium ring-1 ring-inset ring-cyan-700/40'
+                        },
+                        amber: {
+                          icon: <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />,
+                          active: 'text-amber-100 bg-amber-950/45 font-medium ring-1 ring-inset ring-amber-600/40'
+                        }
+                      }[realm.tone];
 
-            {openSections.spells && (
-              <div className="pl-2 mt-1 space-y-0.5 border-l border-stone-800">
-                {[
-                  ['cantrips', 'Cantrips'],
-                  ['1st-level', '1st Level'], ['2nd-level', '2nd Level'], ['3rd-level', '3rd Level'],
-                  ['4th-level', '4th Level'], ['5th-level', '5th Level'], ['6th-level', '6th Level'],
-                  ['7th-level', '7th Level'], ['8th-level', '8th Level'], ['9th-level', '9th Level']
-                ].map(([folder, label]) => {
-                  const levelSpells = spells.filter(spell => spell.subcategory === folder);
-                  return (
-                    <button
-                      key={folder}
-                      onClick={() => {
-                        onNavigateToEntry(`spells/${folder}/index`);
-                        onClose();
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg transition-colors truncate text-stone-400 hover:text-stone-200 hover:bg-stone-900/70 flex items-center justify-between cursor-pointer"
-                    >
-                      <span>{label}</span>
-                      <span className="text-[10px] text-stone-400 font-mono tabular-nums">{levelSpells.length}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* CLASSES ACCORDION */}
-          <div>
-            <button
-              onClick={() => toggleSection('classes')}
-              className="w-full flex items-center justify-between text-stone-400 hover:text-stone-200 font-semibold uppercase text-[11px] tracking-wider py-1 cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <Sword className="w-3.5 h-3.5 text-rose-400" />
-                <span>Classes (<span className="font-mono tabular-nums">{classes.length}</span>)</span>
-              </div>
-              {openSections.classes ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
-
-            {openSections.classes && (
-              <div className="pl-2 mt-1 space-y-0.5 border-l border-stone-800">
-                {classes.map(cls => (
-                  <React.Fragment key={cls.id}>
-                    <button
-                      onClick={() => {
-                        onNavigateToEntry(cls.id);
-                        onClose();
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors flex items-center justify-between cursor-pointer ${
-                        currentView === 'reader' && currentEntryId === cls.id
-                          ? 'text-rose-300 bg-rose-950/50 font-semibold'
-                          : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                      }`}
-                    >
-                      <span className="truncate">{cls.title}</span>
-                      <span className="text-[10px] text-stone-400 font-mono tabular-nums">{cls.hit_die}</span>
-                    </button>
-                    {(() => {
-                      const subclassIdx = getSubclassIndexForClass(cls.title);
-                      const pools = getClassOptionPoolsForClass(cls.title);
-                      if (!subclassIdx && pools.length === 0) return null;
-                      const term = getSubclassTerminology(cls.title);
                       return (
-                        <div className="ml-3 mb-1 border-l border-stone-800 pl-2 space-y-0.5">
-                          {subclassIdx && (
-                            <button
-                              key={subclassIdx.id}
-                              onClick={() => {
-                                onNavigateToEntry(subclassIdx.id);
-                                onClose();
-                              }}
-                              className={`w-full text-left px-2 py-1 rounded-lg transition-colors truncate text-[11px] cursor-pointer ${
-                                currentView === 'reader' && currentEntryId === subclassIdx.id
-                                  ? 'text-amber-300 bg-amber-500/10 font-semibold'
-                                  : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                              }`}
-                            >
-                              {term.plural}
-                            </button>
-                          )}
-                          {pools.map(pool => (
-                            <button
-                              key={pool.id}
-                              onClick={() => {
-                                onNavigateToEntry(pool.id);
-                                onClose();
-                              }}
-                              className={`w-full text-left px-2 py-1 rounded-lg transition-colors truncate text-[11px] cursor-pointer ${
-                                currentView === 'reader' && currentEntryId === pool.id
-                                  ? 'text-amber-300 bg-amber-500/10 font-semibold'
-                                  : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                              }`}
-                            >
-                              {pool.title}
-                            </button>
-                          ))}
+                        <div key={realm.id} className="space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handleGo(realm.id)}
+                            className={`w-full text-left px-2 py-1 rounded-xs transition-colors truncate flex items-center gap-2 text-[11.5px] cursor-pointer ${
+                              isRealmActive
+                                ? realmTone.active
+                                : 'text-stone-300 hover:text-stone-100 hover:bg-stone-900/60'
+                            }`}
+                          >
+                            {realmTone.icon}
+                            <span className="truncate">{realm.title}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleGo(realm.pantheonId)}
+                            className={`w-full text-left pl-6 pr-2 py-0.5 rounded-xs transition-colors truncate text-[11px] font-serif italic flex items-center gap-1.5 cursor-pointer ${
+                              isPantheonActive
+                                ? 'text-amber-200 bg-amber-500/10'
+                                : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/50'
+                            }`}
+                          >
+                            <PantheonCrest className="w-2.5 h-2.5 text-stone-500 shrink-0" />
+                            <span className="truncate">{realm.pantheonLabel}</span>
+                          </button>
                         </div>
                       );
-                    })()}
-                  </React.Fragment>
-                ))}
+                    })}
+                  </div>
+                )}
               </div>
             )}
-          </div>
 
-          {/* RACES ACCORDION */}
-          <div>
-            <button
-              onClick={() => toggleSection('races')}
-              className="w-full flex items-center justify-between text-stone-400 hover:text-stone-200 font-semibold uppercase text-[11px] tracking-wider py-1 cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Races &amp; Ancestries (<span className="font-mono tabular-nums">{races.length}</span>)</span>
-              </div>
-              {openSections.races ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
+            {/* 02 · Classes (compact 1-row with per-class disclosure chevron) */}
+            {(!isFiltering || filteredClassBranches.length > 0) && (
+              <div>
+                {renderChapterHeader(
+                  '02',
+                  'Classes',
+                  isFiltering || openSections.classes,
+                  () => toggleSection('classes'),
+                  filteredClassBranches.length,
+                  Boolean(activeClassId)
+                )}
+                {(isFiltering || openSections.classes) && (
+                  <div className="ml-2.5 pl-2.5 mt-0.5 space-y-0.5 border-l border-stone-800/75">
+                    {filteredClassBranches.map(({ entry: cls, subclassIdx, pools, term }) => {
+                      const hasChildren = Boolean(subclassIdx) || pools.length > 0;
+                      const isClsActive = currentView === 'reader' && currentEntryId === cls.id;
+                      const isBranchActive = activeClassId === cls.id;
+                      const isSubMatch =
+                        isFiltering &&
+                        (term.plural.toLowerCase().includes(normalizedQuery) ||
+                          pools.some(p => p.title.toLowerCase().includes(normalizedQuery)));
+                      const isBranchOpen = Boolean(
+                        hasChildren && (expandedClasses[cls.id] || isSubMatch)
+                      );
 
-            {openSections.races && (
-              <div className="pl-2 mt-1 space-y-0.5 border-l border-stone-800">
-                {races.map(r => (
-                  <button
-                    key={r.id}
-                    onClick={() => {
-                      onNavigateToEntry(r.id);
-                      onClose();
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors truncate cursor-pointer ${
-                      currentView === 'reader' && currentEntryId === r.id
-                        ? 'text-emerald-300 bg-emerald-500/10 font-semibold'
-                        : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                    }`}
-                  >
-                    {r.title}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+                      return (
+                        <div key={cls.id}>
+                          <div
+                            className={`flex items-center gap-0.5 rounded-xs transition-colors ${
+                              isClsActive
+                                ? 'bg-stone-900/95 text-amber-100 ring-1 ring-inset ring-amber-500/30'
+                                : isBranchActive
+                                  ? 'text-stone-100 hover:bg-stone-900/60'
+                                  : 'text-stone-300 hover:bg-stone-900/60 hover:text-stone-100'
+                            }`}
+                          >
+                            {hasChildren ? (
+                              <button
+                                type="button"
+                                onClick={() => toggleClassBranch(cls.id)}
+                                aria-expanded={isBranchOpen}
+                                aria-label={`${isBranchOpen ? 'Collapse' : 'Expand'} ${cls.title} branches`}
+                                className="p-1 text-stone-500 hover:text-amber-300 shrink-0 cursor-pointer"
+                              >
+                                {isBranchOpen ? (
+                                  <ChevronDown className="w-2.5 h-2.5" />
+                                ) : (
+                                  <ChevronRight className="w-2.5 h-2.5" />
+                                )}
+                              </button>
+                            ) : (
+                              <span aria-hidden="true" className="w-4.5 shrink-0" />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleGo(cls.id)}
+                              className="flex-1 min-w-0 py-1 pr-2 text-left flex items-baseline justify-between gap-2 text-[11.5px] cursor-pointer"
+                            >
+                              <span className={`truncate ${isClsActive || isBranchActive ? 'font-medium' : ''}`}>
+                                {cls.title}
+                              </span>
+                              {cls.hit_die && (
+                                <span
+                                  className={`font-mono tabular-nums text-[9.5px] shrink-0 ${
+                                    isClsActive ? 'text-amber-300' : 'text-stone-500'
+                                  }`}
+                                >
+                                  {cls.hit_die}
+                                </span>
+                              )}
+                            </button>
+                          </div>
 
-          {/* BACKGROUNDS ACCORDION */}
-          <div>
-            <button
-              onClick={() => toggleSection('backgrounds')}
-              className="w-full flex items-center justify-between text-stone-400 hover:text-stone-200 font-semibold uppercase text-[11px] tracking-wider py-1 cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <QuillScroll className="w-3.5 h-3.5 text-teal-400" />
-                <span>Backgrounds (<span className="font-mono tabular-nums">{backgrounds.length}</span>)</span>
-              </div>
-              {openSections.backgrounds ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
-
-            {openSections.backgrounds && (
-              <div className="pl-2 mt-1 space-y-0.5 border-l border-stone-800">
-                {backgrounds.map(b => (
-                  <button
-                    key={b.id}
-                    onClick={() => {
-                      onNavigateToEntry(b.id);
-                      onClose();
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors truncate cursor-pointer ${
-                      currentView === 'reader' && currentEntryId === b.id
-                        ? 'text-teal-300 bg-teal-500/10 font-semibold'
-                        : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                    }`}
-                  >
-                    {b.title}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* FEATS ACCORDION */}
-          <div>
-            <button
-              onClick={() => toggleSection('feats')}
-              className="w-full flex items-center justify-between text-stone-400 hover:text-stone-200 font-semibold uppercase text-[11px] tracking-wider py-1 cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <ArcaneSigil className="w-3.5 h-3.5 text-amber-400" />
-                <span>Feats (<span className="font-mono tabular-nums">{feats.length}</span>)</span>
-              </div>
-              {openSections.feats ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
-
-            {openSections.feats && (
-              <div className="pl-2 mt-1 space-y-0.5 border-l border-stone-800 max-h-48 overflow-y-auto">
-                {feats.map(f => (
-                  <button
-                    key={f.id}
-                    onClick={() => {
-                      onNavigateToEntry(f.id);
-                      onClose();
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors truncate cursor-pointer ${
-                      currentView === 'reader' && currentEntryId === f.id
-                        ? 'text-amber-300 bg-amber-500/10 font-semibold'
-                        : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                    }`}
-                  >
-                    {f.title}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* FIGHTING STYLES ACCORDION */}
-          <div>
-            <button
-              onClick={() => toggleSection('fightingStyles')}
-              className="w-full flex items-center justify-between text-stone-400 hover:text-stone-200 font-semibold uppercase text-[11px] tracking-wider py-1 cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5">
-                <Shield className="w-3.5 h-3.5 text-cyan-400" />
-                <span>Fighting Styles (<span className="font-mono tabular-nums">{fightingStyles.length}</span>)</span>
-              </div>
-              {openSections.fightingStyles ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
-
-            {openSections.fightingStyles && (
-              <div className="pl-2 mt-1 space-y-0.5 border-l border-stone-800 max-h-48 overflow-y-auto">
-                {fightingStyles.map(fs => (
-                  <button
-                    key={fs.id}
-                    onClick={() => {
-                      onNavigateToEntry(fs.id);
-                      onClose();
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors truncate cursor-pointer ${
-                      currentView === 'reader' && currentEntryId === fs.id
-                        ? 'text-cyan-300 bg-cyan-500/10 font-semibold'
-                        : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-                    }`}
-                  >
-                    {fs.title}
-                  </button>
-                ))}
+                          {isBranchOpen && (
+                            <div className="ml-4 pl-2.5 my-0.5 border-l border-stone-800/70 space-y-0.5">
+                              {subclassIdx && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleGo(subclassIdx.id)}
+                                  className={`w-full text-left px-2 py-0.5 rounded-xs transition-colors truncate text-[11px] font-serif italic cursor-pointer ${
+                                    currentView === 'reader' && currentEntryId === subclassIdx.id
+                                      ? 'text-amber-200 bg-amber-500/10'
+                                      : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/50'
+                                  }`}
+                                >
+                                  {term.plural}
+                                </button>
+                              )}
+                              {pools.map(pool => (
+                                <button
+                                  key={pool.id}
+                                  type="button"
+                                  onClick={() => handleGo(pool.id)}
+                                  className={`w-full text-left px-2 py-0.5 rounded-xs transition-colors truncate text-[11px] cursor-pointer ${
+                                    currentView === 'reader' && currentEntryId === pool.id
+                                      ? 'text-amber-200 bg-amber-500/10 font-medium'
+                                      : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/50'
+                                  }`}
+                                >
+                                  {pool.title}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
-          </div>
 
-          {/* GUIDES & RULES */}
-          <div className="pt-2 border-t border-stone-800/80 space-y-1">
-            <div className="text-[10px] text-stone-400 uppercase tracking-wider font-semibold px-2 mb-1">
-              Guides &amp; Mechanics
-            </div>
-            <button
-              onClick={() => {
-                onNavigateToEntry('character-builder');
-                onClose();
-              }}
-              className="w-full text-left px-2.5 py-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-900/70 transition-colors cursor-pointer"
-            >
-              How to Build a Character
-            </button>
-            <button
-              onClick={() => {
-                onNavigateToEntry('discovery-features');
-                onClose();
-              }}
-              className="w-full text-left px-2.5 py-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-900/70 transition-colors cursor-pointer"
-            >
-              Discovery &amp; Cross-Linking
-            </button>
-            <button
-              onClick={() => {
-                onNavigateToEntry('getting-started');
-                onClose();
-              }}
-              className="w-full text-left px-2.5 py-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-900/70 transition-colors cursor-pointer"
-            >
-              Getting Started Guide
-            </button>
-            <button
-              onClick={() => {
-                onNavigateToEntry('rules/licensing');
-                onClose();
-              }}
-              className={`w-full text-left px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                currentView === 'reader' && currentEntryId === 'rules/licensing'
-                  ? 'text-amber-300 bg-amber-500/10 font-semibold'
-                  : 'text-stone-400 hover:text-stone-200 hover:bg-stone-900/70'
-              }`}
-            >
-              Open Game License &amp; Attribution
-            </button>
+            {/* 03 · Spell Circles (2-column Roman-numeral thumb-index) */}
+            {(!isFiltering || filteredCircles.length > 0) && (
+              <div>
+                {renderChapterHeader(
+                  '03',
+                  'Spell Circles',
+                  isFiltering || openSections.spells,
+                  () => toggleSection('spells'),
+                  spells.length,
+                  currentView === 'reader' && Boolean(currentEntryId?.startsWith('spells/'))
+                )}
+                {(isFiltering || openSections.spells) && (
+                  <div className="mt-1 ml-2.5 grid grid-cols-2 gap-px bg-stone-800/70 border border-stone-800/80 rounded-xs overflow-hidden">
+                    {filteredCircles.map(circle => {
+                      const targetId = `spells/${circle.folder}/index`;
+                      const isCircleActive =
+                        currentView === 'reader' &&
+                        (currentEntryId === targetId ||
+                          (currentEntry?.category === 'spells' &&
+                            currentEntry.subcategory === circle.folder));
+                      const count = spellCountsByFolder[circle.folder] || 0;
+                      return (
+                        <button
+                          key={circle.folder}
+                          type="button"
+                          onClick={() => handleGo(targetId)}
+                          className={`px-2 py-1.5 text-left transition-colors flex items-baseline justify-between gap-1 cursor-pointer ${
+                            isCircleActive
+                              ? 'bg-[#1a1510] text-amber-100 font-medium'
+                              : 'bg-[#100d0b] text-stone-300 hover:bg-[#171310] hover:text-stone-100'
+                          }`}
+                        >
+                          <span className="flex items-baseline gap-1.5 min-w-0">
+                            <span
+                              className={`font-fantasy text-[10px] w-4 shrink-0 ${
+                                isCircleActive ? 'text-amber-300' : 'text-violet-300/75'
+                              }`}
+                            >
+                              {circle.roman}
+                            </span>
+                            <span className="text-[11px] truncate">{circle.label}</span>
+                          </span>
+                          <span
+                            className={`font-mono tabular-nums text-[9.5px] shrink-0 ${
+                              isCircleActive ? 'text-amber-300' : 'text-stone-500'
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 04 · Lineages & Origins (Races + Backgrounds grouped cleanly) */}
+            {(!isFiltering || filteredRaces.length > 0 || filteredBackgrounds.length > 0) && (
+              <div>
+                {renderChapterHeader(
+                  '04',
+                  'Lineages & Origins',
+                  isFiltering || openSections.origins,
+                  () => toggleSection('origins'),
+                  filteredRaces.length + filteredBackgrounds.length,
+                  currentView === 'reader' &&
+                    (currentEntry?.category === 'races' || currentEntry?.category === 'backgrounds')
+                )}
+                {(isFiltering || openSections.origins) && (
+                  <div className="ml-2.5 pl-2.5 mt-1 space-y-2 border-l border-stone-800/75">
+                    {filteredRaces.length > 0 && (
+                      <div className="space-y-0.5">
+                        <div className="px-2 flex items-baseline justify-between text-[10.5px] font-serif italic text-stone-500">
+                          <span>Races &amp; Ancestries</span>
+                          <span className="font-mono tabular-nums text-[9.5px] not-italic">
+                            {filteredRaces.length}
+                          </span>
+                        </div>
+                        <div className={isFiltering ? 'space-y-0.5' : 'space-y-0.5 max-h-48 overflow-y-auto pr-0.5'}>
+                          {filteredRaces.map(r => {
+                            const isActive = currentView === 'reader' && currentEntryId === r.id;
+                            return (
+                              <button
+                                key={r.id}
+                                type="button"
+                                onClick={() => handleGo(r.id)}
+                                className={`w-full text-left px-2 py-1 rounded-xs text-[11.5px] transition-colors truncate cursor-pointer ${
+                                  isActive
+                                    ? 'bg-stone-900/95 text-amber-100 font-medium ring-1 ring-inset ring-amber-500/25'
+                                    : 'text-stone-400 hover:text-stone-100 hover:bg-stone-900/60'
+                                }`}
+                              >
+                                {r.title}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {filteredBackgrounds.length > 0 && (
+                      <div className="space-y-0.5">
+                        <div className="px-2 flex items-baseline justify-between text-[10.5px] font-serif italic text-stone-500">
+                          <span>Backgrounds</span>
+                          <span className="font-mono tabular-nums text-[9.5px] not-italic">
+                            {filteredBackgrounds.length}
+                          </span>
+                        </div>
+                        <div className={isFiltering ? 'space-y-0.5' : 'space-y-0.5 max-h-48 overflow-y-auto pr-0.5'}>
+                          {filteredBackgrounds.map(b => {
+                            const isActive = currentView === 'reader' && currentEntryId === b.id;
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => handleGo(b.id)}
+                                className={`w-full text-left px-2 py-1 rounded-xs text-[11.5px] transition-colors truncate cursor-pointer ${
+                                  isActive
+                                    ? 'bg-stone-900/95 text-amber-100 font-medium ring-1 ring-inset ring-amber-500/25'
+                                    : 'text-stone-400 hover:text-stone-100 hover:bg-stone-900/60'
+                                }`}
+                              >
+                                {b.title}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 05 · Feats & Styles */}
+            {(!isFiltering || filteredFeats.length > 0 || filteredStyles.length > 0) && (
+              <div>
+                {renderChapterHeader(
+                  '05',
+                  'Feats & Styles',
+                  isFiltering || openSections.featsStyles,
+                  () => toggleSection('featsStyles'),
+                  filteredFeats.length + filteredStyles.length,
+                  currentView === 'reader' &&
+                    (currentEntry?.category === 'feats' ||
+                      currentEntry?.category === 'fighting-styles')
+                )}
+                {(isFiltering || openSections.featsStyles) && (
+                  <div className="ml-2.5 pl-2.5 mt-1 space-y-2 border-l border-stone-800/75">
+                    {filteredFeats.length > 0 && (
+                      <div className="space-y-0.5">
+                        <div className="px-2 flex items-baseline justify-between text-[10.5px] font-serif italic text-stone-500">
+                          <span>Feats</span>
+                          <span className="font-mono tabular-nums text-[9.5px] not-italic">
+                            {filteredFeats.length}
+                          </span>
+                        </div>
+                        <div className={isFiltering ? 'space-y-0.5' : 'space-y-0.5 max-h-48 overflow-y-auto pr-0.5'}>
+                          {filteredFeats.map(f => {
+                            const isActive = currentView === 'reader' && currentEntryId === f.id;
+                            return (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => handleGo(f.id)}
+                                className={`w-full text-left px-2 py-1 rounded-xs text-[11.5px] transition-colors truncate cursor-pointer ${
+                                  isActive
+                                    ? 'bg-stone-900/95 text-amber-100 font-medium ring-1 ring-inset ring-amber-500/25'
+                                    : 'text-stone-400 hover:text-stone-100 hover:bg-stone-900/60'
+                                }`}
+                              >
+                                {f.title}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {filteredStyles.length > 0 && (
+                      <div className="space-y-0.5">
+                        <div className="px-2 flex items-baseline justify-between text-[10.5px] font-serif italic text-stone-500">
+                          <span>Fighting Styles</span>
+                          <span className="font-mono tabular-nums text-[9.5px] not-italic">
+                            {filteredStyles.length}
+                          </span>
+                        </div>
+                        <div className={isFiltering ? 'space-y-0.5' : 'space-y-0.5 max-h-48 overflow-y-auto pr-0.5'}>
+                          {filteredStyles.map(fs => {
+                            const isActive = currentView === 'reader' && currentEntryId === fs.id;
+                            return (
+                              <button
+                                key={fs.id}
+                                type="button"
+                                onClick={() => handleGo(fs.id)}
+                                className={`w-full text-left px-2 py-1 rounded-xs text-[11.5px] transition-colors truncate cursor-pointer ${
+                                  isActive
+                                    ? 'bg-stone-900/95 text-cyan-100 font-medium ring-1 ring-inset ring-cyan-500/25'
+                                    : 'text-stone-400 hover:text-stone-100 hover:bg-stone-900/60'
+                                }`}
+                              >
+                                {fs.title}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 06 · Guides & Colophon */}
+            {(!isFiltering || filteredGuides.length > 0) && (
+              <div>
+                {renderChapterHeader(
+                  '06',
+                  'Guides & Colophon',
+                  isFiltering || openSections.guides,
+                  () => toggleSection('guides'),
+                  filteredGuides.length,
+                  currentView === 'reader' && GUIDE_LINKS.some(g => g.id === currentEntryId)
+                )}
+                {(isFiltering || openSections.guides) && (
+                  <div className="ml-2.5 pl-2.5 mt-0.5 space-y-0.5 border-l border-stone-800/75">
+                    {filteredGuides.map(guide => {
+                      const isActive =
+                        currentView === 'reader' && currentEntryId === guide.id;
+                      return (
+                        <button
+                          key={guide.id}
+                          type="button"
+                          onClick={() => handleGo(guide.id)}
+                          className={`w-full text-left px-2 py-1 rounded-xs text-[11.5px] transition-colors truncate cursor-pointer ${
+                            isActive
+                              ? 'bg-stone-900/95 text-amber-100 font-medium ring-1 ring-inset ring-amber-500/25'
+                              : 'text-stone-400 hover:text-stone-100 hover:bg-stone-900/60'
+                          }`}
+                        >
+                          {guide.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Sidebar Footer */}
-        <div className="px-4 py-3 border-t border-stone-800/75 bg-[#0e0c0a] text-[11px] text-stone-400 flex items-center justify-between font-sans">
+        {/* Quiet Colophon Footer */}
+        <div className="px-4 py-2.5 border-t border-stone-800/80 bg-[#0b0908] text-[11px] text-stone-400 flex items-center justify-between font-sans shrink-0">
           {onOpenChangelog ? (
             <button
               type="button"
               onClick={onOpenChangelog}
-              className="flex items-center gap-1.5 text-stone-300 hover:text-amber-200 transition-colors font-medium cursor-pointer"
+              className="flex items-center gap-1.5 text-stone-300 hover:text-amber-200 transition-colors cursor-pointer"
             >
               <QuillScroll className="w-3.5 h-3.5 text-amber-400/80" />
               <span>What&apos;s New</span>
             </button>
           ) : (
-            <span>Fifth Edition Codex</span>
+            <span className="font-serif italic">Fifth Edition Codex</span>
           )}
-          <span className="text-stone-400 font-mono tabular-nums text-[10px]">{archiveDb.stats.totalEntries.toLocaleString()} entries</span>
+          <span className="text-stone-500 font-mono tabular-nums text-[10px]">
+            {archiveDb.stats.totalEntries.toLocaleString()} folios
+          </span>
         </div>
       </aside>
     </>
