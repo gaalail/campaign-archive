@@ -1436,6 +1436,276 @@ export function resolveCreatureAtmosphere(entry?: ArchiveEntry | null): CardAtmo
   });
 }
 
+const SCHOOL_BASE_MAP: Record<string, AtmosphereSpec> = {
+  abjuration: {
+    plateKey: 'pantheonSanctuary',
+    objectPos: 'object-[72%_42%]',
+    heroPos: 'object-[74%_44%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-amber-600/18 via-cyan-950/16 to-transparent',
+    selectedRingClass: 'ring-amber-300/65',
+    accentTextClass: 'text-amber-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#211b14] via-[#13110e] to-[#0b0a09]',
+    disciplineLabel: 'Ward & Aegis'
+  },
+  conjuration: {
+    plateKey: 'deityAbyssal',
+    objectPos: 'object-[54%_36%]',
+    heroPos: 'object-[58%_38%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-violet-950/32 via-stone-950/18 to-transparent',
+    selectedRingClass: 'ring-violet-400/65',
+    accentTextClass: 'text-violet-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#1f1322] via-[#130d15] to-[#0a080b]',
+    disciplineLabel: 'Rift & Calling'
+  },
+  divination: {
+    plateKey: 'graphAtlas',
+    objectPos: 'object-[76%_50%]',
+    heroPos: 'object-[78%_50%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-cyan-950/28 via-amber-950/16 to-transparent',
+    selectedRingClass: 'ring-cyan-400/60',
+    accentTextClass: 'text-cyan-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#141c22] via-[#0f1316] to-[#090b0d]',
+    disciplineLabel: 'Sight & Omen'
+  },
+  enchantment: {
+    plateKey: 'grimoireMirror',
+    objectPos: 'object-[80%_48%]',
+    heroPos: 'object-[80%_46%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-violet-950/30 via-rose-950/18 to-transparent',
+    selectedRingClass: 'ring-violet-400/65',
+    accentTextClass: 'text-violet-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#211524] via-[#140e16] to-[#0b080c]',
+    disciplineLabel: 'Veil & Compulsion'
+  },
+  evocation: {
+    plateKey: 'deityInfernal',
+    objectPos: 'object-[46%_54%]',
+    heroPos: 'object-[50%_54%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-rose-900/26 via-amber-950/18 to-transparent',
+    selectedRingClass: 'ring-rose-400/65',
+    accentTextClass: 'text-rose-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#261411] via-[#150e0c] to-[#0c0908]',
+    disciplineLabel: 'Crucible & Force'
+  },
+  illusion: {
+    plateKey: 'grimoireMirror',
+    objectPos: 'object-[78%_40%]',
+    heroPos: 'object-[78%_42%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-violet-950/34 via-cyan-950/18 to-transparent',
+    selectedRingClass: 'ring-violet-400/65',
+    accentTextClass: 'text-violet-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#1b1526] via-[#110e18] to-[#09080d]',
+    disciplineLabel: 'Mirage & Phantasm'
+  },
+  necromancy: {
+    plateKey: 'grimoireReliquary',
+    objectPos: 'object-[78%_50%]',
+    heroPos: 'object-[78%_48%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-rose-950/30 via-violet-950/22 to-transparent',
+    selectedRingClass: 'ring-rose-400/65',
+    accentTextClass: 'text-rose-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#1d1318] via-[#120d10] to-[#090708]',
+    disciplineLabel: 'Ash & Reliquary'
+  },
+  transmutation: {
+    plateKey: 'classArcane',
+    objectPos: 'object-[60%_44%]',
+    heroPos: 'object-[64%_44%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-amber-800/22 via-cyan-950/16 to-transparent',
+    selectedRingClass: 'ring-amber-400/65',
+    accentTextClass: 'text-amber-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#211a14] via-[#14100d] to-[#0b0a08]',
+    disciplineLabel: 'Alchemy & Form'
+  },
+  biomancy: {
+    plateKey: 'grimoireBiomancy',
+    objectPos: 'object-[78%_50%]',
+    heroPos: 'object-[78%_48%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-cyan-950/28 via-amber-950/18 to-transparent',
+    selectedRingClass: 'ring-cyan-400/65',
+    accentTextClass: 'text-cyan-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#151e1c] via-[#0f1413] to-[#090b0a]',
+    disciplineLabel: 'Flesh & Vessel'
+  }
+};
+
+const SPELL_CROP_VARIANTS: Partial<Record<ArchivalPlateKey, string[]>> = {
+  deityInfernal: ['object-[40%_56%]', 'object-[48%_52%]', 'object-[34%_50%]', 'object-[54%_58%]'],
+  deityTempest: ['object-[60%_48%]', 'object-[52%_54%]', 'object-[66%_42%]', 'object-[46%_58%]'],
+  deityCelestial: ['object-[62%_28%]', 'object-[54%_36%]', 'object-[68%_24%]', 'object-[48%_42%]'],
+  deityNocturne: ['object-[58%_32%]', 'object-[50%_38%]', 'object-[64%_42%]', 'object-[44%_34%]'],
+  deityAbyssal: ['object-[52%_36%]', 'object-[46%_40%]', 'object-[58%_34%]', 'object-[50%_28%]'],
+  deitySylvan: ['object-[46%_38%]', 'object-[56%_44%]', 'object-[50%_30%]', 'object-[62%_50%]'],
+  pantheonSanctuary: ['object-[72%_42%]', 'object-[66%_48%]', 'object-[78%_46%]', 'object-[60%_38%]'],
+  raGolvek: ['object-[66%_36%]', 'object-[58%_44%]', 'object-[72%_32%]', 'object-[52%_40%]'],
+  vyrun: ['object-[64%_42%]', 'object-[54%_48%]', 'object-[70%_46%]', 'object-[58%_36%]'],
+  classArcane: ['object-[60%_42%]', 'object-[54%_48%]', 'object-[66%_38%]', 'object-[48%_44%]'],
+  classArmory: ['object-[60%_44%]', 'object-[52%_48%]', 'object-[68%_40%]'],
+  lineageCavern: ['object-[68%_50%]', 'object-[58%_48%]', 'object-[74%_54%]'],
+  graphAtlas: ['object-[76%_50%]', 'object-[70%_46%]', 'object-[82%_52%]'],
+  bestiaryFamiliar: ['object-[76%_46%]', 'object-[70%_50%]', 'object-[82%_44%]'],
+  grimoireLectern: ['object-[78%_52%]', 'object-[72%_48%]', 'object-[84%_54%]'],
+  grimoireMirror: ['object-[80%_46%]', 'object-[74%_52%]', 'object-[82%_40%]'],
+  grimoireBiomancy: ['object-[78%_50%]', 'object-[72%_46%]', 'object-[82%_54%]'],
+  grimoireReliquary: ['object-[78%_50%]', 'object-[72%_44%]', 'object-[84%_54%]']
+};
+
+export function resolveSchoolAtmosphere(schoolName?: string | null): ClassAtmosphere {
+  const key = (schoolName || '').toLowerCase().trim();
+  const base = SCHOOL_BASE_MAP[key];
+  if (base) return hydrate(base);
+  return hydrate({
+    plateKey: 'grimoireLectern',
+    objectPos: 'object-[78%_52%]',
+    heroPos: 'object-[78%_52%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-violet-950/24 via-amber-950/16 to-transparent',
+    selectedRingClass: 'ring-violet-400/65',
+    accentTextClass: 'text-amber-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#1d1712] via-[#120e0b] to-[#090807]',
+    disciplineLabel: 'Arcane Treatise'
+  });
+}
+
+export function resolveSpellAtmosphere(
+  spell?: Pick<ArchiveEntry, 'id' | 'title' | 'summary' | 'school' | 'ritual' | 'frontmatter'> | null
+): ClassAtmosphere {
+  if (!spell) return resolveSchoolAtmosphere();
+
+  const school = (spell.school || String(spell.frontmatter?.school || '')).toLowerCase().trim();
+  const title = spell.title.toLowerCase();
+  const text = `${title} ${(spell.summary || '').toLowerCase()}`;
+  const isRitual = Boolean(spell.ritual ?? spell.frontmatter?.ritual);
+  const hash = hashString(spell.id || spell.title);
+
+  const has = (...terms: string[]) => terms.some(t => text.includes(t));
+  const titleHas = (...terms: string[]) => terms.some(t => title.includes(t));
+
+  let spec: AtmosphereSpec = SCHOOL_BASE_MAP[school] || {
+    plateKey: 'grimoireLectern',
+    objectPos: 'object-[78%_52%]',
+    heroPos: 'object-[78%_52%]',
+    flipped: false,
+    washClass: 'bg-gradient-to-br from-violet-950/24 via-amber-950/16 to-transparent',
+    selectedRingClass: 'ring-violet-400/65',
+    accentTextClass: 'text-amber-200',
+    fallbackBgClass: 'bg-gradient-to-br from-[#1d1712] via-[#120e0b] to-[#090807]',
+    disciplineLabel: 'Grimoire Entry'
+  };
+
+  if (school === 'evocation') {
+    if (titleHas('cure', 'heal', 'prayer', 'mass healing', 'aura of vitality') || has('radiant', 'sunbeam', 'sunburst', 'daylight', 'dawn', 'sacred flame', 'guiding bolt', 'starry')) {
+      spec = { ...spec, plateKey: 'deityCelestial', washClass: 'bg-gradient-to-br from-amber-600/22 via-amber-950/16 to-transparent', selectedRingClass: 'ring-amber-300/65', accentTextClass: 'text-amber-200', fallbackBgClass: 'bg-gradient-to-br from-[#251d11] via-[#15110c] to-[#0b0907]' };
+    } else if (has('frost', 'cold', 'ice', 'rime', 'snow', 'freezing', 'lightning', 'thunder', 'storm', 'shatter', 'booming', 'shocking', 'tempest', 'witch bolt')) {
+      spec = { ...spec, plateKey: 'deityTempest', washClass: 'bg-gradient-to-br from-cyan-900/28 via-stone-950/18 to-transparent', selectedRingClass: 'ring-cyan-400/65', accentTextClass: 'text-cyan-200', fallbackBgClass: 'bg-gradient-to-br from-[#111e26] via-[#0d1418] to-[#080b0d]' };
+    } else if (titleHas('darkness', 'moonbeam', 'shadow', 'maddening', 'sickening') || has('moonlight')) {
+      spec = { ...spec, plateKey: 'deityNocturne', washClass: 'bg-gradient-to-br from-violet-950/34 via-stone-950/20 to-transparent', selectedRingClass: 'ring-violet-400/65', accentTextClass: 'text-violet-200', fallbackBgClass: 'bg-gradient-to-br from-[#181523] via-[#100e16] to-[#09080c]' };
+    } else if (has('force', 'eldritch', 'magic missile', 'gravity', 'pulse', 'telekinetic', 'otiluke', 'bigby', 'mordenkainen', 'leomund', 'sending')) {
+      spec = { ...spec, plateKey: 'raGolvek', washClass: 'bg-gradient-to-br from-violet-950/28 via-cyan-950/18 to-transparent', selectedRingClass: 'ring-violet-400/65', accentTextClass: 'text-violet-200', fallbackBgClass: 'bg-gradient-to-br from-[#181624] via-[#111018] to-[#09090d]' };
+    }
+  } else if (school === 'conjuration') {
+    if (titleHas('familiar', 'fey', 'spirit', 'flock') || has('familiar', 'pixie', 'sprite')) {
+      spec = { ...spec, plateKey: 'bestiaryFamiliar', washClass: 'bg-gradient-to-br from-violet-950/28 via-amber-950/16 to-transparent', selectedRingClass: 'ring-violet-400/65', accentTextClass: 'text-violet-200' };
+    } else if (has('fog', 'mist', 'sleet', 'water', 'tidal', 'tsunami', 'ice', 'cloud', 'storm', 'rain', 'hail', 'frost')) {
+      spec = { ...spec, plateKey: 'deityTempest', washClass: 'bg-gradient-to-br from-cyan-950/30 via-stone-950/18 to-transparent', selectedRingClass: 'ring-cyan-400/65', accentTextClass: 'text-cyan-200' };
+    } else if (has('vine', 'woodland', 'entangle', 'forest', 'animal', 'beast', 'berry', 'tree', 'thorn', 'web', 'insect', 'fungus')) {
+      spec = { ...spec, plateKey: 'deitySylvan', washClass: 'bg-gradient-to-br from-amber-900/20 via-cyan-950/16 to-transparent', selectedRingClass: 'ring-amber-300/60', accentTextClass: 'text-amber-200' };
+    } else if (has('flame', 'fire', 'bonfire', 'incendiary', 'magma', 'demon', 'devil', 'fiend', 'infernal', 'acid', 'grease', 'stinking')) {
+      spec = { ...spec, plateKey: 'deityInfernal', washClass: 'bg-gradient-to-br from-rose-950/30 via-amber-950/18 to-transparent', selectedRingClass: 'ring-rose-400/65', accentTextClass: 'text-rose-200' };
+    } else if (has('celestial', 'steed', 'hero', 'feast', 'healing', 'angel', 'sanctuary', 'guardian of faith')) {
+      spec = { ...spec, plateKey: 'deityCelestial', washClass: 'bg-gradient-to-br from-amber-700/20 via-stone-950/16 to-transparent', selectedRingClass: 'ring-amber-300/65', accentTextClass: 'text-amber-200' };
+    } else if (has('teleport', 'dimension', 'gate', 'plane', 'portal', 'blink', 'step', 'scatter', 'word of recall', 'maze', 'mansion')) {
+      spec = { ...spec, plateKey: 'raGolvek', washClass: 'bg-gradient-to-br from-violet-950/28 via-cyan-950/18 to-transparent', selectedRingClass: 'ring-cyan-400/60', accentTextClass: 'text-cyan-200' };
+    }
+  } else if (school === 'transmutation') {
+    if (has('polymorph', 'flesh', 'alter self', 'enlarge', 'reduce', 'regenerate', 'spider', 'shapechange', 'clone', 'blood', 'bone', 'claw', 'fang', 'gill', 'primal savagery', 'reincarnate')) {
+      spec = { ...spec, plateKey: 'grimoireBiomancy', washClass: 'bg-gradient-to-br from-cyan-950/26 via-amber-950/18 to-transparent', selectedRingClass: 'ring-cyan-400/60', accentTextClass: 'text-cyan-200' };
+    } else if (has('stone', 'earth', 'rock', 'mud', 'sand', 'mold earth', 'passwall', 'fissure', 'mountain', 'cavern', 'eruption')) {
+      spec = { ...spec, plateKey: 'lineageCavern', washClass: 'bg-gradient-to-br from-amber-900/22 via-stone-950/20 to-transparent' };
+    } else if (has('plant', 'bark', 'thorn', 'shillelagh', 'spike', 'druidcraft', 'awaken', 'goodberry', 'briar', 'moss', 'wood', 'leaf')) {
+      spec = { ...spec, plateKey: 'deitySylvan', washClass: 'bg-gradient-to-br from-amber-800/20 via-stone-950/18 to-transparent' };
+    } else if (has('wind', 'fly', 'feather', 'levitate', 'sky', 'gaseous', 'water', 'weather', 'zephyr', 'gust', 'control water')) {
+      spec = { ...spec, plateKey: has('water', 'weather', 'storm') ? 'deityTempest' : 'raGolvek', washClass: 'bg-gradient-to-br from-cyan-950/26 via-stone-950/18 to-transparent', selectedRingClass: 'ring-cyan-400/60', accentTextClass: 'text-cyan-200' };
+    } else if (has('time', 'haste', 'slow', 'temporal', 'sequester', 'blink', 'longstrider')) {
+      spec = { ...spec, plateKey: 'grimoireReliquary', washClass: 'bg-gradient-to-br from-violet-950/28 via-amber-950/16 to-transparent', selectedRingClass: 'ring-violet-400/60', accentTextClass: 'text-violet-200' };
+    } else if (has('weapon', 'metal', 'blade', 'arrow', 'steel', 'armor', 'forge', 'heat metal', 'magic weapon', 'cordon')) {
+      spec = { ...spec, plateKey: has('heat', 'flame', 'fire') ? 'deityInfernal' : 'classArmory' };
+    }
+  } else if (school === 'abjuration') {
+    if (has('frost', 'agathys', 'cold', 'ice', 'water')) {
+      spec = { ...spec, plateKey: 'deityTempest', washClass: 'bg-gradient-to-br from-cyan-950/28 via-stone-950/18 to-transparent', selectedRingClass: 'ring-cyan-400/60', accentTextClass: 'text-cyan-200' };
+    } else if (has('death', 'banish', 'nondetection', 'curse', 'evil', 'grave', 'mind blank', 'imprison', 'circle', 'forbiddance') || isRitual) {
+      spec = { ...spec, plateKey: 'grimoireReliquary', washClass: 'bg-gradient-to-br from-amber-900/20 via-violet-950/22 to-transparent' };
+    } else if (has('nature', 'grove', 'snare', 'trace', 'poison', 'beast', 'tree')) {
+      spec = { ...spec, plateKey: 'deitySylvan' };
+    } else if (titleHas('shield', 'armor', 'mage armor', 'blade ward', 'counterspell', 'dispel', 'glyph', 'warding')) {
+      spec = { ...spec, plateKey: 'grimoireLectern', washClass: 'bg-gradient-to-br from-amber-800/20 via-cyan-950/14 to-transparent' };
+    }
+  } else if (school === 'divination') {
+    if (has('scry', 'mirror', 'thought', 'mind', 'clairvoyance', 'arcane eye', 'true seeing', 'see invisibility', 'telepathy', 'detect')) {
+      spec = { ...spec, plateKey: 'grimoireMirror', washClass: 'bg-gradient-to-br from-cyan-950/26 via-violet-950/22 to-transparent' };
+    } else if (has('legend', 'identify', 'comprehend', 'language', 'commune', 'augury', 'divination', 'contact', 'borrow') || isRitual) {
+      spec = { ...spec, plateKey: 'grimoireLectern', washClass: 'bg-gradient-to-br from-amber-800/18 via-cyan-950/18 to-transparent' };
+    } else if (has('beast', 'animal', 'plant', 'nature', 'hunter', 'locate')) {
+      spec = { ...spec, plateKey: 'vyrun', washClass: 'bg-gradient-to-br from-cyan-950/22 via-amber-950/16 to-transparent' };
+    }
+  } else if (school === 'enchantment') {
+    if (titleHas('bless', 'heroism', 'command', 'compelled', 'crusader', 'zone of truth', 'calm')) {
+      spec = { ...spec, plateKey: 'deityCelestial', washClass: 'bg-gradient-to-br from-amber-700/20 via-violet-950/14 to-transparent', selectedRingClass: 'ring-amber-300/65', accentTextClass: 'text-amber-200' };
+    } else if (titleHas('hex', 'bane', 'dissonant', 'crown of madness', 'vicious', 'enemies', 'feeblemind', 'synaptic', 'power word', 'geas', 'antipathy')) {
+      spec = { ...spec, plateKey: 'grimoireReliquary', washClass: 'bg-gradient-to-br from-rose-950/28 via-violet-950/24 to-transparent', selectedRingClass: 'ring-rose-400/60', accentTextClass: 'text-rose-200' };
+    } else if (has('animal', 'beast', 'fey', 'silvery')) {
+      spec = { ...spec, plateKey: 'deitySylvan', washClass: 'bg-gradient-to-br from-violet-950/24 via-amber-950/16 to-transparent' };
+    }
+  } else if (school === 'illusion') {
+    if (has('shadow', 'fear', 'nightmare', 'killer', 'weird', 'dread', 'terror', 'phantom', 'dark')) {
+      spec = { ...spec, plateKey: 'deityNocturne', washClass: 'bg-gradient-to-br from-rose-950/24 via-violet-950/28 to-transparent', selectedRingClass: 'ring-rose-400/60', accentTextClass: 'text-rose-200' };
+    } else if (has('terrain', 'mirage', 'forest', 'mountain', 'hallucinatory')) {
+      spec = { ...spec, plateKey: 'vyrun', washClass: 'bg-gradient-to-br from-violet-950/28 via-cyan-950/18 to-transparent' };
+    } else if (has('script', 'seal', 'page', 'book', 'writing')) {
+      spec = { ...spec, plateKey: 'grimoireLectern', washClass: 'bg-gradient-to-br from-violet-950/28 via-amber-950/16 to-transparent' };
+    }
+  } else if (school === 'necromancy') {
+    if (titleHas('revivify', 'raise', 'resurrection', 'spare', 'gentle', 'life transference', 'astral', 'false life')) {
+      spec = { ...spec, plateKey: 'pantheonSanctuary', washClass: 'bg-gradient-to-br from-amber-700/20 via-violet-950/18 to-transparent', selectedRingClass: 'ring-amber-300/60', accentTextClass: 'text-amber-200' };
+    } else if (titleHas('chill', 'toll', 'shadow', 'spirit', 'speak with dead', 'eyebite', 'feast', 'soul', 'clone')) {
+      spec = { ...spec, plateKey: 'deityNocturne', washClass: 'bg-gradient-to-br from-violet-950/32 via-rose-950/16 to-transparent', selectedRingClass: 'ring-violet-400/65', accentTextClass: 'text-violet-200' };
+    }
+  } else if (school === 'biomancy') {
+    if (has('blood', 'crimson', 'sanguine', 'heart', 'marrow', 'hemorrhage', 'wound', 'flesh', 'carapace', 'predator')) {
+      spec = { ...spec, washClass: 'bg-gradient-to-br from-rose-950/32 via-amber-950/18 to-transparent', selectedRingClass: 'ring-rose-400/65', accentTextClass: 'text-rose-200' };
+    } else if (has('spore', 'vine', 'bloom', 'sap', 'moss', 'seed')) {
+      spec = { ...spec, plateKey: 'deitySylvan', washClass: 'bg-gradient-to-br from-cyan-950/24 via-amber-950/18 to-transparent', selectedRingClass: 'ring-amber-300/60', accentTextClass: 'text-amber-200' };
+    }
+  }
+
+  const crops = SPELL_CROP_VARIANTS[spec.plateKey];
+  const objectPos = crops ? crops[hash % crops.length] : spec.objectPos;
+  const naturalFlippable =
+    spec.plateKey === 'deityInfernal' ||
+    spec.plateKey === 'deityTempest' ||
+    spec.plateKey === 'deityCelestial' ||
+    spec.plateKey === 'deityNocturne' ||
+    spec.plateKey === 'deityAbyssal' ||
+    spec.plateKey === 'deitySylvan';
+
+  return hydrate({
+    ...spec,
+    objectPos,
+    heroPos: spec.heroPos || objectPos,
+    flipped: naturalFlippable && (hash >> 3) % 2 === 1
+  });
+}
+
 export function resolveEntryAtmosphere(entry?: ArchiveEntry | null): CardAtmosphere {
   if (!entry) return DEFAULT_ATMOSPHERE;
   if (
@@ -1474,70 +1744,10 @@ export function resolveEntryAtmosphere(entry?: ArchiveEntry | null): CardAtmosph
     });
   }
   if (entry.category === 'spells' || entry.entity_type === 'spell') {
-    const school = (entry.school || String(entry.frontmatter?.school || '')).toLowerCase();
-    if (school.includes('necromancy')) {
-      return hydrate({
-        plateKey: 'deityNocturne',
-        objectPos: 'object-[58%_34%]',
-        heroPos: 'object-[58%_34%]',
-        flipped: false,
-        washClass: 'bg-gradient-to-br from-violet-950/30 via-stone-950/20 to-transparent',
-        selectedRingClass: 'ring-violet-400/65',
-        accentTextClass: 'text-violet-200',
-        fallbackBgClass: 'bg-gradient-to-br from-[#191624] via-[#111018] to-[#0a090d]',
-        disciplineLabel: 'Necromancy'
-      });
+    if (entry.id.endsWith('/index')) {
+      return resolveSchoolAtmosphere();
     }
-    if (school.includes('evocation')) {
-      return hydrate({
-        plateKey: 'deityInfernal',
-        objectPos: 'object-[46%_54%]',
-        heroPos: 'object-[46%_54%]',
-        flipped: false,
-        washClass: 'bg-gradient-to-br from-rose-900/24 via-amber-950/18 to-transparent',
-        selectedRingClass: 'ring-rose-400/65',
-        accentTextClass: 'text-rose-200',
-        fallbackBgClass: 'bg-gradient-to-br from-[#261411] via-[#150e0c] to-[#0c0908]',
-        disciplineLabel: 'Evocation'
-      });
-    }
-    if (school.includes('abjuration')) {
-      return hydrate({
-        plateKey: 'pantheonSanctuary',
-        objectPos: 'object-[70%_42%]',
-        heroPos: 'object-[70%_42%]',
-        flipped: false,
-        washClass: 'bg-gradient-to-br from-amber-600/18 via-cyan-950/16 to-transparent',
-        selectedRingClass: 'ring-amber-300/65',
-        accentTextClass: 'text-amber-200',
-        fallbackBgClass: 'bg-gradient-to-br from-[#211b14] via-[#13110e] to-[#0b0a09]',
-        disciplineLabel: 'Abjuration'
-      });
-    }
-    if (school.includes('conjuration') || school.includes('illusion')) {
-      return hydrate({
-        plateKey: 'deityAbyssal',
-        objectPos: 'object-[52%_36%]',
-        heroPos: 'object-[52%_36%]',
-        flipped: school.includes('illusion'),
-        washClass: 'bg-gradient-to-br from-violet-950/28 via-stone-950/18 to-transparent',
-        selectedRingClass: 'ring-violet-400/65',
-        accentTextClass: 'text-violet-200',
-        fallbackBgClass: 'bg-gradient-to-br from-[#1f1322] via-[#130d15] to-[#0a080b]',
-        disciplineLabel: school.includes('illusion') ? 'Illusion' : 'Conjuration'
-      });
-    }
-    return hydrate({
-      plateKey: 'classArcane',
-      objectPos: 'object-[60%_44%]',
-      heroPos: 'object-[60%_44%]',
-      flipped: false,
-      washClass: 'bg-gradient-to-br from-violet-950/26 via-cyan-950/18 to-transparent',
-      selectedRingClass: 'ring-violet-400/65',
-      accentTextClass: 'text-violet-200',
-      fallbackBgClass: 'bg-gradient-to-br from-[#161a28] via-[#10121b] to-[#090a0f]',
-      disciplineLabel: 'Grimoire Entry'
-    });
+    return resolveSpellAtmosphere(entry);
   }
   if (entry.category === 'feats' || entry.category === 'class-options') {
     return hydrate({

@@ -291,7 +291,11 @@ const PLATE_CROPS: Record<ArchivalPlateKey, string[]> = {
   backgroundHearth: ['object-[68%_56%]', 'object-[56%_48%]'],
   graphAtlas: ['object-[76%_50%]', 'object-[64%_46%]'],
   bestiaryMenagerie: ['object-[78%_44%]', 'object-[66%_52%]'],
-  bestiaryFamiliar: ['object-[76%_48%]', 'object-[64%_44%]']
+  bestiaryFamiliar: ['object-[76%_48%]', 'object-[64%_44%]'],
+  grimoireLectern: ['object-[78%_52%]', 'object-[68%_46%]'],
+  grimoireMirror: ['object-[80%_46%]', 'object-[70%_52%]'],
+  grimoireBiomancy: ['object-[78%_50%]', 'object-[68%_46%]'],
+  grimoireReliquary: ['object-[78%_52%]', 'object-[68%_44%]']
 };
 
 export interface DeityAtmosphere {

@@ -79,6 +79,8 @@ import {
 } from './GothicIcons';
 import { DeitySymbolCrest } from './DeitySymbolCrest';
 import { SpellUpcastBar } from './SpellUpcastBar';
+import { SpellSchoolSigil, getSchoolStyle, parseSpellComponents } from './SpellSchoolSigil';
+import { resolveSpellAtmosphere } from './character-builder/builderAtmosphere';
 import { PinToggleButton } from './PinToggleButton';
 import { useEncounterBuilder, getCreatureDefaultHp } from '../utils/encounterUtils';
 import { ARCHIVAL_PLATES } from '../utils/archivalPlates';
@@ -1100,110 +1102,187 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           )}
         </div>
 
-        {/* Dedicated Rich Spell Stat Block Card */}
-        {isSpell && (
-          <div className="bg-stone-950/90 border border-amber-900/50 rounded-xl p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-900/30 pb-3">
-              <div className="flex items-center gap-2.5">
-                <SpellTome className="w-5 h-5 text-amber-400" />
-                <div className="font-fantasy text-lg font-bold text-amber-300 tracking-wide">
-                  {spellLevel === 0 ? `${spellSchool} Cantrip` : `${getSpellLevelLabel(spellLevel)} ${spellSchool}`}
+        {/* Dedicated Archival Spell Folio Plate */}
+        {isSpell && !entry.id.endsWith('/index') && (() => {
+          const spellAtm = resolveSpellAtmosphere(entry);
+          const spellStyle = getSchoolStyle(spellSchool);
+          const parsedComp = parseSpellComponents(components || 'V, S');
+          const circleRomans = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+          const roman = circleRomans[Number(spellLevel) || 0] ?? String(spellLevel);
+
+          return (
+            <div className="rounded-md border border-stone-800/90 bg-[#110f0d] overflow-hidden">
+              {/* Chiaroscuro Painted Header Stage */}
+              <div className={`relative overflow-hidden border-b border-stone-800/80 ${spellAtm.fallbackBgClass}`}>
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 ${spellAtm.flipped ? '-scale-x-100' : ''}`}
+                >
+                  <img
+                    key={spellAtm.plate.src}
+                    src={spellAtm.plate.src}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={e => e.currentTarget.classList.add('hidden')}
+                    className={`w-full h-full object-cover ${spellAtm.heroPos} opacity-[0.58]`}
+                  />
+                </div>
+                <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${spellAtm.washClass}`} />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0e0c0a]/95 via-[#0e0c0a]/78 to-[#0e0c0a]/25"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#110f0d] via-transparent to-[#0b0908]/45"
+                />
+
+                <div className="relative z-10 px-5 sm:px-6 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className={`w-11 h-11 rounded-full border bg-[#0b0908]/80 flex items-center justify-center shrink-0 ${spellStyle.collarClass}`}
+                    >
+                      <SpellSchoolSigil school={spellSchool} className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className={`font-fantasy text-lg sm:text-xl font-medium leading-tight ${spellAtm.accentTextClass}`}>
+                        {spellLevel === 0
+                          ? `${spellSchool} Cantrip`
+                          : `${getSpellLevelLabel(spellLevel)} ${spellSchool}`}
+                      </div>
+                      <div className="text-xs font-sans text-stone-300/90 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                        <span className="font-serif italic text-[13px] text-stone-300">
+                          {spellLevel === 0 ? 'Circle 0' : `Circle ${roman}`} · {spellAtm.disciplineLabel}
+                        </span>
+                        {concentration && (
+                          <>
+                            <span aria-hidden="true" className="text-stone-600">·</span>
+                            <span className="text-cyan-300 font-medium">Concentration</span>
+                          </>
+                        )}
+                        {ritual && (
+                          <>
+                            <span aria-hidden="true" className="text-stone-600">·</span>
+                            <span className="text-amber-200 font-medium">Ritual</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <span className="hidden sm:inline font-serif italic text-[11px] text-stone-300/80 shrink-0">
+                    {spellAtm.plate.caption}
+                  </span>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {concentration && (
-                  <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-blue-900/70 bg-blue-950/40 text-blue-300">
-                    Concentration
-                  </span>
+
+              <div className="p-5 sm:p-6 space-y-4">
+                {/* Unified 4-Column Hairline Parameters Ledger */}
+                <div className="border border-stone-800/85 rounded-sm overflow-hidden bg-stone-800/60">
+                  <dl className="grid grid-cols-2 sm:grid-cols-4 gap-px text-xs font-sans">
+                    <div className="bg-[#141210] px-3.5 py-2.5 space-y-0.5">
+                      <dt className="font-serif italic text-[12px] text-stone-400">Casting time</dt>
+                      <dd className="text-stone-100 font-medium leading-snug">{castingTime || '1 action'}</dd>
+                    </div>
+                    <div className="bg-[#141210] px-3.5 py-2.5 space-y-0.5">
+                      <dt className="font-serif italic text-[12px] text-stone-400">Range</dt>
+                      <dd className="text-stone-100 font-medium leading-snug">{range || 'Self'}</dd>
+                    </div>
+                    <div className="bg-[#141210] px-3.5 py-2.5 space-y-0.5">
+                      <dt className="font-serif italic text-[12px] text-stone-400">Components</dt>
+                      <dd className="text-amber-200/95 font-mono text-[12px] leading-snug">{parsedComp.codes}</dd>
+                    </div>
+                    <div className="bg-[#141210] px-3.5 py-2.5 space-y-0.5">
+                      <dt className="font-serif italic text-[12px] text-stone-400">Duration</dt>
+                      <dd className="text-stone-100 font-medium leading-snug">{duration || 'Instantaneous'}</dd>
+                    </div>
+                  </dl>
+
+                  {parsedComp.material && (
+                    <div className="mt-px bg-[#0e0c0a] px-3.5 py-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                      <div className="font-serif text-[13px] text-stone-300 leading-snug">
+                        <span className="italic text-stone-400 mr-1.5">Material:</span>
+                        <span>{parsedComp.material}</span>
+                      </div>
+                      {(parsedComp.hasCost || parsedComp.isConsumed) && (
+                        <div className="flex items-center gap-1.5 text-[10px] font-sans shrink-0">
+                          {parsedComp.hasCost && <span className="text-amber-200">Costly</span>}
+                          {parsedComp.hasCost && parsedComp.isConsumed && (
+                            <span aria-hidden="true" className="text-stone-600">·</span>
+                          )}
+                          {parsedComp.isConsumed && <span className="text-rose-300">Consumed</span>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Unboxed Hairline Traditions / Expanded Spell Lists */}
+                {(spellClasses.length > 0 || subclassSpellLists.length > 0) && (
+                  <dl className="divide-y divide-stone-800/65 border-y border-stone-800/70 text-xs font-sans">
+                    {spellClasses.length > 0 && (
+                      <div className="py-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-4">
+                        <dt className="font-serif italic text-[13px] text-stone-400 shrink-0">Traditions</dt>
+                        <dd className="sm:text-right flex flex-wrap sm:justify-end items-baseline gap-x-1.5 gap-y-0.5 leading-relaxed">
+                          {spellClasses.map((cls, idx) => {
+                            const resolvedClass = getEntryById(`character-options/classes/${cls}`);
+                            return (
+                              <React.Fragment key={cls}>
+                                {idx > 0 && <span aria-hidden="true" className="text-stone-600">·</span>}
+                                {resolvedClass ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onNavigate(resolvedClass.id)}
+                                    className="text-amber-200/90 hover:text-amber-100 underline decoration-amber-400/35 hover:decoration-amber-300 underline-offset-3 transition-colors cursor-pointer"
+                                    title={`Open ${resolvedClass.title} class entry`}
+                                  >
+                                    {cls}
+                                  </button>
+                                ) : (
+                                  <span className="text-stone-300">{cls}</span>
+                                )}
+                              </React.Fragment>
+                            );
+                          })}
+                        </dd>
+                      </div>
+                    )}
+
+                    {subclassSpellLists.length > 0 && (
+                      <div className="py-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-4">
+                        <dt className="font-serif italic text-[13px] text-stone-400 shrink-0">Expanded lists</dt>
+                        <dd className="sm:text-right flex flex-wrap sm:justify-end items-baseline gap-x-1.5 gap-y-0.5 leading-relaxed">
+                          {subclassSpellLists.map((sc, idx) => {
+                            const resolvedSubclass = resolveSubclassFromSpellListLabel(sc);
+                            return (
+                              <React.Fragment key={sc}>
+                                {idx > 0 && <span aria-hidden="true" className="text-stone-600">·</span>}
+                                {resolvedSubclass ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onNavigate(resolvedSubclass.id)}
+                                    className="text-violet-300 hover:text-violet-100 underline decoration-violet-400/35 hover:decoration-violet-300 underline-offset-3 transition-colors cursor-pointer"
+                                    title={`Open ${resolvedSubclass.title} (${resolvedSubclass.parentClass || 'Subclass'})`}
+                                  >
+                                    {sc}
+                                  </button>
+                                ) : (
+                                  <span className="text-violet-300/80">{sc}</span>
+                                )}
+                              </React.Fragment>
+                            );
+                          })}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
                 )}
-                {ritual && (
-                  <span className="font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border border-emerald-900/70 bg-emerald-950/40 text-emerald-300">
-                    Ritual
-                  </span>
-                )}
+
+                <SpellUpcastBar spell={entry} />
               </div>
             </div>
-
-            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-sans">
-              <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Casting Time</dt>
-                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{castingTime || '1 action'}</dd>
-              </div>
-              <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Range</dt>
-                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{range || 'Self'}</dd>
-              </div>
-              <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Components</dt>
-                <dd className="text-amber-200/90 font-mono text-xs mt-0.5">{components || 'V, S'}</dd>
-              </div>
-              <div className="bg-stone-900/60 p-2.5 rounded-lg border border-stone-800">
-                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Duration</dt>
-                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{duration || 'Instantaneous'}</dd>
-              </div>
-            </dl>
-
-            {(spellClasses.length > 0 || subclassSpellLists.length > 0) && (
-              <div className="pt-3 border-t border-amber-900/30 space-y-2 text-xs">
-                {spellClasses.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-stone-400 font-sans font-bold uppercase tracking-wider text-[11px]">Classes:</span>
-                    {spellClasses.map(cls => {
-                      const resolvedClass = getEntryById(`character-options/classes/${cls}`);
-                      return resolvedClass ? (
-                        <button
-                          key={cls}
-                          type="button"
-                          onClick={() => onNavigate(resolvedClass.id)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/60 text-stone-300 hover:text-amber-200 transition-colors font-sans text-xs font-semibold cursor-pointer"
-                          title={`Open ${resolvedClass.title} class entry`}
-                        >
-                          {cls}
-                        </button>
-                      ) : (
-                        <span
-                          key={cls}
-                          className="px-2.5 py-1 rounded-lg bg-stone-900/60 border border-stone-800/70 text-stone-400 font-sans text-xs"
-                        >
-                          {cls}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {subclassSpellLists.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-violet-400 font-sans font-bold uppercase tracking-wider text-[11px]">Subclasses:</span>
-                    {subclassSpellLists.map(sc => {
-                      const resolvedSubclass = resolveSubclassFromSpellListLabel(sc);
-                      return resolvedSubclass ? (
-                        <button
-                          key={sc}
-                          type="button"
-                          onClick={() => onNavigate(resolvedSubclass.id)}
-                          className="px-2.5 py-1 rounded-lg bg-violet-950/60 hover:bg-violet-900/70 border border-violet-800/60 hover:border-violet-500 text-violet-200 hover:text-white transition-colors font-sans text-[11px] font-semibold cursor-pointer"
-                          title={`Open ${resolvedSubclass.title} (${resolvedSubclass.parentClass || 'Subclass'})`}
-                        >
-                          {sc}
-                        </button>
-                      ) : (
-                        <span
-                          key={sc}
-                          className="px-2.5 py-1 rounded-lg bg-violet-950/50 border border-violet-900/50 text-violet-300 font-sans text-[11px]"
-                        >
-                          {sc}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <SpellUpcastBar spell={entry} />
-          </div>
-        )}
+          );
+        })()}
 
         {/* Dedicated Magic Item Quick Card */}
         {entry.category === 'items' && !entry.id.endsWith('/index') && (

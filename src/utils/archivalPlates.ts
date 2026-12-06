@@ -18,6 +18,10 @@ import backgroundHearthHall from '../assets/images/background_hearth_hall_179654
 import graphCelestialAtlas from '../assets/images/graph_celestial_atlas_1796549601110.jpg';
 import bestiarySpecimenHall from '../assets/images/bestiary_specimen_hall_1796550496231.jpg';
 import bestiaryFamiliarSanctum from '../assets/images/bestiary_familiar_sanctum_1796550496887.jpg';
+import grimoireScriptoriumVault from '../assets/images/grimoire_scriptorium_vault_1796552063054.jpg';
+import grimoireIllusionMirror from '../assets/images/grimoire_illusion_mirror_1796552067141.jpg';
+import grimoireBiomancyVessel from '../assets/images/grimoire_biomancy_vessel_1796552069309.jpg';
+import grimoireReliquaryTaper from '../assets/images/grimoire_reliquary_taper_1796552069864.jpg';
 
 export const ARCHIVAL_PLATES = {
   heroCodex: {
@@ -119,6 +123,26 @@ export const ARCHIVAL_PLATES = {
     src: bestiaryFamiliarSanctum,
     alt: 'Chiaroscuro oil painting of a candlelit witch apothecary alcove with a gnarled oak perch, silver moonflowers, ajar brass birdcage, glass bell jar holding pale violet wisp motes, and amber phials.',
     caption: 'Plate XX — The Familiar’s Perch'
+  },
+  grimoireLectern: {
+    src: grimoireScriptoriumVault,
+    alt: 'Chiaroscuro oil painting of a vaulted Gothic archive with a carved walnut lectern, open gilded vellum grimoire, twin flickering beeswax tapers, crimson wax seal, suspended quartz pendulum, and crow quill.',
+    caption: 'Plate XXI — The Arcanist’s Lectern'
+  },
+  grimoireMirror: {
+    src: grimoireIllusionMirror,
+    alt: 'Chiaroscuro oil painting of an arched silvered looking-glass in a velvet-draped Gothic alcove reflecting violet candlelight and curling incense smoke beside a luna moth, crystal decanter, and dried rose petals.',
+    caption: 'Plate XXII — The Silvered Looking-Glass'
+  },
+  grimoireBiomancy: {
+    src: grimoireBiomancyVessel,
+    alt: 'Chiaroscuro oil painting of a natural philosopher’s basalt bench holding a glass bell jar with a pale luminescent fern frond and amber resin, smoky apothecary flasks, coiled copper condenser, and brass calipers.',
+    caption: 'Plate XXIII — The Vitalist’s Conservatory'
+  },
+  grimoireReliquary: {
+    src: grimoireReliquaryTaper,
+    alt: 'Chiaroscuro vanitas oil painting of a basalt ritual table with a silver thurible censer trailing pale ash-violet smoke, brass hourglass, half-melted tallow tapers, dried nightshade berries, and obsidian blade.',
+    caption: 'Plate XXIV — The Censer & Reliquary'
   }
 } as const;
 

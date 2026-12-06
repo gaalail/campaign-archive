@@ -84,19 +84,25 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
       ? `${spell.title} (${formatSlotOrdinal(castLevel)} Lv)`
       : spell.title;
 
+  const showReadout =
+    scaledTargets !== null ||
+    (effectiveSteps > 0 && Boolean(scaling.incrementPerLevel)) ||
+    (effectiveSteps > 0 && Boolean(scaling.flatBonusPerSlot)) ||
+    (slotDelta > 0 && Boolean(scaling.upcastSummary));
+
   return (
     <div
-      className={`rounded-lg border border-violet-900/50 bg-stone-900/70 space-y-2.5 ${
-        compact ? 'p-3' : 'p-3.5'
+      className={`rounded-sm border border-stone-800/90 bg-[#0d0b09] space-y-2.5 ${
+        compact ? 'p-3' : 'p-3.5 sm:p-4'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[11px] font-sans font-bold uppercase tracking-wider text-violet-300">
+        <div className="font-serif italic text-[13px] text-stone-300">
           {isCantripMode
-            ? 'Cantrip Caster Tier'
+            ? 'Cantrip caster tier'
             : scaling.canScaleSlots
-              ? 'Cast at Spell Slot Level'
-              : 'Spell Effect Roll'}
+              ? 'Cast at higher circle'
+              : 'Incantation roll'}
         </div>
 
         {scaledFormula && dice && (
@@ -104,7 +110,7 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
             <button
               type="button"
               onClick={() => dice.roll(scaledFormula, rollLabel)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 hover:text-amber-100 text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-amber-400/12 hover:bg-amber-400/22 border border-amber-400/45 text-amber-100 text-xs font-mono font-medium tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
             >
               <D20GothicIcon className="w-3.5 h-3.5 text-amber-300" />
               <span>
@@ -127,7 +133,7 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
                   }));
                   dice.rollBatch(requests, `${rollLabel} (${scaledTargets}×)`, 'sum');
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-violet-600/25 hover:bg-violet-600/40 border border-violet-500/50 text-violet-200 hover:text-white text-xs font-mono font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xs bg-violet-400/12 hover:bg-violet-400/22 border border-violet-400/45 text-violet-100 text-xs font-mono font-medium tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
               >
                 <D20GothicIcon className="w-3.5 h-3.5 text-violet-300" />
                 <span>Roll All ({scaledTargets}×)</span>
@@ -138,7 +144,11 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
       </div>
 
       {isCantripMode && (
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Cantrip caster level">
+        <div
+          className="inline-flex flex-wrap gap-px bg-stone-800/80 border border-stone-800/90 rounded-xs overflow-hidden"
+          role="group"
+          aria-label="Cantrip caster level"
+        >
           {CANTRIP_TIERS.map(tier => {
             const active = cantripLevel === tier.level;
             return (
@@ -146,10 +156,10 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
                 key={tier.level}
                 type="button"
                 onClick={() => setCantripLevel(tier.level)}
-                className={`px-2 py-1 rounded text-[11px] font-mono tabular-nums border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 text-[11px] font-mono tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300 ${
                   active
-                    ? 'bg-violet-600 text-white border-violet-400 font-bold'
-                    : 'bg-stone-950 text-stone-300 border-stone-800 hover:border-violet-600/60 hover:text-violet-200'
+                    ? 'bg-amber-200/16 text-amber-100 font-semibold'
+                    : 'bg-[#12100d] text-stone-400 hover:bg-[#191612] hover:text-stone-200'
                 }`}
               >
                 {tier.label}
@@ -160,7 +170,11 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
       )}
 
       {scaling.canScaleSlots && (
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Spell slot level">
+        <div
+          className="inline-flex flex-wrap gap-px bg-stone-800/80 border border-stone-800/90 rounded-xs overflow-hidden"
+          role="group"
+          aria-label="Spell slot level"
+        >
           {slotLevels.map(lvl => {
             const active = castLevel === lvl;
             return (
@@ -168,10 +182,10 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
                 key={lvl}
                 type="button"
                 onClick={() => setCastLevel(lvl)}
-                className={`px-2 py-1 rounded text-[11px] font-mono tabular-nums border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 text-[11px] font-mono tabular-nums transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300 ${
                   active
-                    ? 'bg-violet-600 text-white border-violet-400 font-bold'
-                    : 'bg-stone-950 text-stone-300 border-stone-800 hover:border-violet-600/60 hover:text-violet-200'
+                    ? 'bg-violet-300/18 text-violet-100 font-semibold'
+                    : 'bg-[#12100d] text-stone-400 hover:bg-[#191612] hover:text-stone-200'
                 }`}
               >
                 {formatSlotOrdinal(lvl)}
@@ -181,21 +195,21 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
         </div>
       )}
 
-      {(scaledTargets !== null ||
-        (effectiveSteps > 0 && scaling.incrementPerLevel) ||
-        (slotDelta > 0 && scaling.upcastSummary)) && (
-        <div className="text-[11px] font-sans text-stone-300 space-y-1">
+      {showReadout && (
+        <div className="pt-2 border-t border-stone-800/70 text-[11px] font-sans text-stone-400 space-y-1.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {effectiveSteps > 0 && scaling.incrementPerLevel && scaledFormula && (
               <span>
                 {isCantripMode ? `Tier Lv ${cantripLevel}+` : `Upcast (+${slotDelta} slot${slotDelta > 1 ? 's' : ''})`}:{' '}
-                <strong className="font-mono text-amber-200">{scaledFormula}</strong>
+                <strong className="font-mono font-semibold tabular-nums text-amber-200">
+                  {scaledFormula}
+                </strong>
               </span>
             )}
             {scaledTargets !== null && scaling.targetUnit && (
               <span>
-                Total capacity:{' '}
-                <strong className="font-mono text-violet-200">
+                Capacity:{' '}
+                <strong className="font-mono font-semibold tabular-nums text-violet-200">
                   {scaledTargets} {scaling.targetUnit}
                   {scaledTargets === 1 ? '' : 's'}
                 </strong>
@@ -204,7 +218,7 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
             {effectiveSteps > 0 && scaling.flatBonusPerSlot && (
               <span>
                 Bonus:{' '}
-                <strong className="font-mono text-emerald-300">
+                <strong className="font-mono font-semibold tabular-nums text-cyan-200">
                   +{scaling.flatBonusPerSlot * effectiveSteps} {scaling.flatBonusUnit || ''}
                 </strong>
               </span>
@@ -215,7 +229,7 @@ export const SpellUpcastBar: React.FC<SpellUpcastBarProps> = ({
             scaling.upcastSummary &&
             !scaling.incrementPerLevel &&
             scaledTargets === null && (
-              <p className="text-[11px] text-stone-300/90 leading-snug bg-stone-950/60 border border-stone-800/80 rounded px-2.5 py-1.5">
+              <p className="font-serif italic text-[13px] text-stone-300 leading-snug">
                 {scaling.upcastSummary}
               </p>
             )}
