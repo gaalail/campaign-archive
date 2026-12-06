@@ -9,6 +9,12 @@ import deityBgAbyssal from '../assets/images/deity_bg_abyssal_1796546157391.jpg'
 import deityBgNocturne from '../assets/images/deity_bg_nocturne_1796546159170.jpg';
 import deityBgSylvan from '../assets/images/deity_bg_sylvan_1796546159845.jpg';
 import deityBgTempest from '../assets/images/deity_bg_tempest_1796546161232.jpg';
+import builderDossierDesk from '../assets/images/builder_dossier_desk_1796546943490.jpg';
+import classBgArmory from '../assets/images/class_bg_armory_1796546945039.jpg';
+import classBgArcane from '../assets/images/class_bg_arcane_1796546946297.jpg';
+import classBgShadow from '../assets/images/class_bg_shadow_1796546946733.jpg';
+import lineageCavernVault from '../assets/images/lineage_cavern_vault_1796547819433.jpg';
+import backgroundHearthHall from '../assets/images/background_hearth_hall_1796547820093.jpg';
 
 export const ARCHIVAL_PLATES = {
   heroCodex: {
@@ -65,6 +71,36 @@ export const ARCHIVAL_PLATES = {
     src: deityBgTempest,
     alt: 'Chiaroscuro maritime oil painting of slate-teal ocean swells surging beneath brooding thunderheads split by pale silver-cyan lightning.',
     caption: 'Plate XI — The Storm-Torn Deep'
+  },
+  builderDossier: {
+    src: builderDossierDesk,
+    alt: 'Chiaroscuro oil painting of a candlelit walnut chronicler desk bearing an open leather folio, brass oil lantern, compass, crimson wax seal, and steel dagger.',
+    caption: 'Plate XII — The Chronicler’s Dossier'
+  },
+  classArmory: {
+    src: classBgArmory,
+    alt: 'Chiaroscuro oil painting of a vaulted stone castle armory with weathered steel cuirass, crossed broadswords, muted crimson tapestry, and hearth firelight.',
+    caption: 'Plate XIII — The Vaulted Armory'
+  },
+  classArcane: {
+    src: classBgArcane,
+    alt: 'Chiaroscuro oil painting of a moonlit Gothic observatory workshop with a brass clockwork orrery, leather grimoires, and candlelit glass alembics.',
+    caption: 'Plate XIV — The Alchemist’s Orrery'
+  },
+  classShadow: {
+    src: classBgShadow,
+    alt: 'Chiaroscuro oil painting of a rain-slicked midnight Gothic archway lit by a single wrought-iron amber wall lantern through curling silver fog.',
+    caption: 'Plate XV — The Lantern Archway'
+  },
+  lineageCavern: {
+    src: lineageCavernVault,
+    alt: 'Chiaroscuro oil painting of an ancient vaulted subterranean basalt hall beside a dark underground pool lit by amber and jade cave fungi and a distant brazier.',
+    caption: 'Plate XVI — The Undervault Pool'
+  },
+  backgroundHearth: {
+    src: backgroundHearthHall,
+    alt: 'Chiaroscuro oil painting of a candlelit oak-paneled manor study with a glowing limestone hearth, dried herbs, amber apothecary phials, pewter goblet, and rolled ledger.',
+    caption: 'Plate XVII — The Guildhouse Hearth'
   }
 } as const;
 

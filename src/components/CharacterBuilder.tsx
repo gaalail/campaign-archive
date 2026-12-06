@@ -29,7 +29,42 @@ import {
 } from 'lucide-react';
 import { QuillScroll, ArcaneSigil, PantheonCrest, ForbiddenSigil } from './GothicIcons';
 import { DeitySymbolCrest } from './DeitySymbolCrest';
+import {
+  DeityBackdropLayer,
+  EngravedMotifSvg,
+  resolveDeityAtmosphere
+} from './DeityBackdrop';
+import {
+  resolveClassAtmosphere,
+  resolveRaceAtmosphere,
+  resolveSubclassAtmosphere,
+  resolveBackgroundAtmosphere,
+  resolveHeroFrontispiece
+} from './character-builder/builderAtmosphere';
 import confetti from 'canvas-confetti';
+
+const SafePlateImage: React.FC<{
+  src: string;
+  alt: string;
+  className: string;
+  lazy?: boolean;
+}> = ({ src, alt, className, lazy = false }) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+  if (failed) return null;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading={lazy ? 'lazy' : undefined}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+};
 
 const LOCAL_STORAGE_KEY = 'gothic_codex_character_builder_state_v2';
 const ROSTER_STORAGE_KEY = 'gothic_codex_character_roster_v1';
@@ -859,83 +894,159 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
     );
   }, [inspectedEntry, state]);
 
+  const heroFrontispiece = resolveHeroFrontispiece({
+    selectedDeity,
+    selectedClass,
+    selectedRace,
+    selectedBackground,
+    campaignId: state.campaignId
+  });
+
+  const heroBylineParts = [
+    selectedRace
+      ? `${selectedRace.title}${derived.rules.raceProfile.activeSubrace ? ` (${derived.rules.raceProfile.activeSubrace.name})` : ''}`
+      : null,
+    selectedClass
+      ? `Level ${derived.level} ${selectedClass.title}${selectedSubclass ? ` · ${selectedSubclass.title}` : ''}`
+      : null,
+    selectedDeity ? `Sworn to ${selectedDeity.title}` : null
+  ].filter(Boolean);
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-16 print:max-w-none print:pb-0 print:space-y-0">
-      
-      {/* Step Progress Tracker & Roster Bar (Hidden on Print) */}
-      <div className="bg-stone-900 border border-stone-800 rounded-2xl p-4 md:p-6 shadow-xl space-y-4 print:hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-800 pb-4">
-          <div>
-            <div className="text-xs uppercase tracking-wider text-amber-400 font-semibold flex items-center gap-1.5 font-serif">
-              <QuillScroll className="w-3.5 h-3.5" />
-              <span>Gothic Compendium Character Builder</span>
+    <div className="max-w-6xl mx-auto space-y-6 pb-16 folio-enter print:max-w-none print:pb-0 print:space-y-0">
+      {/* Illustrated Live Hero Frontispiece & 6-Chapter Hairline Stepper (Hidden on Print) */}
+      <section className="rounded-md border border-stone-800/90 bg-[#0e0c0a] overflow-hidden shadow-[0_18px_48px_rgba(0,0,0,0.48)] print:hidden">
+        <div
+          className={`relative overflow-hidden min-h-[196px] sm:min-h-[228px] flex flex-col justify-end ${heroFrontispiece.fallbackBgClass}`}
+        >
+          <SafePlateImage
+            src={heroFrontispiece.src}
+            alt={heroFrontispiece.alt}
+            className={`absolute inset-0 w-full h-full object-cover opacity-80 transition-opacity duration-500 ${heroFrontispiece.objectPos}`}
+          />
+          <div aria-hidden="true" className={`absolute inset-0 ${heroFrontispiece.washClass}`} />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#0b0908] via-[#0b0908]/86 to-[#0b0908]/18"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#0d0b09] via-[#0d0b09]/28 to-[#0b0908]/45"
+          />
+          <div
+            aria-hidden="true"
+            className="hidden sm:block absolute inset-2.5 border border-amber-200/10 pointer-events-none rounded-xs"
+          />
+
+          <div className="relative z-10 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+            <div className="flex items-center gap-4 min-w-0 max-w-2xl">
+              {selectedDeity && (
+                <div className="hidden sm:flex p-1 rounded-full bg-[#0d0b09]/90 ring-1 ring-amber-400/35 shadow-[0_8px_24px_rgba(0,0,0,0.75)] shrink-0">
+                  <DeitySymbolCrest deity={selectedDeity} size="md" decorative />
+                </div>
+              )}
+              <div className="space-y-2 min-w-0">
+                <p className="text-xs font-sans tracking-[0.14em] text-amber-300/90 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>Character Atelier</span>
+                  <span aria-hidden="true" className="text-stone-500">·</span>
+                  <span className="font-mono tabular-nums tracking-normal text-stone-300">
+                    Chapter 0{state.step} / 06
+                  </span>
+                  <span aria-hidden="true" className="text-stone-500 hidden sm:inline">·</span>
+                  <span className="font-serif italic tracking-normal text-stone-300 hidden sm:inline">
+                    {heroFrontispiece.sourceLabel}
+                  </span>
+                </p>
+                <h1 className="font-fantasy font-medium text-3xl sm:text-[2.6rem] leading-[1.06] tracking-tight text-stone-50 text-balance drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
+                  {state.name?.trim() ? state.name : 'Hero Creator & Armory'}
+                </h1>
+                <p className="font-serif italic text-sm sm:text-base text-stone-300 leading-relaxed line-clamp-2 drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]">
+                  {heroBylineParts.length > 0
+                    ? heroBylineParts.join(' · ')
+                    : 'Draft lineages, classes, sacred vows, spells, and live combat ledgers directly from the archive.'}
+                </p>
+              </div>
             </div>
-            <h1 className="font-serif text-2xl md:text-3xl font-bold text-stone-100">
-              Hero Creator & Armory
-            </h1>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setShowRoster(!showRoster)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-serif font-semibold border flex items-center gap-1.5 transition-colors cursor-pointer ${
-                showRoster
-                  ? 'bg-amber-500 text-stone-950 border-amber-400'
-                  : 'bg-stone-950 text-stone-200 border-stone-800 hover:border-amber-700'
-              }`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Saved Heroes ({roster.length})</span>
-            </button>
+            <div className="flex flex-col lg:items-end gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRoster(!showRoster)}
+                  className={`px-3.5 py-2 rounded-sm text-xs font-sans font-medium border flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 backdrop-blur-xs ${
+                    showRoster
+                      ? 'bg-amber-400 text-stone-950 border-amber-300 font-semibold'
+                      : 'bg-stone-950/75 text-stone-200 border-stone-700/90 hover:border-stone-500 hover:text-amber-100'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Roster</span>
+                  <span className={`font-mono tabular-nums text-[11px] ${showRoster ? 'text-stone-900' : 'text-stone-400'}`}>
+                    ({roster.length})
+                  </span>
+                </button>
 
-            <button
-              onClick={() => saveCurrentHeroToRoster(false)}
-              className="px-3 py-1.5 rounded-lg text-xs font-serif font-semibold bg-stone-950 hover:bg-stone-800 text-amber-300 border border-stone-800 flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Save current character to browser roster"
-            >
-              <BookmarkPlus className="w-3.5 h-3.5" />
-              <span>Save Hero</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => saveCurrentHeroToRoster(false)}
+                  className="px-3.5 py-2 rounded-sm text-xs font-sans font-semibold bg-amber-400 hover:bg-amber-300 text-stone-950 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  title="Save current character to browser roster"
+                >
+                  <BookmarkPlus className="w-3.5 h-3.5" />
+                  <span>Save Hero</span>
+                </button>
 
-            <span className="text-xs font-mono text-stone-400 bg-stone-950 px-3 py-1.5 rounded-lg border border-stone-800">
-              Step {state.step} of 6
-            </span>
-            <button
-              onClick={() => dispatch({ type: 'RESET' })}
-              className="p-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800 text-xs transition-colors cursor-pointer"
-              title="Reset builder"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
+                <button
+                  type="button"
+                  onClick={() => dispatch({ type: 'RESET' })}
+                  className="p-2 rounded-sm border border-stone-700/80 bg-stone-950/75 text-stone-300 hover:text-stone-100 hover:border-stone-500 transition-colors cursor-pointer backdrop-blur-xs"
+                  title="Reset builder"
+                  aria-label="Reset character builder"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <span className="hidden lg:block font-serif italic text-[11px] text-stone-400/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
+                {heroFrontispiece.caption}
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Collapsible Saved Heroes Roster Panel */}
         {showRoster && (
-          <div className="rounded-xl border border-amber-900/50 bg-stone-950/90 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
+          <div className="border-t border-stone-800/85 bg-[#12100e] p-4 sm:p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-800/75 pb-3">
               <div>
-                <h3 className="font-serif text-sm font-bold text-amber-200">Saved Character Roster</h3>
-                <p className="text-[11px] text-stone-400">Stored locally in your browser. Switch heroes anytime or import a JSON backup.</p>
+                <h3 className="font-fantasy text-sm font-medium text-amber-200 tracking-wide">
+                  Saved Character Roster
+                </h3>
+                <p className="text-xs font-serif italic text-stone-400">
+                  Stored locally in your browser. Switch heroes anytime or import a JSON backup.
+                </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-sans">
                 <button
+                  type="button"
                   onClick={() => saveCurrentHeroToRoster(true)}
-                  className="px-2.5 py-1.5 rounded-lg bg-amber-500 text-stone-950 hover:bg-amber-400 font-bold flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-sm bg-amber-400 text-stone-950 hover:bg-amber-300 font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Copy className="w-3 h-3" />
                   <span>Save Copy</span>
                 </button>
                 <button
+                  type="button"
                   onClick={startNewCharacter}
-                  className="px-2.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-200 flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-sm bg-[#0e0c0a] hover:bg-stone-900 border border-stone-800 hover:border-stone-700 text-stone-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-3 h-3" />
                   <span>New Hero</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => rosterImportRef.current?.click()}
-                  className="px-2.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-200 flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-sm bg-[#0e0c0a] hover:bg-stone-900 border border-stone-800 hover:border-stone-700 text-stone-200 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Upload className="w-3 h-3" />
                   <span>Import .json</span>
@@ -951,44 +1062,47 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             </div>
 
             {rosterMessage && (
-              <div className="text-xs text-amber-300 bg-amber-950/40 border border-amber-900/50 rounded-lg px-3 py-1.5">
+              <div className="text-xs font-sans text-amber-200 bg-[#1a150e] border border-amber-700/45 rounded-sm px-3 py-2">
                 {rosterMessage}
               </div>
             )}
 
             {roster.length === 0 ? (
-              <div className="text-xs text-stone-400 italic py-3 text-center">
-                No saved heroes yet. Click &quot;Save Hero&quot; to bookmark your current build here.
+              <div className="text-xs font-serif italic text-stone-400 py-4 text-center">
+                No saved heroes yet. Click &ldquo;Save Hero&rdquo; to bookmark your current build here.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
+              <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 gap-px max-h-60 overflow-y-auto">
                 {roster.map(rec => {
                   const isCurrent = state.id === rec.id;
                   return (
                     <div
                       key={rec.id}
-                      className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${
-                        isCurrent ? 'border-amber-500 bg-amber-950/20' : 'border-stone-800 bg-stone-900/70'
+                      className={`p-3.5 flex items-center justify-between gap-2 transition-colors ${
+                        isCurrent ? 'bg-[#1c1711] ring-1 ring-inset ring-amber-400/35' : 'bg-[#0f0d0b]'
                       }`}
                     >
                       <div className="min-w-0">
-                        <div className="font-serif font-bold text-stone-100 text-xs truncate">
-                          {rec.state.name || 'Nameless Hero'}
+                        <div className="font-fantasy font-medium text-stone-100 text-xs truncate flex items-center gap-1.5">
+                          {isCurrent && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
+                          <span className="truncate">{rec.state.name || 'Nameless Hero'}</span>
                         </div>
-                        <div className="text-[11px] text-stone-400 truncate">{rec.summary}</div>
+                        <div className="text-[11px] font-serif italic text-stone-400 truncate mt-0.5">
+                          {rec.summary}
+                        </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => loadFromRoster(rec)}
-                          className="px-2.5 py-1 rounded-lg bg-stone-950 hover:bg-amber-500 hover:text-stone-950 border border-stone-700 text-xs text-amber-300 font-semibold transition-colors cursor-pointer"
+                          className="px-2.5 py-1 rounded-sm bg-[#161310] hover:bg-amber-400 hover:text-stone-950 border border-stone-700/90 text-[11px] text-amber-200 font-sans font-medium transition-colors cursor-pointer"
                         >
                           Open
                         </button>
                         <button
                           type="button"
                           onClick={() => handleExportRosterJson(rec)}
-                          className="p-1.5 rounded-lg text-stone-400 hover:text-amber-300 hover:bg-stone-800 cursor-pointer"
+                          className="p-1.5 rounded-sm text-stone-400 hover:text-amber-200 hover:bg-stone-800/80 cursor-pointer"
                           title="Export character JSON"
                           aria-label={`Export ${rec.state.name || 'hero'} JSON`}
                         >
@@ -997,7 +1111,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                         <button
                           type="button"
                           onClick={() => deleteFromRoster(rec.id)}
-                          className="p-1.5 rounded-lg text-stone-400 hover:text-rose-400 hover:bg-rose-950/40 cursor-pointer"
+                          className="p-1.5 rounded-sm text-stone-400 hover:text-rose-300 hover:bg-rose-950/50 cursor-pointer"
                           title="Delete saved hero"
                           aria-label={`Delete ${rec.state.name || 'hero'}`}
                         >
@@ -1012,8 +1126,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           </div>
         )}
 
-        {/* Wizard Steps Navigation Bar */}
-        <div className="grid grid-cols-6 gap-1.5 md:gap-2 text-center text-xs">
+        {/* 6-Chapter Hairline Stepper Bar */}
+        <nav
+          aria-label="Character builder steps"
+          className="border-t border-stone-800/85 bg-stone-800/55 grid grid-cols-3 sm:grid-cols-6 gap-px"
+        >
           {stepsList.map(s => {
             const isCurrent = state.step === s.num;
             const isCompleted = state.step > s.num;
@@ -1021,24 +1138,41 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             return (
               <button
                 key={s.num}
+                type="button"
                 onClick={() => dispatch({ type: 'SET_STEP', payload: s.num })}
-                className={`py-2 px-1 rounded-xl font-medium transition-all flex flex-col items-center gap-0.5 cursor-pointer ${
+                aria-current={isCurrent ? 'step' : undefined}
+                className={`relative py-2.5 px-2.5 text-left transition-colors flex flex-col gap-0.5 cursor-pointer ${
                   isCurrent
-                    ? 'bg-amber-500 text-stone-950 font-bold shadow-lg ring-1 ring-amber-400'
+                    ? 'bg-[#171410] text-amber-100'
                     : isCompleted
-                    ? 'bg-stone-950 text-stone-300 hover:text-white border border-stone-800 hover:border-amber-900/60'
-                    : 'text-stone-400 bg-stone-950/40 border border-stone-900 hover:text-stone-200'
+                    ? 'bg-[#0f0d0b] text-stone-300 hover:bg-[#15120f] hover:text-stone-100'
+                    : 'bg-[#0c0a08] text-stone-400 hover:bg-[#13110e] hover:text-stone-200'
                 }`}
               >
-                <span className="text-[10px] font-mono opacity-80">0{s.num}</span>
-                <span className="truncate w-full font-serif text-[11px] md:text-xs">
+                <div className="flex items-center justify-between gap-1 text-[10px] font-mono tabular-nums">
+                  <span className={isCurrent ? 'text-amber-300' : 'text-stone-500'}>
+                    0{s.num}
+                  </span>
+                  {isCurrent ? (
+                    <span aria-hidden="true" className="text-[7px] text-amber-400">◆</span>
+                  ) : isCompleted ? (
+                    <Check className="w-3 h-3 text-amber-400/75" />
+                  ) : null}
+                </div>
+                <span className="truncate w-full font-fantasy font-medium text-[11.5px] md:text-xs tracking-wide">
                   {s.label}
                 </span>
+                {isCurrent && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-[2px] bg-amber-400"
+                  />
+                )}
               </button>
             );
           })}
-        </div>
-      </div>
+        </nav>
+      </section>
 
       {/* Floating / Sticky Live-Calc HUD (Visible on Steps 1 - 5) */}
       {state.step < 6 && (
@@ -1056,64 +1190,99 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
       {/* Step 1: Ancestry & Race */}
       {state.step === 1 && (
-        <div className="bg-stone-900 border border-stone-800 rounded-2xl p-5 md:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="font-serif text-xl font-bold text-stone-100">Step 1: Choose Ancestry / Race</h2>
-              <p className="text-xs text-stone-400">
-                Pick your lineage to gain innate traits, movement speed, and physical abilities.
+        <div className="folio-sheet border border-stone-800/85 rounded-md p-5 md:p-7 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-stone-800/75">
+            <div className="space-y-1">
+              <div className="text-[11px] font-mono text-amber-300/85">01 · Lineage</div>
+              <h2 className="font-fantasy text-xl sm:text-2xl font-medium text-stone-100 tracking-tight">
+                Choose Ancestry / Race
+              </h2>
+              <p className="text-sm font-serif italic text-stone-400">
+                Pick your lineage to inherit innate traits, movement speed, and physical abilities.
               </p>
             </div>
 
             <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 placeholder="Search ancestry..."
                 value={raceSearch}
                 onChange={(e) => setRaceSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-stone-950 border border-stone-800 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
+                className="w-full pl-8 pr-3 py-2 rounded-sm bg-[#0e0c0a] border border-stone-800/90 text-xs font-sans text-stone-200 placeholder-stone-500 focus:outline-none focus:border-amber-500/70"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[460px] overflow-y-auto pr-1">
+          {/* Illustrated Oil-Plate Ancestry Specimen Grid */}
+          <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px max-h-[480px] overflow-y-auto">
             {filteredRaces.map(r => {
               const isSelected = selectedRace?.id === r.id;
+              const raceAtm = resolveRaceAtmosphere(r);
               return (
                 <div
                   key={r.id}
                   onClick={() => dispatch({ type: 'SELECT_RACE', payload: r.id })}
-                  className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 cursor-pointer ${
-                    isSelected
-                      ? 'border-amber-500 bg-amber-950/30 ring-1 ring-amber-500 shadow-md'
-                      : 'border-stone-800 bg-stone-950 hover:border-stone-700'
-                  }`}
+                  className={`group relative overflow-hidden p-4 min-h-[144px] text-left flex flex-col justify-between gap-3 cursor-pointer transition-colors ${
+                    raceAtm.fallbackBgClass
+                  } ${isSelected ? `ring-1 ring-inset ${raceAtm.selectedRingClass}` : ''}`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="font-serif font-bold text-stone-200 text-sm truncate">{r.title}</div>
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 ${raceAtm.flipped ? '-scale-x-100' : ''}`}
+                  >
+                    <SafePlateImage
+                      src={raceAtm.plate.src}
+                      alt=""
+                      lazy
+                      className={`w-full h-full object-cover ${raceAtm.objectPos} transition-all duration-500 ease-out group-hover:scale-[1.06] ${
+                        isSelected
+                          ? 'opacity-58'
+                          : 'opacity-[0.30] group-hover:opacity-[0.48]'
+                      }`}
+                    />
+                  </div>
+                  <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${raceAtm.washClass}`} />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d0b09] via-[#0d0b09]/76 to-[#0d0b09]/68"
+                  />
+
+                  <div className="relative z-10 space-y-1 drop-shadow-[0_1px_4px_rgba(0,0,0,0.92)]">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className={`font-fantasy font-medium text-[15px] truncate transition-colors ${
+                        isSelected ? 'text-amber-100' : 'text-stone-100 group-hover:text-amber-100'
+                      }`}>
+                        {r.title}
+                      </div>
                       {isSelected && (
-                        <span className="text-amber-400 text-xs font-semibold flex items-center gap-0.5 shrink-0">
-                          <Check className="w-3.5 h-3.5" /> Selected
+                        <span className="text-amber-300 text-[10px] font-mono shrink-0 flex items-center gap-1">
+                          <span aria-hidden="true" className="text-[7px]">◆</span> Selected
                         </span>
                       )}
                     </div>
-                    {r.summary && <div className="text-xs text-stone-400 mt-1 line-clamp-2">{r.summary}</div>}
+                    <div className={`text-[10.5px] font-serif italic ${isSelected ? raceAtm.accentTextClass : 'text-stone-300/80'}`}>
+                      {raceAtm.disciplineLabel}
+                    </div>
+                    {r.summary && (
+                      <div className="text-xs font-serif text-stone-300/90 mt-1 line-clamp-2 leading-relaxed">
+                        {r.summary}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-stone-900 text-xs">
+                  <div className="relative z-10 flex items-center justify-between pt-2.5 border-t border-stone-700/45 text-[11.5px] font-sans">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         dispatch({ type: 'SELECT_RACE', payload: r.id });
                       }}
-                      className={`font-semibold hover:underline cursor-pointer ${
-                        isSelected ? 'text-amber-400' : 'text-stone-300 hover:text-white'
+                      className={`font-medium transition-colors cursor-pointer ${
+                        isSelected ? 'text-amber-300' : 'text-stone-200 hover:text-amber-200'
                       }`}
                     >
-                      {isSelected ? 'Selected' : 'Choose Race'}
+                      {isSelected ? 'Selected' : 'Choose Lineage'}
                     </button>
 
                     <button
@@ -1122,10 +1291,10 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                         e.stopPropagation();
                         openInspector(r);
                       }}
-                      className="text-stone-400 hover:text-amber-300 flex items-center gap-1 text-[11px] transition-colors cursor-pointer"
+                      className="text-stone-300/90 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer"
                       title="Inspect full ancestry traits in rulebook"
                     >
-                      <BookOpen className="w-3.5 h-3.5" />
+                      <BookOpen className="w-3 h-3" />
                       <span>Inspect</span>
                     </button>
                   </div>
@@ -1137,236 +1306,291 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           {/* Ancestry Configurator: ASIs, Subraces, Speeds, Resistances, Natural Weapons, Innate Spells & Traits */}
           {selectedRace && (() => {
             const rp = derived.rules.raceProfile;
+            const selectedRaceAtm = resolveRaceAtmosphere(selectedRace);
             const fixedAsiParts = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[])
               .filter(ab => (rp.fixedAsi[ab] || 0) > 0)
               .map(ab => `+${rp.fixedAsi[ab]} ${ABILITY_LABELS[ab].abbr}`);
+            const asiSummary =
+              state.asiSystem === 'flexible'
+                ? `+2 ${ABILITY_LABELS[state.racialBonuses.primary].abbr}, +1 ${ABILITY_LABELS[state.racialBonuses.secondary].abbr} (Flexible)`
+                : [...fixedAsiParts, rp.asiChoice ? rp.asiChoice.label : ''].filter(Boolean).join(', ') || 'None';
             const allInnate = rp.innateSpells;
+            const lineageFacts: Array<{ label: string; value: string; tone?: string }> = [
+              { label: 'Ability Increases', value: asiSummary, tone: 'text-amber-200' },
+              { label: 'Speed · Size', value: `${derived.speed} · ${rp.size}` }
+            ];
+            if (rp.creatureType !== 'Humanoid') {
+              lineageFacts.push({ label: 'Creature Type', value: rp.creatureType });
+            }
+            if (rp.darkvision) {
+              lineageFacts.push({ label: 'Senses', value: `Darkvision ${rp.darkvision} ft.` });
+            }
+            if (rp.naturalArmorBase) {
+              lineageFacts.push({ label: 'Natural Armor', value: `${rp.naturalArmorBase} + DEX` });
+            }
+            if (rp.resistances.length > 0) {
+              lineageFacts.push({ label: 'Resistances', value: rp.resistances.join(', '), tone: 'text-cyan-200' });
+            }
+            if (rp.fixedSkills.length > 0) {
+              lineageFacts.push({ label: 'Auto Skills', value: rp.fixedSkills.join(', ') });
+            }
+            if (rp.weapons.length > 0) {
+              lineageFacts.push({ label: 'Weapons', value: rp.weapons.join(', ') });
+            }
+            if (rp.tools.length > 0) {
+              lineageFacts.push({ label: 'Tools', value: rp.tools.join(', ') });
+            }
+            if (rp.languages.length > 0) {
+              lineageFacts.push({ label: 'Languages', value: rp.languages.join(', ') });
+            }
+            if (rp.naturalWeapons.length > 0) {
+              lineageFacts.push({
+                label: 'Natural Weapons',
+                value: rp.naturalWeapons
+                  .map(nw => `${nw.name} (${nw.damageDice} ${nw.damageType}${nw.note ? ` · ${nw.note}` : ''})`)
+                  .join('; '),
+                tone: 'text-rose-200'
+              });
+            }
+            if (allInnate.length > 0) {
+              lineageFacts.push({
+                label: 'Innate Magic',
+                value: allInnate
+                  .map(s =>
+                    derived.level >= s.minLevel
+                      ? `${s.name}${s.note ? ` (${s.note})` : ''}`
+                      : `${s.name} (Lv ${s.minLevel})`
+                  )
+                  .join(' · '),
+                tone: 'text-violet-200'
+              });
+            }
+
             return (
-            <div className="rounded-xl border border-amber-900/40 bg-stone-950/90 p-4 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-900 pb-2.5">
-                <div className="space-y-1">
-                  <h3 className="font-serif text-sm font-bold text-amber-200">
+            <div className="rounded-md border border-stone-800/85 bg-[#0e0c0a] overflow-hidden">
+              {/* Atmospheric Dossier Header Strip */}
+              <div className={`relative overflow-hidden px-4 py-4 sm:px-5 border-b border-stone-800/80 flex flex-wrap items-end justify-between gap-3 ${selectedRaceAtm.fallbackBgClass}`}>
+                <SafePlateImage
+                  src={selectedRaceAtm.plate.src}
+                  alt=""
+                  lazy
+                  className={`pointer-events-none absolute inset-0 w-full h-full object-cover opacity-35 ${selectedRaceAtm.heroPos}`}
+                />
+                <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${selectedRaceAtm.washClass}`} />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0e0c0a]/96 via-[#0e0c0a]/82 to-[#0e0c0a]/40" />
+
+                <div className="relative z-10 space-y-0.5">
+                  <div className="text-[10.5px] font-mono text-amber-300/85">
+                    Selected Lineage · {selectedRaceAtm.disciplineLabel}
+                  </div>
+                  <h3 className="font-fantasy text-base sm:text-lg font-medium text-stone-100 tracking-wide">
                     {selectedRace.title}
-                    {rp.activeSubrace ? ` (${rp.activeSubrace.name})` : ''} — Ancestry Traits &amp; Morphologies
+                    {rp.activeSubrace ? ` — ${rp.activeSubrace.name}` : ''}
                   </h3>
-                  <p className="text-[11px] text-stone-300">
-                    <span className="text-amber-300 font-semibold">
-                      Ability Increases:{' '}
-                      {state.asiSystem === 'flexible'
-                        ? `+2 ${ABILITY_LABELS[state.racialBonuses.primary].abbr}, +1 ${ABILITY_LABELS[state.racialBonuses.secondary].abbr} (Flexible Override)`
-                        : [
-                            ...fixedAsiParts,
-                            rp.asiChoice ? `${rp.asiChoice.label}` : ''
-                          ].filter(Boolean).join(', ') || 'None'}
-                    </span>
-                    {rp.creatureType !== 'Humanoid' ? ` · Type: ${rp.creatureType}` : ''}
-                    {' · '}Speed: <strong className="text-stone-100">{derived.speed}</strong>
-                    {' · '}Size: <strong className="text-stone-100">{rp.size}</strong>
-                    {rp.darkvision ? ` · Darkvision ${rp.darkvision} ft.` : ''}
-                    {rp.naturalArmorBase ? ` · Natural Armor ${rp.naturalArmorBase} + DEX` : ''}
-                    {rp.resistances.length > 0 ? ` · Resistances: ${rp.resistances.join(', ')}` : ''}
-                    {rp.fixedSkills.length > 0 ? ` · Skills: ${rp.fixedSkills.join(', ')}` : ''}
-                    {rp.weapons.length > 0 ? ` · Weapons: ${rp.weapons.join(', ')}` : ''}
-                    {rp.tools.length > 0 ? ` · Tools: ${rp.tools.join(', ')}` : ''}
-                    {rp.languages.length > 0 ? ` · Languages: ${rp.languages.join(', ')}` : ''}
-                  </p>
-                  {rp.naturalWeapons.length > 0 && (
-                    <p className="text-[11px] text-emerald-300">
-                      Natural Weapons:{' '}
-                      {rp.naturalWeapons
-                        .map(nw => `${nw.name} (${nw.damageDice} ${nw.damageType}${nw.note ? ` · ${nw.note}` : ''})`)
-                        .join('; ')}
-                    </p>
-                  )}
-                  {allInnate.length > 0 && (
-                    <p className="text-[11px] text-violet-300">
-                      Innate Magic:{' '}
-                      {allInnate
-                        .map(s =>
-                          derived.level >= s.minLevel
-                            ? `${s.name}${s.note ? ` (${s.note})` : ''}`
-                            : `${s.name} (Unlocks Lv ${s.minLevel})`
-                        )
-                        .join(' · ')}
-                    </p>
-                  )}
                 </div>
 
                 {state.asiSystem === 'flexible' && (
                   <button
                     type="button"
                     onClick={() => dispatch({ type: 'SET_ASI_SYSTEM', payload: 'racial' })}
-                    className="px-2.5 py-1 rounded-lg bg-amber-950/70 hover:bg-amber-900/70 border border-amber-700/70 text-[11px] font-semibold text-amber-200 cursor-pointer whitespace-nowrap shrink-0"
+                    className="relative z-10 px-3 py-1.5 rounded-sm bg-[#1a150e]/90 hover:bg-[#241d13] border border-amber-700/60 text-[11px] font-sans font-medium text-amber-200 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    Restore Race Archive ASIs
+                    Restore Archive ASIs
                   </button>
                 )}
               </div>
 
-              {rp.subraces.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-xs font-serif font-semibold text-stone-300">
-                    Choose Subrace / Variant:
+              {/* Hairline Accession Facts Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-stone-800/55 border-b border-stone-800/80">
+                {lineageFacts.map(fact => (
+                  <div key={fact.label} className="px-4 py-2.5 bg-[#12100e]">
+                    <div className="text-[10px] font-mono text-stone-500">{fact.label}</div>
+                    <div className={`text-xs font-sans mt-0.5 leading-snug ${fact.tone || 'text-stone-200'}`}>
+                      {fact.value}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                    {rp.subraces.map(sub => {
-                      const active = rp.activeSubrace?.name === sub.name;
-                      const subAsiParts = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[])
-                        .filter(ab => (sub.fixedAsi[ab] || 0) > 0)
-                        .map(ab => `+${sub.fixedAsi[ab]} ${ABILITY_LABELS[ab].abbr}`);
-                      if (sub.asiChoice) {
-                        subAsiParts.push(`+${sub.asiChoice.amount} ${sub.asiChoice.allowed.map(a => ABILITY_LABELS[a].abbr).join('/')}`);
-                      }
-                      return (
-                        <button
-                          type="button"
-                          key={sub.name}
-                          onClick={() => dispatch({ type: 'SELECT_SUBRACE', payload: sub.name })}
-                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                            active
-                              ? 'border-amber-500 bg-amber-950/40 ring-1 ring-amber-500'
-                              : 'border-stone-800 bg-stone-900/70 hover:border-stone-700'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-serif font-bold text-xs text-stone-100">{sub.name}</span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {subAsiParts.length > 0 && (
-                                <span className="font-mono text-[10px] font-bold text-amber-300 tabular-nums">
-                                  {subAsiParts.join(', ')}
-                                </span>
-                              )}
-                              {active && <Check className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                ))}
+              </div>
+
+              <div className="p-4 sm:p-5 space-y-5">
+                {rp.subraces.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-baseline justify-between text-xs">
+                      <span className="font-fantasy font-medium text-stone-200 tracking-wide">
+                        Subrace &amp; Variant
+                      </span>
+                      <span className="font-mono text-[10.5px] tabular-nums text-stone-400">
+                        {rp.subraces.length} options
+                      </span>
+                    </div>
+                    <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-px">
+                      {rp.subraces.map(sub => {
+                        const active = rp.activeSubrace?.name === sub.name;
+                        const subAsiParts = (['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[])
+                          .filter(ab => (sub.fixedAsi[ab] || 0) > 0)
+                          .map(ab => `+${sub.fixedAsi[ab]} ${ABILITY_LABELS[ab].abbr}`);
+                        if (sub.asiChoice) {
+                          subAsiParts.push(`+${sub.asiChoice.amount} ${sub.asiChoice.allowed.map(a => ABILITY_LABELS[a].abbr).join('/')}`);
+                        }
+                        return (
+                          <button
+                            type="button"
+                            key={sub.name}
+                            onClick={() => dispatch({ type: 'SELECT_SUBRACE', payload: sub.name })}
+                            className={`p-3.5 text-left transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[#1c1711] ring-1 ring-inset ring-amber-400/55'
+                                : 'bg-[#12100e] hover:bg-[#171411]'
+                            }`}
+                          >
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className={`font-fantasy font-medium text-xs ${active ? 'text-amber-100' : 'text-stone-100'}`}>
+                                {sub.name}
+                              </span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {subAsiParts.length > 0 && (
+                                  <span className="font-mono text-[10px] text-amber-300 tabular-nums">
+                                    {subAsiParts.join(', ')}
+                                  </span>
+                                )}
+                                {active && <span aria-hidden="true" className="text-[7px] text-amber-400">◆</span>}
+                              </div>
                             </div>
-                          </div>
-                          <p className="text-[11px] text-stone-400 mt-1">{sub.summary}</p>
-                        </button>
-                      );
-                    })}
+                            <p className="text-[11.5px] font-serif text-stone-400 mt-1 leading-relaxed">{sub.summary}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {state.asiSystem === 'racial' && rp.asiChoice && (
-                <div className="space-y-2 p-3 rounded-xl bg-stone-900/70 border border-amber-900/40">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-serif font-semibold text-amber-200">
-                      {rp.asiChoice.label}
-                    </span>
-                    <span className="font-mono text-[11px] text-amber-400 tabular-nums">
-                      {(state.racialChoiceAbilities || []).filter(a => rp.asiChoice!.allowed.includes(a)).length} / {rp.asiChoice.count} selected
-                    </span>
+                {state.asiSystem === 'racial' && rp.asiChoice && (
+                  <div className="space-y-2.5 p-3.5 rounded-sm bg-[#13110e] border border-amber-800/40">
+                    <div className="flex items-baseline justify-between text-xs">
+                      <span className="font-fantasy font-medium text-amber-200 tracking-wide">
+                        {rp.asiChoice.label}
+                      </span>
+                      <span className="font-mono text-[11px] text-amber-300 tabular-nums">
+                        {(state.racialChoiceAbilities || []).filter(a => rp.asiChoice!.allowed.includes(a)).length} / {rp.asiChoice.count} selected
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {rp.asiChoice.allowed.map(ab => {
+                        const active = (state.racialChoiceAbilities || []).includes(ab);
+                        return (
+                          <button
+                            type="button"
+                            key={ab}
+                            onClick={() => {
+                              const spec = rp.asiChoice!;
+                              const current = (state.racialChoiceAbilities || []).filter(k => spec.allowed.includes(k));
+                              if (current.includes(ab)) {
+                                dispatch({ type: 'SET_RACIAL_CHOICE_ABILITIES', payload: current.filter(k => k !== ab) });
+                              } else if (current.length < spec.count) {
+                                dispatch({ type: 'SET_RACIAL_CHOICE_ABILITIES', payload: [...current, ab] });
+                              } else {
+                                dispatch({ type: 'SET_RACIAL_CHOICE_ABILITIES', payload: [...current.slice(1), ab] });
+                              }
+                            }}
+                            className={`px-3 py-1 rounded-sm text-[11px] font-mono tabular-nums font-semibold border transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-amber-400 text-stone-950 border-amber-300'
+                                : 'bg-[#0e0c0a] text-stone-300 border-stone-800 hover:border-amber-600/60 hover:text-amber-100'
+                            }`}
+                          >
+                            +{rp.asiChoice.amount} {ABILITY_LABELS[ab].abbr}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {rp.asiChoice.allowed.map(ab => {
-                      const active = (state.racialChoiceAbilities || []).includes(ab);
-                      return (
-                        <button
-                          type="button"
-                          key={ab}
-                          onClick={() => {
-                            const spec = rp.asiChoice!;
-                            const current = (state.racialChoiceAbilities || []).filter(k => spec.allowed.includes(k));
-                            if (current.includes(ab)) {
-                              dispatch({ type: 'SET_RACIAL_CHOICE_ABILITIES', payload: current.filter(k => k !== ab) });
-                            } else if (current.length < spec.count) {
-                              dispatch({ type: 'SET_RACIAL_CHOICE_ABILITIES', payload: [...current, ab] });
-                            } else {
-                              dispatch({ type: 'SET_RACIAL_CHOICE_ABILITIES', payload: [...current.slice(1), ab] });
+                )}
+
+                {rp.skillChoice && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-baseline justify-between text-xs">
+                      <span className="font-fantasy font-medium text-amber-200 tracking-wide">
+                        {rp.skillChoice.label}
+                      </span>
+                      <span className="font-mono text-[11px] text-amber-300 tabular-nums">
+                        {(state.racialSkillChoices || []).filter(s => rp.skillChoice!.from.includes(s)).length} / {rp.skillChoice.count} selected
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {rp.skillChoice.from.map(sk => {
+                        const active = (state.racialSkillChoices || []).includes(sk);
+                        return (
+                          <button
+                            type="button"
+                            key={sk}
+                            onClick={() =>
+                              dispatch({
+                                type: 'TOGGLE_RACIAL_SKILL',
+                                payload: { skill: sk, max: rp.skillChoice!.count }
+                              })
                             }
-                          }}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-amber-500 text-stone-950 border-amber-400'
-                              : 'bg-stone-950 text-stone-300 border-stone-800 hover:border-amber-700'
-                          }`}
-                        >
-                          +{rp.asiChoice.amount} {ABILITY_LABELS[ab].abbr}
-                        </button>
-                      );
-                    })}
+                            className={`px-2.5 py-1 rounded-sm text-[11px] font-sans font-medium border transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-amber-400 text-stone-950 border-amber-300 font-semibold'
+                                : 'bg-[#13110e] text-stone-300 border-stone-800 hover:border-amber-600/60 hover:text-amber-100'
+                            }`}
+                          >
+                            {sk}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {rp.skillChoice && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-serif font-semibold text-amber-200">
-                      {rp.skillChoice.label}
-                    </span>
-                    <span className="font-mono text-[11px] text-amber-400 tabular-nums">
-                      {(state.racialSkillChoices || []).filter(s => rp.skillChoice!.from.includes(s)).length} / {rp.skillChoice.count} selected
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {rp.skillChoice.from.map(sk => {
-                      const active = (state.racialSkillChoices || []).includes(sk);
-                      return (
-                        <button
-                          type="button"
-                          key={sk}
-                          onClick={() =>
-                            dispatch({
-                              type: 'TOGGLE_RACIAL_SKILL',
-                              payload: { skill: sk, max: rp.skillChoice!.count }
-                            })
-                          }
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-amber-500 text-stone-950 border-amber-400 font-bold'
-                              : 'bg-stone-900 text-stone-300 border-stone-800 hover:border-amber-700'
-                          }`}
+                {rp.traits.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-baseline justify-between text-xs">
+                      <span className="font-fantasy font-medium text-stone-200 tracking-wide">
+                        Active Lineage Traits
+                      </span>
+                      <span className="font-mono text-[10.5px] tabular-nums text-stone-400">
+                        {rp.traits.length} recorded
+                      </span>
+                    </div>
+                    <div className="border border-stone-800/80 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 md:grid-cols-2 gap-px">
+                      {rp.traits.map(tr => (
+                        <div
+                          key={`${tr.source}_${tr.name}`}
+                          className="p-3 bg-[#12100e] space-y-1"
                         >
-                          {sk}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {rp.traits.length > 0 && (
-                <div className="pt-2 border-t border-stone-900 space-y-2">
-                  <div className="text-[11px] font-serif font-semibold text-stone-300">
-                    Active Ancestry &amp; Subrace Features ({rp.traits.length}):
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {rp.traits.map(tr => (
-                      <div
-                        key={`${tr.source}_${tr.name}`}
-                        className="p-2.5 rounded-lg bg-stone-900/60 border border-stone-800/80 space-y-0.5"
-                      >
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-serif font-bold text-stone-100">{tr.name}</span>
-                          <span className={`font-mono text-[10px] uppercase shrink-0 ${
-                            tr.source === 'subrace' ? 'text-emerald-300' : 'text-amber-400'
-                          }`}>
-                            {tr.source === 'subrace' ? (rp.activeSubrace?.name || 'Subrace') : selectedRace.title}
-                          </span>
+                          <div className="flex items-baseline justify-between gap-2 text-xs">
+                            <span className="font-fantasy font-medium text-stone-100">{tr.name}</span>
+                            <span className={`font-serif italic text-[11px] shrink-0 ${
+                              tr.source === 'subrace' ? 'text-cyan-200/90' : 'text-amber-300/85'
+                            }`}>
+                              {tr.source === 'subrace' ? (rp.activeSubrace?.name || 'Variant') : selectedRace.title}
+                            </span>
+                          </div>
+                          <p className="text-[11.5px] font-serif text-stone-400 leading-relaxed">{tr.summary}</p>
                         </div>
-                        <p className="text-[11px] text-stone-400 leading-snug">{tr.summary}</p>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
             );
           })()}
 
-          <div className="flex justify-end pt-4 border-t border-stone-800">
+          <div className="flex justify-end pt-4 border-t border-stone-800/80">
             <button
+              type="button"
               onClick={() => dispatch({ type: 'SET_STEP', payload: 2 })}
               disabled={!selectedRace}
-              className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-5 py-2.5 rounded-sm text-xs font-sans font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 selectedRace
-                  ? 'bg-amber-500 text-stone-950 hover:bg-amber-400 shadow font-bold'
-                  : 'bg-stone-800 text-stone-400 cursor-not-allowed'
+                  ? 'bg-amber-400 text-stone-950 hover:bg-amber-300'
+                  : 'bg-stone-800/80 text-stone-500 cursor-not-allowed'
               }`}
             >
               <span>Continue to Class</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -1374,25 +1598,28 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
       {/* Step 2: Class, Level & Faith */}
       {state.step === 2 && (
-        <div className="bg-stone-900 border border-stone-800 rounded-2xl p-5 md:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="font-serif text-xl font-bold text-stone-100">Step 2: Choose Your Class & Level</h2>
-              <p className="text-xs text-stone-400">
-                Set your character level (1–20), combat class, hit die, saving throws, and patron faith.
+        <div className="folio-sheet border border-stone-800/85 rounded-md p-5 md:p-7 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-stone-800/75">
+            <div className="space-y-1">
+              <div className="text-[11px] font-mono text-amber-300/85">02 · Calling &amp; Vow</div>
+              <h2 className="font-fantasy text-xl sm:text-2xl font-medium text-stone-100 tracking-tight">
+                Choose Class, Level &amp; Faith
+              </h2>
+              <p className="text-sm font-serif italic text-stone-400">
+                Set your character level (1–20), combat discipline, hit die, saving throws, and patron faith.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1.5 bg-stone-950 border border-stone-800 rounded-xl px-2.5 py-1">
-                <span className="text-[11px] font-serif text-amber-300 font-semibold">Level:</span>
+              <div className="flex items-center gap-2 bg-[#0e0c0a] border border-stone-800/90 rounded-sm px-3 py-1.5">
+                <span className="text-[11px] font-sans text-stone-400">Level</span>
                 <select
                   value={derived.level}
                   onChange={(e) => dispatch({ type: 'SET_LEVEL', payload: parseInt(e.target.value, 10) })}
-                  className="bg-transparent text-xs font-mono font-bold text-stone-100 focus:outline-none cursor-pointer"
+                  className="bg-transparent text-xs font-mono font-semibold tabular-nums text-amber-200 focus:outline-none cursor-pointer"
                 >
                   {Array.from({ length: 20 }, (_, i) => i + 1).map(lvl => (
-                    <option key={lvl} value={lvl} className="bg-stone-900">
+                    <option key={lvl} value={lvl} className="bg-[#12100e] text-stone-100">
                       {lvl}
                     </option>
                   ))}
@@ -1400,57 +1627,91 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               </div>
 
               <div className="relative w-full sm:w-56">
-                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search classes..."
                   value={classSearch}
                   onChange={(e) => setClassSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-stone-950 border border-stone-800 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-sm bg-[#0e0c0a] border border-stone-800/90 text-xs font-sans text-stone-200 placeholder-stone-500 focus:outline-none focus:border-amber-500/70"
                 />
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[420px] overflow-y-auto pr-1">
+          {/* Illustrated Oil-Plate Class Specimen Grid */}
+          <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px max-h-[500px] overflow-y-auto">
             {filteredClasses.map(c => {
               const isSelected = selectedClass?.id === c.id;
+              const clsAtm = resolveClassAtmosphere(c);
               return (
                 <div
                   key={c.id}
                   onClick={() => dispatch({ type: 'SELECT_CLASS', payload: c.id })}
-                  className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 cursor-pointer ${
-                    isSelected
-                      ? 'border-amber-500 bg-amber-950/30 ring-1 ring-amber-500 shadow-md'
-                      : 'border-stone-800 bg-stone-950 hover:border-stone-700'
-                  }`}
+                  className={`group relative overflow-hidden p-4 min-h-[152px] text-left flex flex-col justify-between gap-3 cursor-pointer transition-colors ${
+                    clsAtm.fallbackBgClass
+                  } ${isSelected ? `ring-1 ring-inset ${clsAtm.selectedRingClass}` : ''}`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-serif font-bold text-stone-200 text-sm truncate">{c.title}</span>
-                      {c.hit_die && (
-                        <span className="text-[10px] font-mono text-rose-400 bg-rose-950/60 border border-rose-900 px-1.5 py-0.5 rounded font-bold shrink-0">
-                          {c.hit_die}
+                  {/* Painted atmospheric backdrop */}
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 ${clsAtm.flipped ? '-scale-x-100' : ''}`}
+                  >
+                    <SafePlateImage
+                      src={clsAtm.plate.src}
+                      alt=""
+                      lazy
+                      className={`w-full h-full object-cover ${clsAtm.objectPos} transition-all duration-500 ease-out group-hover:scale-[1.06] ${
+                        isSelected
+                          ? 'opacity-60'
+                          : 'opacity-[0.34] group-hover:opacity-[0.52]'
+                      }`}
+                    />
+                  </div>
+                  <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${clsAtm.washClass}`} />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d0b09] via-[#0d0b09]/74 to-[#0d0b09]/68"
+                  />
+
+                  <div className="relative z-10 space-y-1.5 drop-shadow-[0_1px_4px_rgba(0,0,0,0.92)]">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span
+                        className={`font-fantasy font-medium text-[15px] truncate transition-colors ${
+                          isSelected ? 'text-amber-100' : 'text-stone-100 group-hover:text-amber-100'
+                        }`}
+                      >
+                        {c.title}
+                      </span>
+                      <span className="text-[10.5px] font-mono tabular-nums text-stone-300 shrink-0 flex items-center gap-1.5">
+                        {c.hit_die && <span className={clsAtm.accentTextClass}>{c.hit_die}</span>}
+                        {isSelected && <span aria-hidden="true" className="text-[7px] text-amber-400">◆</span>}
+                      </span>
+                    </div>
+                    <div className="text-[10.5px] font-serif italic text-stone-300/85">
+                      {clsAtm.disciplineLabel}
+                      {c.saving_throws && c.saving_throws.length > 0 && (
+                        <span className="not-italic font-mono text-[10px] text-stone-400">
+                          {' '}· {c.saving_throws.join(', ')}
                         </span>
                       )}
                     </div>
-                    {c.summary && <div className="text-xs text-stone-400 mt-1 line-clamp-2">{c.summary}</div>}
-                    {c.saving_throws && c.saving_throws.length > 0 && (
-                      <div className="text-[10px] text-stone-400 font-mono mt-1.5">
-                        Saves: {c.saving_throws.join(', ')}
+                    {c.summary && (
+                      <div className="text-xs font-serif text-stone-300/90 line-clamp-2 leading-relaxed">
+                        {c.summary}
                       </div>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-stone-900 text-xs">
+                  <div className="relative z-10 flex items-center justify-between pt-2.5 border-t border-stone-700/45 text-[11.5px] font-sans">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         dispatch({ type: 'SELECT_CLASS', payload: c.id });
                       }}
-                      className={`font-semibold hover:underline cursor-pointer ${
-                        isSelected ? 'text-amber-400' : 'text-stone-300 hover:text-white'
+                      className={`font-medium transition-colors cursor-pointer ${
+                        isSelected ? 'text-amber-300' : 'text-stone-200 hover:text-amber-200'
                       }`}
                     >
                       {isSelected ? 'Selected' : 'Choose Class'}
@@ -1462,10 +1723,10 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                         e.stopPropagation();
                         openInspector(c);
                       }}
-                      className="text-stone-400 hover:text-amber-300 flex items-center gap-1 text-[11px] transition-colors cursor-pointer"
+                      className="text-stone-300/90 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer"
                       title="Inspect full class features & spell progression in rulebook"
                     >
-                      <BookOpen className="w-3.5 h-3.5" />
+                      <BookOpen className="w-3 h-3" />
                       <span>Inspect</span>
                     </button>
                   </div>
@@ -1476,13 +1737,13 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
           {/* Automated Class Proficiencies, Skills & Progression Preview */}
           {selectedClass && (
-            <div className="rounded-xl border border-amber-900/40 bg-stone-950/90 p-4 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-900 pb-2.5">
-                <div>
-                  <h3 className="font-serif text-sm font-bold text-amber-200">
-                    {selectedClass.title} (Level {derived.level}) — Automated Class Features
+            <div className="rounded-md border border-stone-800/85 bg-[#0e0c0a] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-800/75 pb-3">
+                <div className="space-y-0.5">
+                  <h3 className="font-fantasy text-sm font-medium text-amber-200 tracking-wide">
+                    {selectedClass.title} · Level {derived.level} Ledger
                   </h3>
-                  <p className="text-[11px] text-stone-400">
+                  <p className="text-xs font-serif italic text-stone-400">
                     {[
                       derived.rules.classProg.armorProficiencies.length > 0
                         ? `Armor: ${derived.rules.classProg.armorProficiencies.join(', ')}`
@@ -1499,45 +1760,36 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-stone-300">
                   {derived.cantripsKnown > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-violet-950/70 border border-violet-800/60 text-violet-200">
-                      {derived.cantripsKnown} Cantrips
-                    </span>
+                    <span className="text-violet-200">{derived.cantripsKnown} Cantrips</span>
                   )}
                   {derived.spellsKnown !== null && derived.spellsKnown > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-violet-950/70 border border-violet-800/60 text-violet-200">
-                      {derived.spellsKnown} Spells Known
-                    </span>
+                    <span className="text-violet-200">{derived.spellsKnown} Known</span>
                   )}
                   {derived.preparedSpellLimit !== null && (
-                    <span className="px-2 py-0.5 rounded bg-violet-950/70 border border-violet-800/60 text-violet-200">
-                      Prepare {derived.preparedSpellLimit} Spells
-                    </span>
+                    <span className="text-violet-200">Prepare {derived.preparedSpellLimit}</span>
                   )}
                   {derived.classOptionsKnown > 0 && (
-                    <span className="px-2 py-0.5 rounded bg-cyan-950/70 border border-cyan-800/60 text-cyan-200">
-                      {derived.classOptionsKnown} {derived.classOptionsLabel || 'Class Options'}
+                    <span className="text-cyan-200">
+                      {derived.classOptionsKnown} {derived.classOptionsLabel || 'Options'}
                     </span>
                   )}
                   {derived.rules.classProg.resources.map(res => (
-                    <span
-                      key={res.label}
-                      className="px-2 py-0.5 rounded bg-stone-900 border border-stone-800 text-stone-300"
-                    >
-                      {res.label}: {res.value}
+                    <span key={res.label} className="text-stone-300">
+                      {res.label}: <span className="text-amber-200">{res.value}</span>
                     </span>
                   ))}
                 </div>
               </div>
 
               {/* Class Starting Skill Picker */}
-              <div id="builder-section-class-skills" className="scroll-mt-20 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-serif font-semibold text-stone-200">
+              <div id="builder-section-class-skills" className="scroll-mt-20 space-y-2.5">
+                <div className="flex items-baseline justify-between text-xs">
+                  <span className="font-fantasy font-medium text-stone-200 tracking-wide">
                     {derived.rules.classProg.skillChoice.label}
                   </span>
-                  <span className="font-mono text-[11px] text-amber-400">
+                  <span className="font-mono tabular-nums text-[11px] text-amber-300">
                     {(state.classSkillChoices || []).filter(s => derived.rules.classProg.skillChoice.from.includes(s)).length} / {derived.rules.classProg.skillChoice.count} selected
                   </span>
                 </div>
@@ -1546,6 +1798,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     const active = (state.classSkillChoices || []).includes(sk);
                     return (
                       <button
+                        type="button"
                         key={sk}
                         onClick={() =>
                           dispatch({
@@ -1553,10 +1806,10 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                             payload: { skill: sk, max: derived.rules.classProg.skillChoice.count }
                           })
                         }
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-sm text-[11px] font-sans font-medium border transition-colors cursor-pointer ${
                           active
-                            ? 'bg-amber-500 text-stone-950 border-amber-400 font-bold'
-                            : 'bg-stone-900 text-stone-300 border-stone-800 hover:border-amber-700'
+                            ? 'bg-amber-400 text-stone-950 border-amber-300 font-semibold'
+                            : 'bg-[#13110e] text-stone-300 border-stone-800 hover:border-amber-600/60 hover:text-amber-100'
                         }`}
                       >
                         {sk}
@@ -1570,26 +1823,27 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
           {/* Flexible Spellcasting Ability Choice (Warlock / Tamer) */}
           {selectedClass && derived.allowsSpellcastingChoice && (
-            <div className="rounded-xl border border-violet-900/50 bg-violet-950/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-serif text-sm font-bold text-violet-200">
-                  {selectedClass.title} Spellcasting Ability Choice
+            <div className="rounded-md border border-violet-800/45 bg-[#121016] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <h3 className="font-fantasy text-sm font-medium text-violet-200 tracking-wide">
+                  {selectedClass.title} Spellcasting Ability
                 </h3>
-                <p className="text-[11px] text-stone-400">
-                  This class lets you select Intelligence, Wisdom, or Charisma as your spellcasting modifier.
+                <p className="text-xs font-serif italic text-stone-400">
+                  Select Intelligence, Wisdom, or Charisma as your primary spellcasting modifier.
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="inline-flex items-center p-0.5 rounded-sm bg-[#0c0a0e] border border-stone-800/90 shrink-0">
                 {(['int', 'wis', 'cha'] as AbilityKey[]).map(ab => {
                   const active = (derived.spellcastingAbility || 'cha') === ab;
                   return (
                     <button
+                      type="button"
                       key={ab}
                       onClick={() => dispatch({ type: 'SET_SPELLCASTING_ABILITY', payload: ab })}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition-colors cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-xs text-xs font-mono font-semibold transition-colors cursor-pointer ${
                         active
-                          ? 'bg-violet-500 text-stone-950 border-violet-400'
-                          : 'bg-stone-950 text-stone-300 border-stone-800 hover:border-violet-700'
+                          ? 'bg-violet-400 text-stone-950'
+                          : 'text-stone-400 hover:text-violet-100'
                       }`}
                     >
                       {ab.toUpperCase()}
@@ -1601,17 +1855,17 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           )}
 
           {/* Optional Campaign & Patron Deity Selector */}
-          <div id="builder-section-deity" className="scroll-mt-20 rounded-xl border border-stone-800 bg-stone-950/80 p-4 space-y-3.5">
+          <div id="builder-section-deity" className="scroll-mt-20 rounded-md border border-stone-800/85 bg-[#0e0c0a] p-4 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <PantheonCrest className="w-4 h-4 text-amber-400 shrink-0" />
+              <div className="flex items-center gap-2.5">
+                <PantheonCrest className="w-4 h-4 text-amber-300/85 shrink-0" />
                 <div>
-                  <h3 className="font-serif text-sm font-bold text-stone-200">
+                  <h3 className="font-fantasy text-sm font-medium text-stone-100 tracking-wide">
                     Campaign Setting &amp; Patron Deity (Optional)
                   </h3>
-                  <p className="text-[11px] font-sans text-stone-400">
+                  <p className="text-xs font-serif italic text-stone-400">
                     {selectedClass?.title.toLowerCase() === 'warlock'
-                      ? 'Optional divine allegiance by realm. Your mechanical Warlock Otherworldly Patron (subclass) is selected in Step 3.'
+                      ? 'Optional divine allegiance by realm. Your mechanical Warlock Otherworldly Patron is selected in Step 3.'
                       : 'Select a campaign realm and patron deity to surface aligned Cleric Domains and Paladin Oaths in Step 3.'}
                   </p>
                 </div>
@@ -1622,7 +1876,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     <button
                       type="button"
                       onClick={() => openInspector(selectedDeity)}
-                      className="text-xs font-sans text-amber-400 hover:text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                      className="text-xs font-sans text-amber-300 hover:text-amber-100 underline underline-offset-4 decoration-amber-500/35 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <BookOpen className="w-3.5 h-3.5" />
                       <span>Inspect {selectedDeity.title}</span>
@@ -1641,11 +1895,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-5 space-y-1">
-                <label className="text-[11px] font-sans font-semibold text-stone-400 block">Campaign World</label>
+                <label className="text-[11px] font-sans text-stone-400 block">Campaign World</label>
                 <select
                   value={state.campaignId || ''}
                   onChange={e => dispatch({ type: 'SELECT_CAMPAIGN', payload: e.target.value || null })}
-                  className="w-full bg-stone-900 border border-stone-800 rounded-xl px-3 py-2 text-xs font-sans text-stone-200 focus:border-amber-500 focus:outline-none cursor-pointer"
+                  className="w-full bg-[#13110e] border border-stone-800/90 rounded-sm px-3 py-2 text-xs font-sans text-stone-200 focus:border-amber-500/70 focus:outline-none cursor-pointer"
                 >
                   <option value="">Any / Unspecified Realm ({allDeities.length})</option>
                   <option value="curse-of-strahd">Curse of Strahd (Barovia)</option>
@@ -1655,8 +1909,9 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               </div>
 
               <div className="sm:col-span-7 space-y-1">
-                <label className="text-[11px] font-sans font-semibold text-stone-400 block">
-                  Search Patron Deity or Domain ({filteredDeities.length} in scope)
+                <label className="text-[11px] font-sans text-stone-400 block">
+                  Search Patron Deity or Domain{' '}
+                  <span className="font-mono tabular-nums text-stone-500">({filteredDeities.length})</span>
                 </label>
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1665,30 +1920,31 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     value={deitySearch}
                     onChange={e => setDeitySearch(e.target.value)}
                     placeholder="Filter by deity name, pantheon, or domain (e.g. Dawn, Grave)..."
-                    className="w-full bg-stone-900 border border-stone-800 rounded-xl pl-8 pr-3 py-2 text-xs font-sans text-stone-200 placeholder-stone-500 focus:border-amber-500 focus:outline-none"
+                    className="w-full bg-[#13110e] border border-stone-800/90 rounded-sm pl-8 pr-3 py-2 text-xs font-sans text-stone-200 placeholder-stone-500 focus:border-amber-500/70 focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="max-h-52 overflow-y-auto rounded-xl border border-stone-800 bg-stone-900/60 divide-y divide-stone-800/70">
+            <div className="max-h-56 overflow-y-auto rounded-md border border-stone-800/85 bg-[#100e0c] divide-y divide-stone-800/55">
               {filteredDeities.length === 0 ? (
-                <div className="p-4 text-center text-xs font-sans text-stone-400">
+                <div className="p-4 text-center text-xs font-serif italic text-stone-400">
                   No deities match &ldquo;{deitySearch}&rdquo;.
                 </div>
               ) : (
                 filteredDeities.map(d => {
                   const isChosen = selectedDeity?.id === d.id;
                   const forbidden = Boolean(d.worship_forbidden);
+                  const dAtm = isChosen ? resolveDeityAtmosphere(d) : null;
                   return (
                     <div
                       key={d.id}
-                      className={`px-3 py-2 flex items-center justify-between gap-3 text-xs transition-colors ${
-                        isChosen
-                          ? 'bg-amber-950/35'
+                      className={`px-3.5 py-2 flex items-center justify-between gap-3 text-xs transition-colors ${
+                        isChosen && dAtm
+                          ? `${dAtm.palette.activeRowClass} ring-1 ring-inset`
                           : forbidden
-                          ? 'opacity-65 bg-stone-950/50'
-                          : 'hover:bg-stone-900'
+                          ? 'opacity-65 bg-[#0c090a]'
+                          : 'hover:bg-[#171411]'
                       }`}
                     >
                       <button
@@ -1699,26 +1955,32 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                           forbidden ? 'cursor-not-allowed' : 'cursor-pointer'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <DeitySymbolCrest deity={d} size="xs" decorative />
-                            {forbidden && <ForbiddenSigil className="w-3.5 h-3.5 text-rose-400 shrink-0" />}
-                            <span className={`font-fantasy font-bold truncate ${isChosen ? 'text-amber-200' : forbidden ? 'text-rose-300' : 'text-stone-100'}`}>
-                              {d.title}
-                            </span>
-                            <span className="text-[11px] font-sans text-stone-400 truncate">
-                              · {d.pantheon || getCampaignDisplayName(d.campaign_id)}
-                            </span>
-                          </div>
-                          <div className="text-[11px] font-sans text-stone-400 truncate mt-0.5">
-                            {d.alignment || 'Unaligned'}
-                            {d.domains && d.domains.length > 0 ? ` · Domains: ${d.domains.join(', ')}` : ''}
-                            {forbidden ? ' · Worship Forbidden' : ''}
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <DeitySymbolCrest deity={d} size="xs" decorative />
+                          <div className="min-w-0">
+                            <div className="flex items-baseline gap-1.5">
+                              {forbidden && <ForbiddenSigil className="w-3.5 h-3.5 text-rose-400 shrink-0 self-center" />}
+                              <span
+                                className={`font-fantasy font-medium truncate ${
+                                  isChosen ? 'text-amber-100' : forbidden ? 'text-rose-300' : 'text-stone-100'
+                                }`}
+                              >
+                                {d.title}
+                              </span>
+                              <span className="text-[11px] font-serif italic text-stone-400 truncate">
+                                · {d.pantheon || getCampaignDisplayName(d.campaign_id)}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-sans text-stone-400 truncate mt-0.5">
+                              {d.alignment || 'Unaligned'}
+                              {d.domains && d.domains.length > 0 ? ` · ${d.domains.join(', ')}` : ''}
+                              {forbidden ? ' · Worship Forbidden' : ''}
+                            </div>
                           </div>
                         </div>
                         {isChosen && (
-                          <span className="text-amber-300 font-sans font-semibold text-[11px] shrink-0 flex items-center gap-1">
-                            <Check className="w-3.5 h-3.5" /> Selected
+                          <span className="text-amber-300 font-mono text-[10.5px] shrink-0 flex items-center gap-1">
+                            <Check className="w-3 h-3" /> Sworn
                           </span>
                         )}
                       </button>
@@ -1726,7 +1988,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                         type="button"
                         onClick={() => openInspector(d)}
                         title={`Inspect ${d.title}`}
-                        className="p-1.5 rounded-lg text-stone-400 hover:text-amber-300 hover:bg-stone-800 transition-colors cursor-pointer shrink-0"
+                        className="p-1.5 rounded-sm text-stone-400 hover:text-amber-200 hover:bg-stone-800/80 transition-colors cursor-pointer shrink-0"
                       >
                         <BookOpen className="w-3.5 h-3.5" />
                       </button>
@@ -1736,69 +1998,108 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
               )}
             </div>
 
-            {selectedDeity && (
-              <div className="text-xs font-sans text-stone-300 pt-2 border-t border-stone-800/80 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <DeitySymbolCrest deity={selectedDeity} size="sm" decorative />
-                  <span className="font-fantasy font-bold text-amber-300">{selectedDeity.title}</span>
-                  {selectedDeity.pantheon && (
-                    <>
-                      <span aria-hidden="true" className="text-stone-400">·</span>
-                      <span>{selectedDeity.pantheon}</span>
-                    </>
-                  )}
-                  {selectedDeity.domains && selectedDeity.domains.length > 0 && (
-                    <>
-                      <span aria-hidden="true" className="text-stone-400">·</span>
-                      <span>Domains: <strong className="text-amber-200 font-medium">{selectedDeity.domains.join(', ')}</strong></span>
-                    </>
-                  )}
-                  {selectedDeity.symbol && (
-                    <>
-                      <span aria-hidden="true" className="text-stone-400">·</span>
-                      <span className="text-stone-400">Symbol: {selectedDeity.symbol}</span>
-                    </>
-                  )}
+            {selectedDeity && (() => {
+              const chosenAtm = resolveDeityAtmosphere(selectedDeity);
+              return (
+                <div className="relative overflow-hidden rounded-md border border-stone-800/90 p-4 sm:p-5">
+                  <DeityBackdropLayer
+                    key={selectedDeity.id}
+                    atmosphere={chosenAtm}
+                    variant="profile"
+                  />
+                  <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-4 drop-shadow-[0_1px_5px_rgba(0,0,0,0.92)]">
+                    <div className="relative flex items-center justify-center shrink-0 self-start sm:self-center">
+                      <EngravedMotifSvg
+                        motif={chosenAtm.motif}
+                        accent={chosenAtm.palette.accentHex}
+                        secondary={chosenAtm.palette.secondaryHex}
+                        className="pointer-events-none absolute w-24 h-24 opacity-65"
+                      />
+                      <div className={`relative z-10 p-1 rounded-full bg-[#0d0b09]/92 ring-1 ${chosenAtm.palette.collarRingClass}`}>
+                        <DeitySymbolCrest deity={selectedDeity} size="md" decorative />
+                      </div>
+                    </div>
+
+                    <div className="min-w-0 space-y-1 text-xs font-sans">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="font-fantasy text-base font-medium text-stone-50">
+                          {selectedDeity.title}
+                        </span>
+                        {selectedDeity.pantheon && (
+                          <>
+                            <span aria-hidden="true" className="text-stone-500">·</span>
+                            <span className="text-stone-200">{selectedDeity.pantheon}</span>
+                          </>
+                        )}
+                        <span aria-hidden="true" className="text-stone-500">·</span>
+                        <span className={`font-serif italic ${chosenAtm.palette.labelClass}`}>
+                          {chosenAtm.atmosphereLabel}
+                        </span>
+                      </div>
+
+                      {selectedDeity.symbol && (
+                        <p className="font-serif italic text-stone-200/95">
+                          Holy Symbol: {selectedDeity.symbol}
+                        </p>
+                      )}
+
+                      <div className="text-[11.5px] text-stone-300 flex flex-wrap gap-x-2 gap-y-0.5">
+                        {selectedDeity.domains && selectedDeity.domains.length > 0 && (
+                          <span>
+                            Domains: <strong className="text-amber-200 font-medium">{selectedDeity.domains.join(', ')}</strong>
+                          </span>
+                        )}
+                        {selectedDeity.recommended_oaths && selectedDeity.recommended_oaths.length > 0 && (
+                          <>
+                            {selectedDeity.domains && selectedDeity.domains.length > 0 && (
+                              <span aria-hidden="true" className="text-stone-500">·</span>
+                            )}
+                            <span>
+                              Aligned Paths:{' '}
+                              <span className="text-stone-100">
+                                {selectedDeity.recommended_oaths
+                                  .map(o => resolveDeityOathEntry(o, selectedClass?.title)?.title || o)
+                                  .join(', ')}
+                              </span>
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      {state.alignment && selectedDeity.alignment &&
+                        ((state.alignment.includes('Good') && selectedDeity.alignment.includes('Evil')) ||
+                          (state.alignment.includes('Evil') && selectedDeity.alignment.includes('Good'))) && (
+                        <div className="mt-1.5 text-[11px] text-amber-200 bg-[#1a140c]/90 border border-amber-700/50 rounded-sm px-2.5 py-1.5">
+                          Alignment Note: Your hero is <strong>{state.alignment}</strong> while {selectedDeity.title} is <strong>{selectedDeity.alignment}</strong>—confirm with your DM how your vows reconcile this tension.
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                {selectedDeity.recommended_oaths && selectedDeity.recommended_oaths.length > 0 && (
-                  <div className="text-[11px] text-stone-400">
-                    Aligned Paths:{' '}
-                    <span className="text-stone-200">
-                      {selectedDeity.recommended_oaths
-                        .map(o => resolveDeityOathEntry(o, selectedClass?.title)?.title || o)
-                        .join(', ')}
-                    </span>
-                  </div>
-                )}
-                {state.alignment && selectedDeity.alignment &&
-                  ((state.alignment.includes('Good') && selectedDeity.alignment.includes('Evil')) ||
-                    (state.alignment.includes('Evil') && selectedDeity.alignment.includes('Good'))) && (
-                  <div className="text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-900/50 rounded-lg px-2.5 py-1.5">
-                    Alignment Note: Your hero is <strong>{state.alignment}</strong> while {selectedDeity.title} is <strong>{selectedDeity.alignment}</strong>—confirm with your DM how your vows reconcile this tension.
-                  </div>
-                )}
-              </div>
-            )}
+              );
+            })()}
           </div>
 
-          <div className="flex justify-between pt-4 border-t border-stone-800">
+          <div className="flex justify-between pt-4 border-t border-stone-800/80">
             <button
+              type="button"
               onClick={() => dispatch({ type: 'SET_STEP', payload: 1 })}
-              className="px-4 py-2 rounded-xl text-xs text-stone-400 hover:text-white cursor-pointer"
+              className="px-4 py-2 rounded-sm text-xs font-sans text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
             >
-              Back
+              ← Back
             </button>
             <button
+              type="button"
               onClick={() => dispatch({ type: 'SET_STEP', payload: 3 })}
               disabled={!selectedClass}
-              className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-5 py-2.5 rounded-sm text-xs font-sans font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 selectedClass
-                  ? 'bg-amber-500 text-stone-950 hover:bg-amber-400 shadow font-bold'
-                  : 'bg-stone-800 text-stone-400 cursor-not-allowed'
+                  ? 'bg-amber-400 text-stone-950 hover:bg-amber-300'
+                  : 'bg-stone-800/80 text-stone-500 cursor-not-allowed'
               }`}
             >
               <span>{selectedClass?.title.toLowerCase() === 'warlock' ? 'Continue to Patron' : selectedClass?.title.toLowerCase() === 'cleric' ? 'Continue to Domain' : 'Continue to Archetype'}</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -1806,74 +2107,112 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
       {/* Step 3: Archetype / Otherworldly Patron & Fighting Style */}
       {state.step === 3 && (
-        <div className="bg-stone-900 border border-stone-800 rounded-2xl p-5 md:p-6 space-y-6">
+        <div className="folio-sheet border border-stone-800/85 rounded-md p-5 md:p-7 space-y-6">
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="font-serif text-xl font-bold text-stone-100">
-                  {`Step 3: ${getSubclassTerminology(selectedClass?.title).singular} & Fighting Style`}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-stone-800/75">
+              <div className="space-y-1">
+                <div className="text-[11px] font-mono text-amber-300/85">03 · Specialization</div>
+                <h2 className="font-fantasy text-xl sm:text-2xl font-medium text-stone-100 tracking-tight">
+                  {`${getSubclassTerminology(selectedClass?.title).singular} & Fighting Style`}
                 </h2>
-                <p className="text-xs text-stone-400">
+                <p className="text-sm font-serif italic text-stone-400">
                   {getSubclassTerminology(selectedClass?.title).unlockHint || `Specializations for ${selectedClass?.title || 'your class'}.`}
                 </p>
               </div>
 
               {subclasses.length > 4 && (
                 <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     placeholder={getSubclassTerminology(selectedClass?.title).filterPlaceholder}
                     value={subclassSearch}
                     onChange={(e) => setSubclassSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-stone-950 border border-stone-800 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
+                    className="w-full pl-8 pr-3 py-2 rounded-sm bg-[#0e0c0a] border border-stone-800/90 text-xs font-sans text-stone-200 placeholder-stone-500 focus:outline-none focus:border-amber-500/70"
                   />
                 </div>
               )}
             </div>
 
             {subclasses.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
+              <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 gap-px max-h-[440px] overflow-y-auto">
                 {filteredSubclasses.map(sub => {
                   const isSelected = selectedSubclass?.id === sub.id;
                   const isDeityAligned = isSubclassAlignedWithDeity(sub, selectedDeity);
+                  const subAtm = resolveSubclassAtmosphere(sub, selectedClass);
                   return (
                     <div
                       key={sub.id}
                       onClick={() => dispatch({ type: 'SELECT_SUBCLASS', payload: isSelected ? null : sub.id })}
-                      className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 cursor-pointer ${
+                      className={`group relative overflow-hidden p-4 min-h-[138px] text-left flex flex-col justify-between gap-3 cursor-pointer transition-colors ${
+                        subAtm.fallbackBgClass
+                      } ${
                         isSelected
-                          ? 'border-amber-500 bg-amber-950/30 ring-1 ring-amber-500 shadow-md'
+                          ? `ring-1 ring-inset ${subAtm.selectedRingClass}`
                           : isDeityAligned
-                          ? 'border-amber-700/60 bg-stone-950 hover:border-amber-500/80'
-                          : 'border-stone-800 bg-stone-950 hover:border-stone-700'
+                          ? 'ring-1 ring-inset ring-amber-500/35'
+                          : ''
                       }`}
                     >
-                      <div>
-                        <div className="flex items-center justify-between gap-1">
-                          <div className="font-serif font-bold text-stone-200 text-sm">{sub.title}</div>
+                      <div
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute inset-0 ${subAtm.flipped ? '-scale-x-100' : ''}`}
+                      >
+                        <SafePlateImage
+                          src={subAtm.plate.src}
+                          alt=""
+                          lazy
+                          className={`w-full h-full object-cover ${subAtm.objectPos} transition-all duration-500 ease-out group-hover:scale-[1.05] ${
+                            isSelected
+                              ? 'opacity-54'
+                              : isDeityAligned
+                              ? 'opacity-[0.34] group-hover:opacity-[0.48]'
+                              : 'opacity-[0.24] group-hover:opacity-[0.42]'
+                          }`}
+                        />
+                      </div>
+                      <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${subAtm.washClass}`} />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d0b09] via-[#0d0b09]/78 to-[#0d0b09]/70"
+                      />
+
+                      <div className="relative z-10 space-y-1 drop-shadow-[0_1px_4px_rgba(0,0,0,0.92)]">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className={`font-fantasy font-medium text-[14.5px] transition-colors ${
+                            isSelected ? 'text-amber-100' : 'text-stone-100 group-hover:text-amber-100'
+                          }`}>
+                            {sub.title}
+                          </div>
                           {isSelected ? (
-                            <span className="text-amber-400 text-xs font-semibold flex items-center gap-0.5 shrink-0">
-                              <Check className="w-3.5 h-3.5" /> Selected
+                            <span className="text-amber-300 text-[10px] font-mono shrink-0 flex items-center gap-1">
+                              <span aria-hidden="true" className="text-[7px]">◆</span> Selected
                             </span>
                           ) : isDeityAligned ? (
-                            <span className="text-amber-300/90 text-[11px] font-serif shrink-0">
-                              Aligned with {selectedDeity?.title}
+                            <span className="text-amber-300/95 text-[11px] font-serif italic shrink-0">
+                              ◆ {selectedDeity?.title}
                             </span>
                           ) : null}
                         </div>
-                        {sub.summary && <div className="text-xs text-stone-400 mt-1 line-clamp-2">{sub.summary}</div>}
+                        <div className={`text-[10.5px] font-serif italic ${isSelected ? subAtm.accentTextClass : 'text-stone-300/80'}`}>
+                          {subAtm.disciplineLabel}
+                        </div>
+                        {sub.summary && (
+                          <div className="text-xs font-serif text-stone-300/90 mt-1 line-clamp-2 leading-relaxed">
+                            {sub.summary}
+                          </div>
+                        )}
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-stone-900 text-xs">
+                      <div className="relative z-10 flex items-center justify-between pt-2.5 border-t border-stone-700/45 text-[11.5px] font-sans">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             dispatch({ type: 'SELECT_SUBCLASS', payload: isSelected ? null : sub.id });
                           }}
-                          className={`font-semibold hover:underline cursor-pointer ${
-                            isSelected ? 'text-amber-400' : 'text-stone-300 hover:text-white'
+                          className={`font-medium transition-colors cursor-pointer ${
+                            isSelected ? 'text-amber-300' : 'text-stone-200 hover:text-amber-100'
                           }`}
                         >
                           {isSelected
@@ -1891,17 +2230,11 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                             e.stopPropagation();
                             openInspector(sub);
                           }}
-                          className="text-stone-400 hover:text-amber-300 flex items-center gap-1 text-[11px] transition-colors cursor-pointer"
+                          className="text-stone-300/90 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer"
                           title="Read tenets, archetype spells, and mechanics in rulebook"
                         >
-                          <BookOpen className="w-3.5 h-3.5" />
-                          <span>
-                            {selectedClass?.title.toLowerCase() === 'warlock'
-                              ? 'Inspect Patron & Rules'
-                              : selectedClass?.title.toLowerCase() === 'cleric'
-                              ? 'Inspect Domain & Rules'
-                              : 'Inspect Tenets & Rules'}
-                          </span>
+                          <BookOpen className="w-3 h-3" />
+                          <span>Inspect</span>
                         </button>
                       </div>
                     </div>
@@ -1909,7 +2242,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 })}
               </div>
             ) : (
-              <div className="p-6 text-center text-stone-400 rounded-xl bg-stone-950 border border-stone-800 text-xs">
+              <div className="p-6 text-center text-stone-400 rounded-md bg-[#0e0c0a] border border-stone-800/85 text-xs font-serif italic">
                 No specific archetype required at 1st level for {selectedClass?.title || 'this class'}. You can choose a Fighting Style below or proceed to Background.
               </div>
             )}
@@ -1917,12 +2250,12 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
           {/* Unlocked Subclass Domain / Oath / Patron Spells Preview */}
           {selectedSubclass && derived.rules.subclassSpellsUnlocked.length > 0 && (
-            <div className="rounded-xl border border-violet-900/40 bg-violet-950/15 p-3.5 space-y-1.5">
-              <div className="text-xs font-serif font-bold text-violet-200 flex items-center justify-between gap-2">
-                <span>
-                  {selectedSubclass.title} — Always-Prepared / Bonus Spells (Lv {derived.level})
+            <div className="rounded-md border border-violet-800/45 bg-[#121016] p-4 space-y-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs border-b border-violet-900/35 pb-2">
+                <span className="font-fantasy font-medium text-violet-200 tracking-wide">
+                  {selectedSubclass.title} · Bonus Spells (Lv {derived.level})
                 </span>
-                <span className="text-[10px] font-mono text-violet-300">Auto-included on sheet</span>
+                <span className="text-[10.5px] font-serif italic text-violet-300/85">Always prepared on sheet</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {derived.rules.subclassSpellsUnlocked.map(sp =>
@@ -1931,7 +2264,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                       key={sp.name}
                       type="button"
                       onClick={() => openInspector(sp.entry!)}
-                      className="px-2 py-0.5 rounded bg-violet-950/60 hover:bg-violet-900/70 border border-violet-800/60 hover:border-violet-500 text-[11px] text-violet-200 hover:text-white transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-xs bg-[#0d0b10] hover:bg-[#191522] border border-violet-800/50 hover:border-violet-400/70 text-[11.5px] font-serif text-violet-200 hover:text-stone-50 transition-colors cursor-pointer"
                       title={`Inspect ${sp.entry.title}`}
                     >
                       {sp.name}
@@ -1939,7 +2272,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   ) : (
                     <span
                       key={sp.name}
-                      className="px-2 py-0.5 rounded bg-violet-950/60 border border-violet-800/60 text-[11px] text-violet-200"
+                      className="px-2.5 py-1 rounded-xs bg-[#0d0b10] border border-violet-800/40 text-[11.5px] font-serif text-violet-200/90"
                     >
                       {sp.name}
                     </span>
@@ -1950,47 +2283,50 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           )}
 
           {/* Fighting Styles Picker (30 archive styles) */}
-          <div id="builder-section-fighting-style" className="scroll-mt-20 rounded-xl border border-stone-800 bg-stone-950/80 p-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Swords className="w-4 h-4 text-emerald-400 shrink-0" />
-                <div>
-                  <h3 className="font-serif text-sm font-bold text-stone-200 flex items-center gap-2">
-                    <span>
-                      Fighting Style ({derived.rules.grantsFightingStyleCount > 0 ? `${derived.rules.grantsFightingStyleCount} Granted` : 'Optional'} · {fightingStyles.length} styles)
+          <div id="builder-section-fighting-style" className="scroll-mt-20 rounded-md border border-stone-800/85 bg-[#0e0c0a] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-stone-800/75 pb-3">
+              <div className="flex items-start gap-2.5">
+                <Swords className="w-4 h-4 text-amber-300/90 mt-0.5 shrink-0" />
+                <div className="space-y-0.5">
+                  <h3 className="font-fantasy text-sm font-medium text-stone-100 tracking-wide">
+                    Fighting Style ·{' '}
+                    <span className="font-mono text-xs tabular-nums text-amber-300">
+                      {derived.rules.grantsFightingStyleCount > 0 ? `${derived.rules.grantsFightingStyleCount} Granted` : 'Optional'}
                     </span>
+                    <span className="font-mono text-xs tabular-nums text-stone-500"> · {fightingStyles.length} styles</span>
                   </h3>
-                  <p className="text-[11px] text-stone-400">
+                  <p className="text-xs font-serif italic text-stone-400">
                     {derived.rules.grantsFightingStyleCount > 0
                       ? 'Active Fighting Style combat & AC modifiers apply automatically to your sheet.'
-                      : 'Granted at Fighter Lv1, Paladin Lv1, Ranger/Warden Lv2, or via Alternate Fighting Initiate feat.'}
+                      : 'Granted at Fighter Lv1, Paladin Lv1, Ranger/Warden Lv2, or via Fighting Initiate feat.'}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 {selectedFightingStyle && (
                   <button
+                    type="button"
                     onClick={() => dispatch({ type: 'SELECT_FIGHTING_STYLE', payload: null })}
-                    className="text-xs text-rose-400 hover:text-rose-200 underline font-mono cursor-pointer"
+                    className="text-xs font-sans text-rose-300 hover:text-rose-100 underline underline-offset-4 decoration-rose-500/40 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Clear Style
                   </button>
                 )}
-                <div className="relative w-48">
-                  <Search className="w-3 h-3 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <div className="relative w-full sm:w-52">
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Filter styles..."
                     value={styleSearch}
                     onChange={(e) => setStyleSearch(e.target.value)}
-                    className="w-full pl-7 pr-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 text-[11px] text-stone-200 focus:outline-none focus:border-amber-500"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-sm bg-[#13110e] border border-stone-800/90 text-xs font-sans text-stone-200 placeholder-stone-500 focus:outline-none focus:border-amber-500/70"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+            <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px max-h-64 overflow-y-auto">
               {filteredStyles.map(style => {
                 const isSelected = state.selectedFightingStyleId === style.id;
                 return (
@@ -1999,27 +2335,34 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     onClick={() =>
                       dispatch({ type: 'SELECT_FIGHTING_STYLE', payload: isSelected ? null : style.id })
                     }
-                    className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 cursor-pointer ${
+                    className={`p-3.5 transition-colors flex flex-col justify-between gap-2.5 cursor-pointer group ${
                       isSelected
-                        ? 'border-emerald-500 bg-emerald-950/30 ring-1 ring-emerald-500'
-                        : 'border-stone-800 bg-stone-900/60 hover:border-stone-700'
+                        ? 'bg-[#1c1711] ring-1 ring-inset ring-amber-400/55'
+                        : 'bg-[#12100e] hover:bg-[#171411]'
                     }`}
                   >
                     <div>
-                      <div className="font-serif font-bold text-stone-200 text-xs truncate">{style.title}</div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className={`font-fantasy font-medium text-xs truncate ${
+                          isSelected ? 'text-amber-100' : 'text-stone-100 group-hover:text-amber-200'
+                        }`}>
+                          {style.title}
+                        </div>
+                        {isSelected && <span aria-hidden="true" className="text-[7px] text-amber-400 shrink-0">◆</span>}
+                      </div>
                       {style.summary && (
-                        <p className="text-[11px] text-stone-400 line-clamp-2 mt-0.5">{style.summary}</p>
+                        <p className="text-[11.5px] font-serif text-stone-400 line-clamp-2 mt-1 leading-relaxed">{style.summary}</p>
                       )}
                     </div>
-                    <div className="flex items-center justify-between pt-1 border-t border-stone-800/70 text-[10px]">
+                    <div className="flex items-center justify-between pt-2 border-t border-stone-800/65 text-[11px] font-sans">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           dispatch({ type: 'SELECT_FIGHTING_STYLE', payload: isSelected ? null : style.id });
                         }}
-                        className={`font-semibold hover:underline cursor-pointer ${
-                          isSelected ? 'text-emerald-300' : 'text-stone-300 hover:text-white'
+                        className={`font-medium cursor-pointer ${
+                          isSelected ? 'text-amber-300' : 'text-stone-300 hover:text-amber-100'
                         }`}
                       >
                         {isSelected ? 'Selected' : 'Choose Style'}
@@ -2030,7 +2373,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                           e.stopPropagation();
                           openInspector(style);
                         }}
-                        className="text-stone-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+                        className="text-stone-400 hover:text-amber-200 flex items-center gap-1 cursor-pointer"
                       >
                         <BookOpen className="w-3 h-3" />
                         <span>Inspect</span>
@@ -2042,19 +2385,21 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             </div>
           </div>
 
-          <div className="flex justify-between pt-4 border-t border-stone-800">
+          <div className="flex justify-between pt-4 border-t border-stone-800/80">
             <button
+              type="button"
               onClick={() => dispatch({ type: 'SET_STEP', payload: 2 })}
-              className="px-4 py-2 rounded-xl text-xs text-stone-400 hover:text-white cursor-pointer"
+              className="px-4 py-2 rounded-sm text-xs font-sans text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
             >
-              Back
+              ← Back
             </button>
             <button
+              type="button"
               onClick={() => dispatch({ type: 'SET_STEP', payload: 4 })}
-              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-amber-500 text-stone-950 hover:bg-amber-400 shadow font-bold flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-sm text-xs font-sans font-semibold bg-amber-400 text-stone-950 hover:bg-amber-300 flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>Continue to Background &amp; Options</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -2062,66 +2407,101 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
       {/* Step 4: Background, Class Options & Spellbook */}
       {state.step === 4 && (
-        <div className="bg-stone-900 border border-stone-800 rounded-2xl p-5 md:p-6 space-y-6">
+        <div className="folio-sheet border border-stone-800/85 rounded-md p-5 md:p-7 space-y-6">
           {/* Backgrounds */}
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="font-serif text-xl font-bold text-stone-100">Step 4: Background, Class Options &amp; Spells</h2>
-                <p className="text-xs text-stone-400">
-                  Choose your background, plus class invocations/exploits and spells for your build.
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-stone-800/75">
+              <div className="space-y-1">
+                <div className="text-[11px] font-mono text-amber-300/85">04 · History &amp; Grimoire</div>
+                <h2 className="font-fantasy text-xl sm:text-2xl font-medium text-stone-100 tracking-tight">
+                  Background, Class Options &amp; Spells
+                </h2>
+                <p className="text-sm font-serif italic text-stone-400">
+                  Choose your background, plus class invocations, exploits, and spells for your build.
                 </p>
               </div>
 
               <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Search backgrounds..."
                   value={backgroundSearch}
                   onChange={(e) => setBackgroundSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-stone-950 border border-stone-800 text-xs text-stone-200 focus:outline-none focus:border-amber-500"
+                  className="w-full pl-8 pr-3 py-2 rounded-sm bg-[#0e0c0a] border border-stone-800/90 text-xs font-sans text-stone-200 placeholder-stone-500 focus:outline-none focus:border-amber-500/70"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[340px] overflow-y-auto pr-1">
+            {/* Illustrated Oil-Plate Background Specimen Grid */}
+            <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px max-h-[420px] overflow-y-auto">
               {filteredBackgrounds.map(b => {
                 const isSelected = selectedBackground?.id === b.id;
+                const bgAtm = resolveBackgroundAtmosphere(b);
                 return (
                   <div
                     key={b.id}
                     onClick={() => dispatch({ type: 'SELECT_BACKGROUND', payload: b.id })}
-                    className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between space-y-2 cursor-pointer ${
-                      isSelected
-                        ? 'border-amber-500 bg-amber-950/30 ring-1 ring-amber-500 shadow-md'
-                        : 'border-stone-800 bg-stone-950 hover:border-stone-700'
-                    }`}
+                    className={`group relative overflow-hidden p-4 min-h-[138px] text-left flex flex-col justify-between gap-3 cursor-pointer transition-colors ${
+                      bgAtm.fallbackBgClass
+                    } ${isSelected ? `ring-1 ring-inset ${bgAtm.selectedRingClass}` : ''}`}
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="font-serif font-bold text-stone-200 text-sm truncate">{b.title}</div>
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-0 ${bgAtm.flipped ? '-scale-x-100' : ''}`}
+                    >
+                      <SafePlateImage
+                        src={bgAtm.plate.src}
+                        alt=""
+                        lazy
+                        className={`w-full h-full object-cover ${bgAtm.objectPos} transition-all duration-500 ease-out group-hover:scale-[1.06] ${
+                          isSelected
+                            ? 'opacity-56'
+                            : 'opacity-[0.28] group-hover:opacity-[0.46]'
+                        }`}
+                      />
+                    </div>
+                    <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${bgAtm.washClass}`} />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d0b09] via-[#0d0b09]/76 to-[#0d0b09]/68"
+                    />
+
+                    <div className="relative z-10 space-y-1 drop-shadow-[0_1px_4px_rgba(0,0,0,0.92)]">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className={`font-fantasy font-medium text-[14.5px] truncate transition-colors ${
+                          isSelected ? 'text-amber-100' : 'text-stone-100 group-hover:text-amber-100'
+                        }`}>
+                          {b.title}
+                        </div>
                         {isSelected && (
-                          <span className="text-amber-400 text-xs font-semibold flex items-center gap-0.5 shrink-0">
-                            <Check className="w-3.5 h-3.5" /> Selected
+                          <span className="text-amber-300 text-[10px] font-mono shrink-0 flex items-center gap-1">
+                            <span aria-hidden="true" className="text-[7px]">◆</span> Selected
                           </span>
                         )}
                       </div>
-                      {b.summary && <div className="text-xs text-stone-400 mt-1 line-clamp-2">{b.summary}</div>}
+                      <div className={`text-[10.5px] font-serif italic ${isSelected ? bgAtm.accentTextClass : 'text-stone-300/80'}`}>
+                        {bgAtm.disciplineLabel}
+                      </div>
+                      {b.summary && (
+                        <div className="text-xs font-serif text-stone-300/90 mt-1 line-clamp-2 leading-relaxed">
+                          {b.summary}
+                        </div>
+                      )}
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-stone-900 text-xs">
+                    <div className="relative z-10 flex items-center justify-between pt-2.5 border-t border-stone-700/45 text-[11.5px] font-sans">
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           dispatch({ type: 'SELECT_BACKGROUND', payload: b.id });
                         }}
-                        className={`font-semibold hover:underline cursor-pointer ${
-                          isSelected ? 'text-amber-400' : 'text-stone-300 hover:text-white'
+                        className={`font-medium transition-colors cursor-pointer ${
+                          isSelected ? 'text-amber-300' : 'text-stone-200 hover:text-amber-100'
                         }`}
                       >
-                        {isSelected ? 'Selected' : 'Choose Background'}
+                        {isSelected ? 'Selected' : 'Choose Origin'}
                       </button>
 
                       <button
@@ -2130,10 +2510,10 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                           e.stopPropagation();
                           openInspector(b);
                         }}
-                        className="text-stone-400 hover:text-amber-300 flex items-center gap-1 text-[11px] transition-colors cursor-pointer"
+                        className="text-stone-300/90 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer"
                         title="Inspect background narrative features"
                       >
-                        <BookOpen className="w-3.5 h-3.5" />
+                        <BookOpen className="w-3 h-3" />
                         <span>Inspect</span>
                       </button>
                     </div>
@@ -2141,15 +2521,16 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 );
               })}
             </div>
+
             {/* Automated Background Benefits & Choices */}
             {derived.rules.bgProfile && (
-              <div id="builder-section-bg-skills" className="scroll-mt-20 rounded-xl border border-amber-900/40 bg-stone-950/90 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-900 pb-2">
-                  <div>
-                    <h3 className="font-serif text-sm font-bold text-amber-200">
-                      {derived.rules.bgProfile.title} — Automated Background Benefits
+              <div id="builder-section-bg-skills" className="scroll-mt-20 rounded-md border border-stone-800/85 bg-[#0e0c0a] p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-stone-800/75 pb-3">
+                  <div className="space-y-0.5">
+                    <h3 className="font-fantasy text-sm font-medium text-amber-200 tracking-wide">
+                      {derived.rules.bgProfile.title} · Background Benefits
                     </h3>
-                    <p className="text-[11px] text-stone-400">
+                    <p className="text-xs font-serif italic text-stone-400">
                       {[
                         derived.rules.bgProfile.fixedSkills.length > 0
                           ? `Auto Skills: ${derived.rules.bgProfile.fixedSkills.join(', ')}`
@@ -2167,14 +2548,14 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   </div>
 
                   {derived.rules.bgProfile.equipment.length > 0 && (
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-stone-300 cursor-pointer">
+                    <label className="inline-flex items-center gap-2 text-xs font-sans text-stone-300 hover:text-amber-100 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={state.applyBackgroundGear}
                         onChange={() => dispatch({ type: 'TOGGLE_APPLY_BACKGROUND_GEAR' })}
-                        className="rounded border-stone-700 text-amber-500 bg-stone-900"
+                        className="rounded-xs border-stone-700 text-amber-400 bg-[#14120f] focus:ring-0 cursor-pointer"
                       />
-                      <span>Include Background Gear ({derived.rules.bgProfile.equipment.length} items)</span>
+                      <span>Include Starting Gear ({derived.rules.bgProfile.equipment.length})</span>
                     </label>
                   )}
                 </div>
@@ -2188,10 +2569,10 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                     0
                   );
                   return (
-                    <div key={pool.id} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-amber-200">{pool.label}</span>
-                        <span className="font-mono text-[11px] text-amber-400">
+                    <div key={pool.id} className="space-y-2">
+                      <div className="flex items-baseline justify-between text-xs">
+                        <span className="font-fantasy font-medium text-stone-200 tracking-wide">{pool.label}</span>
+                        <span className="font-mono tabular-nums text-[11px] text-amber-300">
                           {Math.min(pickedInPool.length, pool.count)} / {pool.count} selected
                         </span>
                       </div>
@@ -2200,6 +2581,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                           const active = (state.backgroundSkillChoices || []).includes(sk);
                           return (
                             <button
+                              type="button"
                               key={sk}
                               onClick={() =>
                                 dispatch({
@@ -2212,10 +2594,10 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                                   }
                                 })
                               }
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                              className={`px-2.5 py-1 rounded-sm text-[11px] font-sans font-medium border transition-colors cursor-pointer ${
                                 active
-                                  ? 'bg-amber-500 text-stone-950 border-amber-400 font-bold'
-                                  : 'bg-stone-900 text-stone-300 border-stone-800 hover:border-amber-700'
+                                  ? 'bg-amber-400 text-stone-950 border-amber-300 font-semibold'
+                                  : 'bg-[#13110e] text-stone-300 border-stone-800 hover:border-amber-600/60 hover:text-amber-100'
                               }`}
                             >
                               {sk}
@@ -2232,45 +2614,48 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
           {/* Class Options Pool (Invocations, Maneuvers, Metamagic, Disciplines, etc.) */}
           {classOptionsForClass.length > 0 && (
-            <div id="builder-section-class-options" className="scroll-mt-20 rounded-xl border border-cyan-900/40 bg-stone-950/80 p-4 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-serif text-sm font-bold text-cyan-200 flex items-center gap-2">
-                    <ArcaneSigil className="w-4 h-4 text-cyan-400" />
-                    <span>
-                      {selectedClass?.title} {derived.classOptionsLabel || 'Class Options'} (
-                      {selectedClassOptions.length}
-                      {derived.classOptionsKnown > 0 ? ` / ${derived.classOptionsKnown}` : ''} selected · {classOptionsForClass.length} available)
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-stone-400">
-                    {derived.classOptionsKnown > 0
-                      ? `At Level ${derived.level}, your build knows ${derived.classOptionsKnown} ${derived.classOptionsLabel || 'options'}.`
-                      : `Sorted by level prerequisite. Options above Level ${derived.level} remain dimmed until unlocked.`}
-                  </p>
+            <div id="builder-section-class-options" className="scroll-mt-20 rounded-md border border-stone-800/85 bg-[#0e0c0a] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-stone-800/75 pb-3">
+                <div className="flex items-start gap-2.5">
+                  <ArcaneSigil className="w-4 h-4 text-cyan-300/90 mt-0.5 shrink-0" />
+                  <div className="space-y-0.5">
+                    <h3 className="font-fantasy text-sm font-medium text-stone-100 tracking-wide">
+                      {selectedClass?.title} {derived.classOptionsLabel || 'Class Options'}{' '}
+                      <span className="font-mono text-xs tabular-nums text-cyan-300">
+                        · {selectedClassOptions.length}
+                        {derived.classOptionsKnown > 0 ? `/${derived.classOptionsKnown}` : ''} selected
+                      </span>
+                      <span className="font-mono text-xs tabular-nums text-stone-500"> · {classOptionsForClass.length} available</span>
+                    </h3>
+                    <p className="text-xs font-serif italic text-stone-400">
+                      {derived.classOptionsKnown > 0
+                        ? `At Level ${derived.level}, your build knows ${derived.classOptionsKnown} ${derived.classOptionsLabel || 'options'}.`
+                        : `Sorted by level prerequisite. Options above Level ${derived.level} remain dimmed until unlocked.`}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="relative w-full sm:w-56">
-                  <Search className="w-3 h-3 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Filter class options..."
                     value={classOptSearch}
                     onChange={(e) => setClassOptSearch(e.target.value)}
-                    className="w-full pl-7 pr-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 text-[11px] text-stone-200 focus:outline-none focus:border-cyan-500"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-sm bg-[#13110e] border border-stone-800/90 text-xs font-sans text-stone-200 placeholder-stone-500 focus:outline-none focus:border-cyan-500/70"
                   />
                 </div>
               </div>
 
               {classOptionPools.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-800/80 pb-2.5">
+                <div className="flex flex-wrap items-center gap-1.5 pb-1">
                   <button
                     type="button"
                     onClick={() => setClassOptPoolFilter('all')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-sm text-[11px] font-sans font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       classOptPoolFilter === 'all'
-                        ? 'bg-cyan-950/80 border-cyan-500/60 text-cyan-200'
-                        : 'bg-stone-900/70 border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
+                        ? 'bg-[#121d21] border-cyan-500/60 text-cyan-200'
+                        : 'bg-[#13110e] border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
                     }`}
                   >
                     All Pools <span className="font-mono tabular-nums text-[10px] opacity-80 ml-1">{classOptionsForClass.length}</span>
@@ -2280,10 +2665,10 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                       key={pool.key}
                       type="button"
                       onClick={() => setClassOptPoolFilter(pool.key)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-sm text-[11px] font-sans font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         classOptPoolFilter === pool.key
-                          ? 'bg-cyan-950/80 border-cyan-500/60 text-cyan-200'
-                          : 'bg-stone-900/70 border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
+                          ? 'bg-[#121d21] border-cyan-500/60 text-cyan-200'
+                          : 'bg-[#13110e] border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
                       }`}
                     >
                       {pool.label} <span className="font-mono tabular-nums text-[10px] opacity-80 ml-1">{pool.count}</span>
@@ -2292,7 +2677,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
+              <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px max-h-68 overflow-y-auto">
                 {filteredClassOptions.map(opt => {
                   const isSelected = state.selectedClassOptionIds.includes(opt.id);
                   const minLvl = opt.min_level ?? 1;
@@ -2300,44 +2685,50 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                   return (
                     <div
                       key={opt.id}
-                      className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 ${
+                      className={`p-3 transition-colors flex flex-col justify-between gap-2 ${
                         isSelected
-                          ? 'border-cyan-500 bg-cyan-950/30 ring-1 ring-cyan-500'
+                          ? 'bg-[#121c20] ring-1 ring-inset ring-cyan-400/55'
                           : isUnlocked
-                          ? 'border-stone-800 bg-stone-900/70 hover:border-stone-700'
-                          : 'border-stone-900 bg-stone-950/60 opacity-65'
+                          ? 'bg-[#12100e] hover:bg-[#171411]'
+                          : 'bg-[#0e0c0a] opacity-60'
                       }`}
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-serif font-bold text-stone-200 text-xs truncate">{opt.title}</span>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className={`font-fantasy font-medium text-xs truncate ${
+                            isSelected ? 'text-cyan-100' : 'text-stone-100'
+                          }`}>
+                            {opt.title}
+                          </span>
                           {opt.min_level && (
-                            <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded shrink-0 ${
-                              isUnlocked ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-800/60' : 'bg-stone-900 text-stone-400 border border-stone-800'
+                            <span className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                              isUnlocked ? 'text-cyan-300' : 'text-stone-500'
                             }`}>
                               Lv {opt.min_level}
                             </span>
                           )}
                         </div>
                         {opt.prerequisite && (
-                          <div className="text-[10px] text-amber-300/80 font-mono truncate mt-0.5">
+                          <div className="text-[10.5px] text-amber-300/80 font-serif italic truncate mt-0.5">
                             {opt.prerequisite}
                           </div>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between pt-1 border-t border-stone-800/70 text-[10px]">
+                      <div className="flex items-center justify-between pt-2 border-t border-stone-800/65 text-[11px] font-sans">
                         <button
+                          type="button"
                           onClick={() => dispatch({ type: 'TOGGLE_CLASS_OPTION', payload: opt.id })}
-                          className={`font-semibold hover:underline cursor-pointer ${
-                            isSelected ? 'text-cyan-300' : 'text-stone-300 hover:text-white'
+                          className={`font-medium cursor-pointer ${
+                            isSelected ? 'text-cyan-300' : 'text-stone-300 hover:text-cyan-100'
                           }`}
                         >
-                          {isSelected ? 'Remove Option' : 'Add Option'}
+                          {isSelected ? 'Remove' : 'Add Option'}
                         </button>
                         <button
+                          type="button"
                           onClick={() => openInspector(opt)}
-                          className="text-stone-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+                          className="text-stone-400 hover:text-amber-200 flex items-center gap-1 cursor-pointer"
                         >
                           <BookOpen className="w-3 h-3" />
                           <span>Inspect</span>
@@ -2351,61 +2742,65 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           )}
 
           {/* Spellbook Picker */}
-          <div id="builder-section-spells" className="scroll-mt-20 rounded-xl border border-violet-900/40 bg-stone-950/80 p-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="font-serif text-sm font-bold text-violet-200 flex items-center gap-2">
-                  <Wand2 className="w-4 h-4 text-violet-400" />
-                  <span>
-                    Known &amp; Prepared Spells ({selectedSpells.filter(s => (s.level ?? 0) === 0).length}
-                    {derived.cantripsKnown > 0 ? `/${derived.cantripsKnown}` : ''} cantrips ·{' '}
-                    {selectedSpells.filter(s => (s.level ?? 0) > 0).length}
-                    {derived.spellsKnown !== null
-                      ? `/${derived.spellsKnown} known`
-                      : derived.preparedSpellLimit !== null
-                      ? `/${derived.preparedSpellLimit} prep`
-                      : ' leveled'})
-                  </span>
-                </h3>
-                <p className="text-[11px] text-stone-400">
-                  {derived.rules.classProg.hasSpellcastingAtLevel
-                    ? 'Budgets read dynamically from your archive class table at Level ' + derived.level + '.'
-                    : selectedClass
-                    ? `${selectedClass.title} has no class spell slots at Level ${derived.level}${derived.rules.innateSpells.length > 0 ? ' (innate spells still apply).' : '.'}`
-                    : 'Add cantrips and leveled spells to your interactive sheet grimoire.'}
-                </p>
+          <div id="builder-section-spells" className="scroll-mt-20 rounded-md border border-stone-800/85 bg-[#0e0c0a] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-stone-800/75 pb-3">
+              <div className="flex items-start gap-2.5">
+                <Wand2 className="w-4 h-4 text-violet-300/90 mt-0.5 shrink-0" />
+                <div className="space-y-0.5">
+                  <h3 className="font-fantasy text-sm font-medium text-stone-100 tracking-wide">
+                    Known &amp; Prepared Grimoire{' '}
+                    <span className="font-mono text-xs tabular-nums text-violet-300">
+                      · {selectedSpells.filter(s => (s.level ?? 0) === 0).length}
+                      {derived.cantripsKnown > 0 ? `/${derived.cantripsKnown}` : ''} cantrips ·{' '}
+                      {selectedSpells.filter(s => (s.level ?? 0) > 0).length}
+                      {derived.spellsKnown !== null
+                        ? `/${derived.spellsKnown} known`
+                        : derived.preparedSpellLimit !== null
+                        ? `/${derived.preparedSpellLimit} prep`
+                        : ' leveled'}
+                    </span>
+                  </h3>
+                  <p className="text-xs font-serif italic text-stone-400">
+                    {derived.rules.classProg.hasSpellcastingAtLevel
+                      ? 'Budgets read dynamically from your archive class table at Level ' + derived.level + '.'
+                      : selectedClass
+                      ? `${selectedClass.title} has no class spell slots at Level ${derived.level}${derived.rules.innateSpells.length > 0 ? ' (innate spells still apply).' : '.'}`
+                      : 'Add cantrips and leveled spells to your interactive sheet grimoire.'}
+                  </p>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 {derived.rules.subclassSpellsUnlocked.length > 0 && (
-                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-violet-950/40 border border-violet-800/50 text-[11px] text-violet-200 cursor-pointer">
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-[#14111a] border border-violet-800/45 text-[11px] font-sans text-violet-200 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={state.includeSubclassSpells}
                       onChange={() => dispatch({ type: 'TOGGLE_INCLUDE_SUBCLASS_SPELLS' })}
-                      className="rounded border-violet-700 text-violet-500 bg-stone-900"
+                      className="rounded-xs border-violet-700 text-violet-400 bg-[#0d0b10] focus:ring-0 cursor-pointer"
                     />
-                    <span>Include Subclass Spells ({derived.rules.subclassSpellsUnlocked.length})</span>
+                    <span>Subclass ({derived.rules.subclassSpellsUnlocked.length})</span>
                   </label>
                 )}
 
                 {selectedClass && classMatchedSpellCount > 0 && (
                   <button
+                    type="button"
                     onClick={() => setSpellClassOnly(!spellClassOnly)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-serif border transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-sm text-[11px] font-sans font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       spellClassOnly
-                        ? 'bg-violet-600 text-white border-violet-500'
-                        : 'bg-stone-900 text-stone-300 border-stone-800'
+                        ? 'bg-violet-400 text-stone-950 border-violet-300 font-semibold'
+                        : 'bg-[#13110e] text-stone-300 border-stone-800 hover:border-stone-700'
                     }`}
                   >
-                    {spellClassOnly ? `${selectedClass.title} Spells (${classMatchedSpellCount})` : 'All Codex Spells'}
+                    {spellClassOnly ? `${selectedClass.title} (${classMatchedSpellCount})` : 'All Codex Spells'}
                   </button>
                 )}
 
                 <select
                   value={spellLevelFilter}
                   onChange={(e) => setSpellLevelFilter(e.target.value === 'all' ? 'all' : parseInt(e.target.value, 10))}
-                  className="bg-stone-900 border border-stone-800 rounded-lg px-2 py-1 text-[11px] font-mono text-stone-200 focus:outline-none focus:border-violet-500"
+                  className="bg-[#13110e] border border-stone-800/90 rounded-sm px-2.5 py-1.5 text-[11px] font-mono text-stone-200 focus:outline-none focus:border-violet-400/70 cursor-pointer"
                 >
                   <option value="all">All Levels</option>
                   <option value={0}>Cantrips (0)</option>
@@ -2415,21 +2810,21 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 </select>
 
                 <div className="relative w-44">
-                  <Search className="w-3 h-3 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Search spells..."
                     value={spellSearch}
                     onChange={(e) => setSpellSearch(e.target.value)}
-                    className="w-full pl-7 pr-2.5 py-1 rounded-lg bg-stone-900 border border-stone-800 text-[11px] text-stone-200 focus:outline-none focus:border-violet-500"
+                    className="w-full pl-8 pr-2.5 py-1.5 rounded-sm bg-[#13110e] border border-stone-800/90 text-xs font-sans text-stone-200 placeholder-stone-500 focus:outline-none focus:border-violet-400/70"
                   />
                 </div>
               </div>
             </div>
 
             {derived.rules.innateSpells.length > 0 && (
-              <div className="rounded-lg bg-violet-950/20 border border-violet-900/40 px-3 py-2 text-[11px] text-violet-200 flex flex-wrap items-center gap-1.5">
-                <span className="font-mono uppercase text-[10px] text-violet-400">Innate Spells:</span>
+              <div className="rounded-sm bg-[#121016] border border-violet-800/40 px-3.5 py-2.5 text-xs text-violet-200 flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[10.5px] text-violet-300/90">Innate Magic:</span>
                 {derived.rules.innateSpells.map((sp, i) => {
                   const cleanName = sp.name.toLowerCase().replace(/`[^`]*`/g, '').replace(/\([^)]*\)/g, '').replace(/&/g, 'and').replace(/\s+/g, ' ').trim();
                   const spellEntry = allSpells.find(
@@ -2440,21 +2835,21 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                       key={`${sp.name}_${i}`}
                       type="button"
                       onClick={() => openInspector(spellEntry)}
-                      className="px-2 py-0.5 rounded bg-violet-950/60 hover:bg-violet-900/70 border border-violet-800/50 hover:border-violet-500 text-violet-200 hover:text-white transition-colors cursor-pointer"
+                      className="font-serif text-violet-200 hover:text-stone-50 underline underline-offset-4 decoration-violet-500/40 transition-colors cursor-pointer"
                       title={`Inspect ${spellEntry.title}`}
                     >
-                      {sp.name} ({sp.source})
+                      {sp.name} <span className="text-[10.5px] text-stone-400">({sp.source})</span>
                     </button>
                   ) : (
-                    <span key={`${sp.name}_${i}`} className="px-2 py-0.5 rounded bg-violet-950/60 border border-violet-800/50">
-                      {sp.name} ({sp.source})
+                    <span key={`${sp.name}_${i}`} className="font-serif text-violet-200/90">
+                      {sp.name} <span className="text-[10.5px] text-stone-400">({sp.source})</span>
                     </span>
                   );
                 })}
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
+            <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px max-h-72 overflow-y-auto">
               {filteredSpells.map(sp => {
                 const isSelected = state.selectedSpellIds.includes(sp.id);
                 const isSubclassAuto =
@@ -2464,40 +2859,46 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
                 return (
                   <div
                     key={sp.id}
-                    className={`p-2.5 rounded-xl border transition-all flex flex-col justify-between gap-1.5 ${
+                    className={`p-3 transition-colors flex flex-col justify-between gap-2 ${
                       isSelected || isSubclassAuto
-                        ? 'border-violet-500 bg-violet-950/30 ring-1 ring-violet-500'
-                        : 'border-stone-800 bg-stone-900/60 hover:border-stone-700'
+                        ? 'bg-[#171320] ring-1 ring-inset ring-violet-400/55'
+                        : 'bg-[#12100e] hover:bg-[#171411]'
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-serif font-bold text-stone-200 text-xs truncate">{sp.title}</span>
-                        <span className="text-[10px] font-mono text-violet-300 bg-violet-950/70 px-1.5 py-0.2 rounded shrink-0">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className={`font-fantasy font-medium text-xs truncate ${
+                          isSelected || isSubclassAuto ? 'text-violet-100' : 'text-stone-100'
+                        }`}>
+                          {sp.title}
+                        </span>
+                        <span className="text-[10px] font-mono tabular-nums text-violet-300/90 shrink-0">
                           {lvlLabel}
                         </span>
                       </div>
-                      <div className="text-[10px] text-stone-400 truncate mt-0.5">
-                        {sp.school || 'Magic'}{sp.concentration ? ' · Conc.' : ''}{sp.ritual ? ' · Ritual' : ''}
+                      <div className="text-[11px] font-serif italic text-stone-400 truncate mt-0.5">
+                        {sp.school || 'Arcane'}{sp.concentration ? ' · Conc.' : ''}{sp.ritual ? ' · Ritual' : ''}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-1 border-t border-stone-800/70 text-[10px]">
+                    <div className="flex items-center justify-between pt-2 border-t border-stone-800/65 text-[11px] font-sans">
                       {isSubclassAuto && !isSelected ? (
-                        <span className="text-violet-300 font-mono font-semibold">Auto (Subclass)</span>
+                        <span className="text-violet-300/90 font-serif italic">Always prepared</span>
                       ) : (
                         <button
+                          type="button"
                           onClick={() => dispatch({ type: 'TOGGLE_SPELL', payload: sp.id })}
-                          className={`font-semibold hover:underline cursor-pointer ${
-                            isSelected ? 'text-violet-300' : 'text-stone-300 hover:text-white'
+                          className={`font-medium cursor-pointer ${
+                            isSelected ? 'text-violet-300' : 'text-stone-300 hover:text-violet-100'
                           }`}
                         >
                           {isSelected ? 'Remove' : 'Prepare / Learn'}
                         </button>
                       )}
                       <button
+                        type="button"
                         onClick={() => openInspector(sp)}
-                        className="text-stone-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+                        className="text-stone-400 hover:text-amber-200 flex items-center gap-1 cursor-pointer"
                       >
                         <BookOpen className="w-3 h-3" />
                         <span>Inspect</span>
@@ -2509,24 +2910,26 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             </div>
           </div>
 
-          <div className="flex justify-between pt-4 border-t border-stone-800">
+          <div className="flex justify-between pt-4 border-t border-stone-800/80">
             <button
+              type="button"
               onClick={() => dispatch({ type: 'SET_STEP', payload: 3 })}
-              className="px-4 py-2 rounded-xl text-xs text-stone-400 hover:text-white cursor-pointer"
+              className="px-4 py-2 rounded-sm text-xs font-sans text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
             >
-              Back
+              ← Back
             </button>
             <button
+              type="button"
               onClick={() => dispatch({ type: 'SET_STEP', payload: 5 })}
               disabled={!selectedBackground}
-              className={`px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-5 py-2.5 rounded-sm text-xs font-sans font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 selectedBackground
-                  ? 'bg-amber-500 text-stone-950 hover:bg-amber-400 shadow font-bold'
-                  : 'bg-stone-800 text-stone-400 cursor-not-allowed'
+                  ? 'bg-amber-400 text-stone-950 hover:bg-amber-300'
+                  : 'bg-stone-800/80 text-stone-500 cursor-not-allowed'
               }`}
             >
               <span>Continue to Abilities &amp; Feats</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -2534,7 +2937,7 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
 
       {/* Step 5: Ability Scores & Feats */}
       {state.step === 5 && (
-        <div className="bg-stone-900 border border-stone-800 rounded-2xl p-5 md:p-6 space-y-6">
+        <div className="folio-sheet border border-stone-800/85 rounded-md p-5 md:p-7 space-y-6">
           <AbilityScorePicker
             state={state}
             derived={derived}
@@ -2556,47 +2959,53 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
           />
 
           {/* Build Readiness Checklist */}
-          <div className={`rounded-xl border p-4 space-y-2.5 ${
+          <div className={`rounded-md border p-4 sm:p-5 space-y-3 ${
             readinessIssues.length === 0
-              ? 'border-emerald-800/60 bg-emerald-950/20'
-              : 'border-amber-900/50 bg-stone-950/80'
+              ? 'border-amber-700/50 bg-[#17130d]'
+              : 'border-stone-800/85 bg-[#0e0c0a]'
           }`}>
-            <div className="flex items-center justify-between gap-2 text-xs font-sans">
-              <div className="flex items-center gap-2 font-bold">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-sans">
+              <div className="flex items-center gap-2 font-medium">
                 {readinessIssues.length === 0 ? (
                   <>
-                    <Check className="w-4 h-4 text-emerald-400" />
-                    <span className="text-emerald-200">Build Readiness: All core choices complete</span>
+                    <Check className="w-4 h-4 text-amber-300" />
+                    <span className="font-fantasy text-amber-200 tracking-wide">
+                      Build Readiness · All core choices complete
+                    </span>
                   </>
                 ) : (
                   <>
-                    <AlertCircle className="w-4 h-4 text-amber-400" />
-                    <span className="text-amber-200">
-                      Build Readiness Checklist ({readinessIssues.length} open item{readinessIssues.length > 1 ? 's' : ''})
+                    <AlertCircle className="w-4 h-4 text-amber-300" />
+                    <span className="font-fantasy text-amber-200 tracking-wide">
+                      Build Readiness ({readinessIssues.length} open item{readinessIssues.length > 1 ? 's' : ''})
                     </span>
                   </>
                 )}
               </div>
-              <span className="text-[11px] text-stone-400">Optional · You can finalize anytime</span>
+              <span className="text-[11px] font-serif italic text-stone-400">
+                Optional · You can finalize anytime
+              </span>
             </div>
 
             {readinessIssues.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="border border-stone-800/80 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 gap-px">
                 {readinessIssues.map(issue => (
                   <button
                     key={issue.id}
                     type="button"
                     onClick={() => jumpToStep(issue.step, issue.sectionId)}
-                    className="p-2.5 rounded-lg border border-stone-800 bg-stone-900/80 hover:border-amber-500/60 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer group"
+                    className="p-3 bg-[#13110e] hover:bg-[#191612] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer group"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-amber-200 group-hover:text-amber-100 truncate">
+                      <div className="text-xs font-medium text-amber-200 group-hover:text-amber-100 truncate">
                         {issue.label}
                       </div>
-                      <div className="text-[11px] text-stone-400 truncate">{issue.detail}</div>
+                      <div className="text-[11px] font-serif italic text-stone-400 truncate">
+                        {issue.detail}
+                      </div>
                     </div>
-                    <span className="text-[11px] font-mono text-amber-400 shrink-0">
-                      Step {issue.step} →
+                    <span className="text-[11px] font-mono tabular-nums text-amber-300 shrink-0">
+                      0{issue.step} →
                     </span>
                   </button>
                 ))}
@@ -2604,19 +3013,21 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
             )}
           </div>
 
-          <div className="flex justify-between pt-4 border-t border-stone-800">
+          <div className="flex justify-between pt-4 border-t border-stone-800/80">
             <button
+              type="button"
               onClick={() => dispatch({ type: 'SET_STEP', payload: 4 })}
-              className="px-4 py-2 rounded-xl text-xs text-stone-400 hover:text-white cursor-pointer"
+              className="px-4 py-2 rounded-sm text-xs font-sans text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
             >
-              Back to Background
+              ← Back to Background
             </button>
             <button
+              type="button"
               onClick={handleFinishToSheet}
-              className="px-6 py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-stone-950 hover:bg-amber-400 shadow-lg flex items-center gap-2 cursor-pointer"
+              className="px-6 py-2.5 rounded-sm text-xs font-sans font-semibold bg-amber-400 text-stone-950 hover:bg-amber-300 flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>Generate Interactive Character Sheet</span>
-              <QuillScroll className="w-4 h-4" />
+              <span>Open Character Sheet</span>
+              <QuillScroll className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>

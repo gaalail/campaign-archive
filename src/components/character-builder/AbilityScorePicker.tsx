@@ -3,7 +3,7 @@ import { CharacterState, AbilityKey, AbilityMode, ABILITY_LABELS, STANDARD_ARRAY
 import { ArchiveEntry } from '../../types/archive';
 import { DerivedStats, formatModifier, getAbilityModifier } from './builderUtils';
 import { checkFeatPrerequisite, getFeatMetadata } from './rulesEngine';
-import { Plus, Minus, RotateCcw, BookOpen, Search, Check, Flame, AlertTriangle } from 'lucide-react';
+import { Plus, Minus, RotateCcw, BookOpen, Search, Check, AlertTriangle } from 'lucide-react';
 import { ArcaneSigil } from '../GothicIcons';
 
 interface AbilityScorePickerProps {
@@ -139,22 +139,23 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
   return (
     <div id="builder-section-abilities" className="scroll-mt-20 space-y-6">
       {/* Header & Mode Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-800 pb-4">
-        <div>
-          <h2 className="font-serif text-xl md:text-2xl font-bold text-stone-100 flex items-center gap-2">
-            <Flame className="w-5 h-5 text-amber-500" />
-            <span>Step 5: Ability Scores &amp; Feats</span>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-stone-800/75 pb-4">
+        <div className="space-y-1">
+          <div className="text-[11px] font-mono text-amber-300/85">05 · Prowess &amp; Talents</div>
+          <h2 className="font-fantasy text-xl sm:text-2xl font-medium text-stone-100 tracking-tight">
+            Ability Scores &amp; Feats
           </h2>
-          <p className="text-xs text-stone-400 mt-0.5">
+          <p className="text-sm font-serif italic text-stone-400">
             Racial and Feat ASIs apply automatically. At Level {state.level}, your class
             {rules.raceProfile.grantsBonusFeat > 0 ? ' + Variant Human' : ''} grants{' '}
-            <strong className="text-amber-300">{derived.asiCount}</strong> ASI / Feat milestone{derived.asiCount === 1 ? '' : 's'}.
+            <strong className="not-italic font-mono tabular-nums text-amber-300 font-medium">{derived.asiCount}</strong> ASI / Feat milestone{derived.asiCount === 1 ? '' : 's'}.
           </p>
         </div>
 
         {/* Mode Buttons */}
-        <div className="flex items-center gap-1 bg-stone-950 p-1 rounded-xl border border-stone-800 shrink-0">
+        <div className="flex items-center gap-1 bg-[#0e0c0a] p-1 rounded-sm border border-stone-800/90 shrink-0">
           <button
+            type="button"
             onClick={() => {
               onSetMode('standard');
               const sorted = abilities.map(a => state.baseAbilities[a]).sort((a, b) => b - a);
@@ -165,15 +166,16 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
                 resetToStandard();
               }
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xs text-xs font-sans font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               state.abilityMode === 'standard'
-                ? 'bg-amber-500 text-stone-950 shadow'
+                ? 'bg-amber-400 text-stone-950 font-semibold'
                 : 'text-stone-400 hover:text-stone-200'
             }`}
           >
             Standard Array
           </button>
           <button
+            type="button"
             onClick={() => {
               onSetMode('pointbuy');
               const allInRange = abilities.every(a => {
@@ -184,45 +186,48 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
                 resetToPointBuy();
               }
             }}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xs text-xs font-sans font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               state.abilityMode === 'pointbuy'
-                ? 'bg-amber-500 text-stone-950 shadow'
+                ? 'bg-amber-400 text-stone-950 font-semibold'
                 : 'text-stone-400 hover:text-stone-200'
             }`}
           >
             Point Buy (27)
           </button>
           <button
+            type="button"
             onClick={() => onSetMode('custom')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xs text-xs font-sans font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               state.abilityMode === 'custom'
-                ? 'bg-amber-500 text-stone-950 shadow'
+                ? 'bg-amber-400 text-stone-950 font-semibold'
                 : 'text-stone-400 hover:text-stone-200'
             }`}
           >
-            Custom / Manual
+            Custom
           </button>
         </div>
       </div>
 
       {/* Point Buy Status Bar */}
       {state.abilityMode === 'pointbuy' && (
-        <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-900/40 flex items-center justify-between text-xs font-sans">
+        <div className="px-4 py-3 rounded-sm bg-[#16130e] border border-amber-800/45 flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
           <div className="flex items-center gap-2">
-            <span className="text-amber-400 font-semibold">Point Buy Pool:</span>
-            <span className="text-stone-300">Scores 8 to 15</span>
+            <span className="text-amber-300 font-medium">Point Buy Pool</span>
+            <span aria-hidden="true" className="text-stone-600">·</span>
+            <span className="font-serif italic text-stone-300">Base scores 8 to 15</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="font-mono text-sm">
-              Points Left:{' '}
-              <strong className={pointsRemaining >= 0 ? 'text-amber-300 font-bold' : 'text-rose-400 font-bold'}>
+            <span className="font-mono tabular-nums text-xs text-stone-300">
+              Remaining:{' '}
+              <strong className={pointsRemaining >= 0 ? 'text-amber-300 font-semibold' : 'text-rose-400 font-semibold'}>
                 {pointsRemaining}
               </strong>{' '}
               / 27
             </span>
             <button
+              type="button"
               onClick={resetToPointBuy}
-              className="text-stone-400 hover:text-stone-200 text-xs flex items-center gap-1 cursor-pointer"
+              className="text-stone-400 hover:text-amber-200 text-xs flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" /> Reset
             </button>
@@ -230,8 +235,8 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
         </div>
       )}
 
-      {/* Ability Scores Configurator Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      {/* Ability Scores Configurator Ledger */}
+      <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-px">
         {abilities.map((ability) => {
           const base = state.baseAbilities[ability];
           const racialBonus = rules.abilityBonuses.racial[ability] || 0;
@@ -242,37 +247,37 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
           return (
             <div
               key={ability}
-              className="p-4 rounded-xl border border-stone-800 bg-stone-950/80 space-y-3 shadow-md"
+              className="p-4 bg-[#12100e] space-y-3"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-xs uppercase font-bold tracking-wider text-amber-400 font-serif">
+                  <span className="font-fantasy text-sm font-medium text-stone-100 tracking-wide">
                     {ABILITY_LABELS[ability].name}
                   </span>
-                  <div className="text-[11px] text-stone-400 font-sans">
+                  <div className="text-[11px] font-serif italic text-stone-400">
                     {ABILITY_LABELS[ability].desc}
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <span className="text-xs font-mono font-bold text-stone-100">
-                    Total: <strong className="text-sm text-amber-300">{total}</strong>
-                  </span>
-                  <div className="text-[11px] font-mono text-amber-400 font-bold">
-                    {formatModifier(mod)} Mod
+                <div className="text-right font-mono tabular-nums shrink-0">
+                  <div className="text-lg leading-none font-medium text-stone-50">
+                    {total}
+                  </div>
+                  <div className={`text-[11px] mt-1 ${mod >= 0 ? 'text-amber-300' : 'text-stone-400'}`}>
+                    {formatModifier(mod)} mod
                   </div>
                 </div>
               </div>
 
               {/* Mode-Specific Controls */}
-              <div className="pt-2 border-t border-stone-900 flex items-center justify-between gap-2">
-                <span className="text-xs text-stone-400 font-sans">Base Score:</span>
+              <div className="pt-2.5 border-t border-stone-800/65 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-stone-400 font-sans">Base score</span>
 
                 {state.abilityMode === 'standard' && (
                   <select
                     value={base}
                     onChange={(e) => handleStandardArrayChange(ability, parseInt(e.target.value, 10))}
-                    className="bg-stone-900 border border-stone-700 text-stone-100 text-xs font-mono font-bold rounded-lg px-2.5 py-1 focus:border-amber-500 focus:outline-none"
+                    className="bg-[#0e0c0a] border border-stone-800 text-stone-100 text-xs font-mono tabular-nums font-semibold rounded-sm px-2.5 py-1 focus:border-amber-400/70 focus:outline-none cursor-pointer"
                   >
                     {STANDARD_ARRAY.map((score) => (
                       <option key={score} value={score}>
@@ -283,23 +288,27 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
                 )}
 
                 {state.abilityMode === 'pointbuy' && (
-                  <div className="flex items-center gap-2">
+                  <div className="inline-flex items-center border border-stone-800 rounded-sm bg-[#0e0c0a] overflow-hidden">
                     <button
+                      type="button"
                       onClick={() => handlePointBuyAdjust(ability, -1)}
                       disabled={base <= 8}
-                      className="p-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      aria-label={`Decrease ${ABILITY_LABELS[ability].name}`}
+                      className="p-1.5 hover:bg-stone-800 text-stone-300 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      <Minus className="w-3.5 h-3.5" />
+                      <Minus className="w-3 h-3" />
                     </button>
-                    <span className="font-mono font-bold text-stone-100 text-sm w-6 text-center">
+                    <span className="font-mono tabular-nums font-semibold text-stone-100 text-xs w-7 text-center border-x border-stone-800 py-1">
                       {base}
                     </span>
                     <button
+                      type="button"
                       onClick={() => handlePointBuyAdjust(ability, 1)}
                       disabled={base >= 15 || pointsRemaining <= 0}
-                      className="p-1 rounded bg-stone-900 hover:bg-stone-800 border border-stone-700 text-stone-300 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      aria-label={`Increase ${ABILITY_LABELS[ability].name}`}
+                      className="p-1.5 hover:bg-stone-800 text-stone-300 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3 h-3" />
                     </button>
                   </div>
                 )}
@@ -314,28 +323,28 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
                       const val = parseInt(e.target.value, 10);
                       if (!isNaN(val)) onSetAbility(ability, Math.max(1, Math.min(30, val)));
                     }}
-                    className="w-16 bg-stone-900 border border-stone-700 text-stone-100 text-xs font-mono font-bold rounded-lg px-2 py-1 text-center focus:border-amber-500 focus:outline-none"
+                    className="w-16 bg-[#0e0c0a] border border-stone-800 text-stone-100 text-xs font-mono tabular-nums font-semibold rounded-sm px-2 py-1 text-center focus:border-amber-400/70 focus:outline-none"
                   />
                 )}
               </div>
 
               {/* Automated Bonus Breakdown */}
               {(racialBonus > 0 || featBonus > 0) && (
-                <div className="space-y-1">
+                <div className="space-y-1 pt-1 border-t border-stone-800/45 text-[10.5px] font-mono tabular-nums">
                   {racialBonus > 0 && (
-                    <div className="text-[10px] font-mono text-amber-400/90 bg-amber-950/40 px-2 py-0.5 rounded border border-amber-900/40 flex items-center justify-between">
-                      <span>
+                    <div className="text-amber-300/90 flex items-center justify-between gap-2">
+                      <span className="truncate font-serif italic text-[11px]">
                         {state.asiSystem === 'flexible'
-                          ? 'Flexible Ancestry:'
-                          : `${selectedRace?.title || 'Ancestry'}${rules.raceProfile.activeSubrace ? ` (${rules.raceProfile.activeSubrace.name})` : ''}:`}
+                          ? 'Flexible Ancestry'
+                          : `${selectedRace?.title || 'Ancestry'}${rules.raceProfile.activeSubrace ? ` (${rules.raceProfile.activeSubrace.name})` : ''}`}
                       </span>
-                      <span className="font-bold">+{racialBonus}</span>
+                      <span className="shrink-0">+{racialBonus}</span>
                     </div>
                   )}
                   {featBonus > 0 && (
-                    <div className="text-[10px] font-mono text-emerald-300/90 bg-emerald-950/35 px-2 py-0.5 rounded border border-emerald-900/40 flex items-center justify-between">
-                      <span>Feats Bonus:</span>
-                      <span className="font-bold">+{featBonus}</span>
+                    <div className="text-cyan-200/90 flex items-center justify-between gap-2">
+                      <span className="font-serif italic text-[11px]">Feat bonus</span>
+                      <span className="shrink-0">+{featBonus}</span>
                     </div>
                   )}
                 </div>
@@ -346,42 +355,45 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
       </div>
 
       {/* Racial / Ancestry Modifiers Panel */}
-      <div id="builder-section-ancestry-asi" className="scroll-mt-20 p-4 rounded-xl bg-stone-950 border border-stone-800 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ArcaneSigil className="w-4 h-4 text-amber-400 shrink-0" />
-            <div>
-              <h3 className="font-serif text-sm font-bold text-stone-100">
-                Ancestry Ability Increases (
-                {selectedRace
-                  ? `${selectedRace.title}${rules.raceProfile.activeSubrace ? ` — ${rules.raceProfile.activeSubrace.name}` : ''}`
-                  : 'No Race Selected'}
-                )
+      <div id="builder-section-ancestry-asi" className="scroll-mt-20 p-4 sm:p-5 rounded-md bg-[#0e0c0a] border border-stone-800/85 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-800/75 pb-3">
+          <div className="flex items-start gap-2.5">
+            <ArcaneSigil className="w-4 h-4 text-amber-300/90 mt-0.5 shrink-0" />
+            <div className="space-y-0.5">
+              <h3 className="font-fantasy text-sm font-medium text-stone-100 tracking-wide">
+                Ancestry Ability Increases ·{' '}
+                <span className="text-amber-200">
+                  {selectedRace
+                    ? `${selectedRace.title}${rules.raceProfile.activeSubrace ? ` (${rules.raceProfile.activeSubrace.name})` : ''}`
+                    : 'Unset'}
+                </span>
               </h3>
-              <p className="text-[11px] text-stone-400 font-sans">
+              <p className="text-xs font-serif italic text-stone-400">
                 {state.asiSystem === 'racial'
-                  ? 'Automatically applying exact archive racial + subrace bonuses.'
+                  ? 'Automatically applying exact archive racial and subrace bonuses.'
                   : 'Custom override active: assign +2 Primary and +1 Secondary anywhere.'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 bg-stone-900 p-1 rounded-lg border border-stone-800 shrink-0 text-[11px]">
+          <div className="inline-flex items-center p-0.5 rounded-sm bg-[#13110e] border border-stone-800 shrink-0 text-[11px] font-sans">
             <button
+              type="button"
               onClick={() => onSetAsiSystem('racial')}
-              className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+              className={`px-2.5 py-1 rounded-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 state.asiSystem === 'racial'
-                  ? 'bg-amber-500 text-stone-950'
+                  ? 'bg-amber-400 text-stone-950 font-semibold'
                   : 'text-stone-400 hover:text-stone-200'
               }`}
             >
-              Race Archive ASIs
+              Archive ASIs
             </button>
             <button
+              type="button"
               onClick={() => onSetAsiSystem('flexible')}
-              className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+              className={`px-2.5 py-1 rounded-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 state.asiSystem === 'flexible'
-                  ? 'bg-amber-500 text-stone-950'
+                  ? 'bg-amber-400 text-stone-950 font-semibold'
                   : 'text-stone-400 hover:text-stone-200'
               }`}
             >
@@ -391,40 +403,38 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
         </div>
 
         {state.asiSystem === 'racial' ? (
-          <div className="space-y-3 pt-1">
+          <div className="space-y-3">
             {!selectedRace ? (
-              <div className="text-xs text-stone-400 italic">
-                Select a race in Step 1 to automatically apply its Ancestry bonuses.
+              <div className="text-xs font-serif italic text-stone-400">
+                Select an ancestry in Chapter 01 to apply its lineage ability bonuses.
               </div>
             ) : (
               <>
                 {abilities.some((ab) => (rules.raceProfile.fixedAsi[ab] || 0) > 0) && (
-                  <div className="flex flex-wrap gap-2 text-xs font-mono">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-amber-200">
+                    <span className="text-[11px] font-sans text-stone-400">Fixed bonuses:</span>
                     {abilities
                       .filter((ab) => (rules.raceProfile.fixedAsi[ab] || 0) > 0)
                       .map((ab) => (
-                        <span
-                          key={ab}
-                          className="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-800/60 text-amber-300 font-bold"
-                        >
-                          +{rules.raceProfile.fixedAsi[ab]} {ABILITY_LABELS[ab].abbr} (Fixed)
+                        <span key={ab} className="font-semibold">
+                          +{rules.raceProfile.fixedAsi[ab]} {ABILITY_LABELS[ab].abbr}
                         </span>
                       ))}
                   </div>
                 )}
                 {!abilities.some((ab) => (rules.raceProfile.fixedAsi[ab] || 0) > 0) && !rules.raceProfile.asiChoice && (
-                  <div className="text-xs text-stone-400">
+                  <div className="text-xs font-serif italic text-stone-400">
                     This lineage does not grant fixed ability increases under archive rules.
                   </div>
                 )}
 
                 {rules.raceProfile.asiChoice && (
-                  <div className="p-3 rounded-xl bg-stone-900/70 border border-amber-900/40 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-amber-200">
+                  <div className="p-3.5 rounded-sm bg-[#13110e] border border-amber-800/40 space-y-2.5">
+                    <div className="flex items-baseline justify-between text-xs">
+                      <span className="font-fantasy font-medium text-amber-200 tracking-wide">
                         {rules.raceProfile.asiChoice.label}
                       </span>
-                      <span className="font-mono text-[11px] text-amber-400">
+                      <span className="font-mono tabular-nums text-[11px] text-amber-300">
                         {(state.racialChoiceAbilities || []).filter((a) =>
                           rules.raceProfile.asiChoice!.allowed.includes(a)
                         ).length}{' '}
@@ -436,12 +446,13 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
                         const active = (state.racialChoiceAbilities || []).includes(ab);
                         return (
                           <button
+                            type="button"
                             key={ab}
                             onClick={() => toggleRacialChoiceAbility(ab)}
-                            className={`px-3 py-1 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer ${
+                            className={`px-3 py-1 rounded-sm text-xs font-mono tabular-nums font-semibold border transition-colors cursor-pointer ${
                               active
-                                ? 'bg-amber-500 text-stone-950 border-amber-400 shadow'
-                                : 'bg-stone-950 text-stone-300 border-stone-800 hover:border-amber-700'
+                                ? 'bg-amber-400 text-stone-950 border-amber-300'
+                                : 'bg-[#0e0c0a] text-stone-300 border-stone-800 hover:border-amber-600/60 hover:text-amber-100'
                             }`}
                           >
                             +{rules.raceProfile.asiChoice!.amount} {ABILITY_LABELS[ab].abbr}
@@ -455,13 +466,13 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-stone-300 block">+2 Primary Bonus:</label>
+              <label className="text-xs font-sans text-stone-400 block">+2 Primary Bonus</label>
               <select
                 value={state.racialBonuses.primary}
                 onChange={(e) => onSetRacialBonus('primary', e.target.value as AbilityKey)}
-                className="w-full bg-stone-900 border border-stone-700 text-stone-100 text-xs font-sans rounded-xl p-2.5 focus:border-amber-500 focus:outline-none"
+                className="w-full bg-[#13110e] border border-stone-800 text-stone-100 text-xs font-sans rounded-sm px-3 py-2 focus:border-amber-400/70 focus:outline-none cursor-pointer"
               >
                 {abilities.map((key) => (
                   <option key={key} value={key}>
@@ -472,11 +483,11 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-stone-300 block">+1 Secondary Bonus:</label>
+              <label className="text-xs font-sans text-stone-400 block">+1 Secondary Bonus</label>
               <select
                 value={state.racialBonuses.secondary}
                 onChange={(e) => onSetRacialBonus('secondary', e.target.value as AbilityKey)}
-                className="w-full bg-stone-900 border border-stone-700 text-stone-100 text-xs font-sans rounded-xl p-2.5 focus:border-amber-500 focus:outline-none"
+                className="w-full bg-[#13110e] border border-stone-800 text-stone-100 text-xs font-sans rounded-sm px-3 py-2 focus:border-amber-400/70 focus:outline-none cursor-pointer"
               >
                 {abilities
                   .filter((key) => key !== state.racialBonuses.primary)
@@ -492,29 +503,48 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
       </div>
 
       {/* Multi-Feat Selection Section */}
-      <div id="builder-section-feats" className="scroll-mt-20 p-4 rounded-xl bg-stone-950 border border-stone-800 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-900 pb-3">
-          <div>
-            <h3 className="font-serif text-sm font-bold text-stone-100 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-rose-400" />
-              <span>Feats &amp; Origin Talents ({selectedFeatEntries.length} selected · {feats.length} available)</span>
-            </h3>
-            <p className="text-xs text-stone-400 mt-0.5">
-              Half-feat ability bonuses, speeds, skills, saves, and AC modifiers apply automatically.
-            </p>
+      <div id="builder-section-feats" className="scroll-mt-20 p-4 sm:p-5 rounded-md bg-[#0e0c0a] border border-stone-800/85 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-stone-800/75 pb-3">
+          <div className="flex items-start gap-2.5">
+            <BookOpen className="w-4 h-4 text-amber-300/90 mt-0.5 shrink-0" />
+            <div className="space-y-0.5">
+              <h3 className="font-fantasy text-sm font-medium text-stone-100 tracking-wide">
+                Feats &amp; Origin Talents{' '}
+                <span className="font-mono text-xs tabular-nums text-amber-300">
+                  · {selectedFeatEntries.length} selected
+                </span>
+                <span className="font-mono text-xs tabular-nums text-stone-500"> · {feats.length} available</span>
+              </h3>
+              <p className="text-xs font-serif italic text-stone-400">
+                Half-feat ability bonuses, speeds, skills, saves, and AC modifiers apply automatically.
+              </p>
+            </div>
           </div>
 
-          {selectedFeatEntries.length > 0 && (
-            <button
-              onClick={onClearFeats}
-              className="text-xs text-rose-400 hover:text-rose-200 underline font-mono shrink-0 cursor-pointer"
-            >
-              Clear All ({selectedFeatEntries.length})
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {selectedFeatEntries.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearFeats}
+                className="text-xs font-sans text-rose-300 hover:text-rose-100 underline underline-offset-4 decoration-rose-500/40 shrink-0 cursor-pointer whitespace-nowrap"
+              >
+                Clear All ({selectedFeatEntries.length})
+              </button>
+            )}
+            <div className="relative w-full sm:w-56">
+              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search feats..."
+                value={featSearch}
+                onChange={(e) => setFeatSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 rounded-sm bg-[#13110e] border border-stone-800/90 text-xs font-sans text-stone-200 placeholder:text-stone-500 focus:outline-none focus:border-amber-500/70"
+              />
+            </div>
+          </div>
         </div>
 
-        {/* Selected Feat Chips */}
+        {/* Selected Feat Ledger Chips */}
         {selectedFeatEntries.length > 0 && (
           <div className="space-y-2.5">
             <div className="flex flex-wrap gap-1.5">
@@ -523,10 +553,10 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
                 return (
                   <span
                     key={f.id}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-serif ${
+                    className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-sm border text-xs font-serif ${
                       warn
-                        ? 'bg-rose-950/50 border-rose-700/70 text-rose-200'
-                        : 'bg-amber-950/60 border-amber-700/70 text-amber-200'
+                        ? 'bg-[#1c1012] border-rose-700/60 text-rose-200'
+                        : 'bg-[#1a150e] border-amber-700/55 text-amber-100'
                     }`}
                   >
                     <span>{f.title}</span>
@@ -536,8 +566,9 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
                       </span>
                     )}
                     <button
+                      type="button"
                       onClick={() => onToggleFeat(f.id)}
-                      className="text-amber-400 hover:text-white text-xs font-mono cursor-pointer"
+                      className="text-stone-400 hover:text-stone-50 text-xs font-mono cursor-pointer"
                       title={`Remove ${f.title}`}
                     >
                       ×
@@ -554,20 +585,21 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
               return (
                 <div
                   key={`asi_${feat.id}`}
-                  className="p-2.5 rounded-xl bg-emerald-950/20 border border-emerald-900/40 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="p-3 rounded-sm bg-[#11191c] border border-cyan-800/45 flex flex-wrap items-center justify-between gap-2 text-xs"
                 >
-                  <span className="text-emerald-200 font-semibold">
-                    {feat.title}: {choice.label}
+                  <span className="font-fantasy font-medium text-cyan-200 tracking-wide">
+                    {feat.title} · <span className="font-serif italic font-normal text-stone-300">{choice.label}</span>
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {choice.allowed.map(ab => (
                       <button
+                        type="button"
                         key={ab}
                         onClick={() => onSetFeatAbilityChoice(feat.id, ab)}
-                        className={`px-2.5 py-1 rounded-lg font-mono font-bold text-[11px] border cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-sm font-mono tabular-nums font-semibold text-[11px] border cursor-pointer transition-colors ${
                           picked === ab
-                            ? 'bg-emerald-500 text-stone-950 border-emerald-400'
-                            : 'bg-stone-950 text-stone-300 border-stone-800 hover:border-emerald-700'
+                            ? 'bg-cyan-400 text-stone-950 border-cyan-300'
+                            : 'bg-[#0e0c0a] text-stone-300 border-stone-800 hover:border-cyan-600/60'
                         }`}
                       >
                         +1 {ABILITY_LABELS[ab].abbr}
@@ -580,20 +612,8 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
           </div>
         )}
 
-        {/* Feat Search Input */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Search feats by name, trait, or prerequisite..."
-            value={featSearch}
-            onChange={(e) => setFeatSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-stone-900 border border-stone-800 text-xs text-stone-200 placeholder:text-stone-500 focus:outline-none focus:border-amber-500"
-          />
-        </div>
-
-        {/* Feats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
+        {/* Unified Hairline Feats Grid */}
+        <div className="border border-stone-800/85 rounded-md overflow-hidden bg-stone-800/55 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px max-h-80 overflow-y-auto">
           {filteredFeats.map((feat) => {
             const isSelected = state.selectedFeatIds.includes(feat.id);
             const meta = getFeatMetadata(feat);
@@ -615,7 +635,6 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
               }
             );
 
-            // Brief automation badge label
             const autoBadges: string[] = [];
             if (meta.fixedAsi) {
               Object.entries(meta.fixedAsi).forEach(([k, v]) =>
@@ -634,28 +653,30 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
             return (
               <div
                 key={feat.id}
-                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 ${
+                className={`p-3.5 text-left transition-colors flex flex-col justify-between gap-2.5 group ${
                   isSelected
-                    ? 'border-amber-500 bg-amber-950/30 ring-1 ring-amber-500 shadow-md'
-                    : 'border-stone-800 bg-stone-900/60 hover:border-stone-700'
+                    ? 'bg-[#1c1711] ring-1 ring-inset ring-amber-400/55'
+                    : 'bg-[#12100e] hover:bg-[#171411]'
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-serif font-bold text-stone-200 text-xs truncate">
+                <div className="space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className={`font-fantasy font-medium text-xs truncate ${
+                      isSelected ? 'text-amber-100' : 'text-stone-100 group-hover:text-amber-200'
+                    }`}>
                       {feat.title}
                     </span>
                     {isSelected && (
-                      <span className="text-[10px] text-amber-400 font-semibold flex items-center gap-0.5 shrink-0">
-                        <Check className="w-3 h-3" /> Selected
+                      <span className="text-[10px] text-amber-300 font-mono flex items-center gap-0.5 shrink-0">
+                        <Check className="w-3 h-3" />
                       </span>
                     )}
                   </div>
 
                   {feat.prerequisite && (
                     <div
-                      className={`text-[10px] font-mono mt-0.5 flex items-center gap-1 truncate ${
-                        prereqStatus.met ? 'text-stone-400' : 'text-rose-400'
+                      className={`text-[10.5px] font-mono flex items-center gap-1 truncate ${
+                        prereqStatus.met ? 'text-stone-400' : 'text-rose-300'
                       }`}
                     >
                       {!prereqStatus.met && <AlertTriangle className="w-2.5 h-2.5 shrink-0" />}
@@ -664,38 +685,33 @@ export const AbilityScorePicker: React.FC<AbilityScorePickerProps> = ({
                   )}
 
                   {autoBadges.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {autoBadges.map((b, idx) => (
-                        <span
-                          key={idx}
-                          className="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-900/50"
-                        >
-                          {b}
-                        </span>
-                      ))}
+                    <div className="text-[10.5px] font-mono text-cyan-200/90 truncate">
+                      {autoBadges.join(' · ')}
                     </div>
                   )}
 
                   {feat.summary && (
-                    <p className="text-[11px] text-stone-400 line-clamp-2 mt-1">
+                    <p className="text-[11.5px] font-serif text-stone-400 line-clamp-2 leading-relaxed">
                       {feat.summary}
                     </p>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between pt-1 border-t border-stone-800/60 text-[10px]">
+                <div className="flex items-center justify-between pt-2 border-t border-stone-800/65 text-[11px] font-sans">
                   <button
+                    type="button"
                     onClick={() => onToggleFeat(feat.id)}
-                    className={`font-semibold hover:underline cursor-pointer ${
-                      isSelected ? 'text-amber-400' : 'text-stone-300 hover:text-white'
+                    className={`font-medium cursor-pointer ${
+                      isSelected ? 'text-amber-300' : 'text-stone-300 hover:text-amber-100'
                     }`}
                   >
                     {isSelected ? 'Remove Feat' : 'Add Feat'}
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => onInspectEntry(feat)}
-                    className="text-stone-400 hover:text-amber-300 flex items-center gap-1 transition-colors cursor-pointer"
+                    className="text-stone-400 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer"
                     title="Inspect RAW feat rules"
                   >
                     <BookOpen className="w-3 h-3" />
