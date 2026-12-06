@@ -19,6 +19,9 @@ import {
   CLASS_OPTION_POOL_META,
   resolveDeityOathEntry,
   resolveSubclassFromSpellListLabel,
+  getOptionOrderScope,
+  getSiblingFolios,
+  extractBacklinkSnippet,
   archiveDb
 } from '../utils/archiveUtils';
 import { MarkdownView, InlineContent, extractMarkdownHeadings } from './MarkdownView';
@@ -57,7 +60,14 @@ import {
   ArrowUpDown,
   Plus,
   Minus,
-  Users
+  Users,
+  ChevronLeft,
+  Copy,
+  Check,
+  Printer,
+  Braces,
+  ArrowUpRight,
+  X
 } from 'lucide-react';
 import {
   GothicRaven,
@@ -79,7 +89,7 @@ import {
 import { DeitySymbolCrest } from './DeitySymbolCrest';
 import { SpellUpcastBar } from './SpellUpcastBar';
 import { SpellSchoolSigil, getSchoolStyle, parseSpellComponents } from './SpellSchoolSigil';
-import { resolveSpellAtmosphere } from './character-builder/builderAtmosphere';
+import { resolveSpellAtmosphere, resolveEntryAtmosphere } from './character-builder/builderAtmosphere';
 import { PinToggleButton } from './PinToggleButton';
 import { useEncounterBuilder, getCreatureDefaultHp } from '../utils/encounterUtils';
 import { ARCHIVAL_PLATES } from '../utils/archivalPlates';
@@ -143,7 +153,76 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   const [activeHeadingSlug, setActiveHeadingSlug] = useState<string>('');
   const [readProgressPct, setReadProgressPct] = useState<number>(0);
   const [mobileOutlineOpen, setMobileOutlineOpen] = useState<boolean>(false);
+  const [backlinkSearch, setBacklinkSearch] = useState<string>('');
+  const [backlinkCategory, setBacklinkCategory] = useState<string>('all');
+  const [copiedAction, setCopiedAction] = useState<'link' | 'wiki' | null>(null);
+  const [readerScale, setReaderScale] = useState<'compact' | 'standard' | 'large'>(() => {
+    if (typeof window === 'undefined') return 'standard';
+    try {
+      const saved = window.localStorage.getItem('codex_reader_text_scale');
+      return saved === 'compact' || saved === 'large' ? saved : 'standard';
+    } catch {
+      return 'standard';
+    }
+  });
   const progressBarRef = useRef<HTMLDivElement>(null);
+
+  const cycleReaderScale = (next: 'compact' | 'standard' | 'large') => {
+    setReaderScale(next);
+    try {
+      window.localStorage.setItem('codex_reader_text_scale', next);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleCopyPermalink = async () => {
+    if (typeof window === 'undefined') return;
+    const url = `${window.location.origin}${window.location.pathname}#${encodeURIComponent(entry.id).replace(/%2F/g, '/')}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedAction('link');
+      window.setTimeout(() => setCopiedAction(prev => (prev === 'link' ? null : prev)), 1600);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const handleCopyWikilink = async () => {
+    const token = `[[${entry.id}|${entry.title}]]`;
+    try {
+      await navigator.clipboard.writeText(token);
+      setCopiedAction('wiki');
+      window.setTimeout(() => setCopiedAction(prev => (prev === 'wiki' ? null : prev)), 1600);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
+  const siblingFolios = useMemo(() => getSiblingFolios(entry), [entry]);
+  const optionOrderScope = useMemo(() => getOptionOrderScope(entry), [entry]);
+  const entryAtmosphere = useMemo(() => resolveEntryAtmosphere(entry), [entry]);
+
+  const enrichedBacklinks = useMemo(() => {
+    const rawIds = entry.incomingLinks || [];
+    if (rawIds.length === 0) return [];
+    return rawIds.map(linkId => {
+      const linked = getEntryById(linkId);
+      const title = linked?.title || linkId.split('/').pop()?.replace(/-/g, ' ') || linkId;
+      const category = linked?.category || 'entry';
+      const isStrahdLink = linkId.includes('strahd') || linked?.campaign_id === 'curse-of-strahd';
+      const snippet = extractBacklinkSnippet(linked, entry);
+      return { linkId, linked, title, category, isStrahdLink, snippet };
+    });
+  }, [entry]);
+
+  const backlinkCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of enrichedBacklinks) {
+      counts.set(item.category, (counts.get(item.category) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [enrichedBacklinks]);
 
   useEffect(() => {
     let rafId = 0;
@@ -588,8 +667,8 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           })}
         </div>
 
-        {/* Clean Unboxed Source Attribution */}
-        <div className="flex items-center gap-2.5 text-xs font-sans shrink-0">
+        {/* Clean Unboxed Source Attribution & Reader Utility Strip */}
+        <div className="flex flex-wrap items-center gap-2 text-xs font-sans shrink-0 print:hidden">
           {isStrahd ? (
             <span className="text-rose-300/90 font-serif italic">Ravenloft Saga</span>
           ) : (
@@ -605,6 +684,86 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               </span>
             </>
           )}
+
+          <span aria-hidden="true" className="hidden sm:inline text-stone-700">|</span>
+
+          {/* Reader Typography Scale */}
+          <div
+            className="hidden sm:inline-flex items-center border border-stone-800/90 rounded-xs bg-[#0d0b09] overflow-hidden"
+            role="group"
+            aria-label="Reading text size"
+          >
+            {([
+              { id: 'compact', label: 'A−', title: 'Compact reading type' },
+              { id: 'standard', label: 'A', title: 'Standard reading type' },
+              { id: 'large', label: 'A+', title: 'Comfortable reading type' },
+            ] as const).map((opt, idx) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => cycleReaderScale(opt.id)}
+                title={opt.title}
+                aria-pressed={readerScale === opt.id}
+                className={`px-1.5 py-0.5 text-[10px] font-mono transition-colors cursor-pointer ${
+                  idx > 0 ? 'border-l border-stone-800/90' : ''
+                } ${
+                  readerScale === opt.id
+                    ? 'bg-[#1a1510] text-amber-200 font-semibold'
+                    : 'text-stone-500 hover:text-stone-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleCopyPermalink}
+            title="Copy direct link to this folio"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs border border-stone-800/90 bg-[#0d0b09] hover:border-amber-500/45 text-[10px] text-stone-400 hover:text-amber-200 transition-colors cursor-pointer"
+          >
+            {copiedAction === 'link' ? (
+              <>
+                <Check className="w-3 h-3 text-amber-300" />
+                <span className="text-amber-200">Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3 h-3" />
+                <span className="hidden md:inline">Link</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyWikilink}
+            title={`Copy Obsidian wikilink [[${entry.id}|${entry.title}]]`}
+            className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs border border-stone-800/90 bg-[#0d0b09] hover:border-amber-500/45 text-[10px] text-stone-400 hover:text-amber-200 transition-colors cursor-pointer"
+          >
+            {copiedAction === 'wiki' ? (
+              <>
+                <Check className="w-3 h-3 text-amber-300" />
+                <span className="text-amber-200">Wiki</span>
+              </>
+            ) : (
+              <>
+                <Braces className="w-3 h-3" />
+                <span className="hidden lg:inline">Wiki</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            title="Print this folio"
+            aria-label="Print this folio"
+            className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xs border border-stone-800/90 bg-[#0d0b09] hover:border-amber-500/45 text-[10px] text-stone-400 hover:text-amber-200 transition-colors cursor-pointer"
+          >
+            <Printer className="w-3 h-3" />
+          </button>
         </div>
       </nav>
 
@@ -615,8 +774,8 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           : 'border border-stone-800/85'
       }`}>
         {/* Campaign Realm Index Frontispiece Plate */}
-        {realmIndexPlate && (
-          <figure className="-mx-6 -mt-6 md:-mx-10 md:-mt-10 mb-6 relative h-52 sm:h-64 overflow-hidden bg-stone-950 border-b border-stone-800/80">
+        {realmIndexPlate ? (
+          <figure className="-mx-6 -mt-6 md:-mx-10 md:-mt-10 mb-6 relative h-52 sm:h-64 overflow-hidden bg-stone-950 border-b border-stone-800/80 print:hidden">
             <img
               src={realmIndexPlate.src}
               alt={realmIndexPlate.alt}
@@ -629,6 +788,41 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
             />
             <figcaption className="absolute bottom-3 right-5 font-serif italic text-xs text-stone-300/90">
               {realmIndexPlate.caption}
+            </figcaption>
+          </figure>
+        ) : !isDeity && !isSpell && !isItem && !isMonster && !isHome && (
+          <figure
+            className={`-mx-6 -mt-6 md:-mx-10 md:-mt-10 mb-5 relative h-28 sm:h-36 overflow-hidden border-b border-stone-800/80 print:hidden ${entryAtmosphere.fallbackBgClass}`}
+          >
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 ${entryAtmosphere.flipped ? '-scale-x-100' : ''}`}
+            >
+              <img
+                key={entryAtmosphere.plate.src}
+                src={entryAtmosphere.plate.src}
+                alt=""
+                referrerPolicy="no-referrer"
+                onError={e => e.currentTarget.classList.add('hidden')}
+                className={`w-full h-full object-cover ${entryAtmosphere.heroPos} opacity-[0.62]`}
+              />
+            </div>
+            <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${entryAtmosphere.washClass}`} />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0e0c0a]/85 via-[#0e0c0a]/30 to-[#0e0c0a]/75"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#12100e] via-[#12100e]/20 to-[#090807]/45"
+            />
+            <figcaption className="absolute bottom-2.5 inset-x-6 md:inset-x-10 flex items-baseline justify-between gap-4 text-[11px]">
+              <span className={`font-mono uppercase tracking-[0.16em] text-[10px] ${entryAtmosphere.accentTextClass}`}>
+                {entryAtmosphere.disciplineLabel}
+              </span>
+              <span className="font-serif italic text-stone-300/80 truncate hidden sm:inline">
+                {entryAtmosphere.plate.caption}
+              </span>
             </figcaption>
           </figure>
         )}
@@ -1079,30 +1273,51 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
           {/* Class Option Planning Metadata Strip */}
           {isClassOption && (
-            <div className="mt-3.5 px-3.5 py-2.5 rounded-sm bg-stone-950/70 border border-stone-800 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-stone-300">
+            <div className="mt-3.5 px-3.5 py-2.5 rounded-sm bg-[#0d0b09] border border-stone-800 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-stone-300">
               {entry.subcategory && (
                 <button
                   onClick={() => onNavigate(`character-options/class-options/${entry.subcategory}/index`)}
-                  className="text-amber-400 hover:text-amber-200 font-semibold capitalize transition-colors cursor-pointer"
+                  className="text-amber-300 hover:text-amber-200 font-medium capitalize transition-colors cursor-pointer"
                 >
                   {entry.subcategory.replace(/-/g, ' ')}
                 </button>
               )}
+              {optionOrderScope && (
+                <>
+                  <span className="text-stone-600" aria-hidden="true">·</span>
+                  {(() => {
+                    const orderEntry = entry.parentClass
+                      ? getEntryById(`character-options/subclasses/${entry.parentClass}/${optionOrderScope}`)
+                      : undefined;
+                    return orderEntry ? (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(orderEntry.id)}
+                        className="text-cyan-300 hover:text-cyan-200 underline decoration-cyan-400/35 underline-offset-3 transition-colors cursor-pointer"
+                      >
+                        {optionOrderScope} Exclusive
+                      </button>
+                    ) : (
+                      <span className="text-cyan-300">{optionOrderScope} Exclusive</span>
+                    );
+                  })()}
+                </>
+              )}
               {typeof entry.min_level === 'number' && (
                 <>
-                  {entry.subcategory && <span className="text-stone-400" aria-hidden="true">·</span>}
-                  <span className="font-mono tabular-nums font-semibold text-amber-300">
+                  {(entry.subcategory || optionOrderScope) && <span className="text-stone-600" aria-hidden="true">·</span>}
+                  <span className="font-mono tabular-nums font-medium text-amber-300">
                     Minimum Level {entry.min_level}
                   </span>
                 </>
               )}
               {entry.degree && (
                 <>
-                  <span className="text-stone-400" aria-hidden="true">·</span>
+                  <span className="text-stone-600" aria-hidden="true">·</span>
                   <span className="text-stone-200 font-medium">{entry.degree}</span>
                 </>
               )}
-              <span className="text-stone-400" aria-hidden="true">·</span>
+              <span className="text-stone-600" aria-hidden="true">·</span>
               <span className="text-stone-400">
                 Prerequisite: <span className="text-stone-200">{entry.prerequisite || 'None'}</span>
               </span>
@@ -1385,48 +1600,113 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           );
         })()}
 
-        {/* Dedicated Magic Item Quick Card */}
-        {entry.category === 'items' && !entry.id.endsWith('/index') && (
-          <div className="bg-stone-950/90 border border-amber-900/50 rounded-sm p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-900/30 pb-3">
-              <div className="flex items-center gap-2.5">
-                <DragonShield className="w-5 h-5 text-amber-400" />
-                <div className="font-fantasy text-lg font-bold text-amber-200 tracking-wide">
-                  {entry.item_type || entry.subcategory || 'Magic Item'}
+        {/* Dedicated Archival Relic Dossier Plate */}
+        {isItem && (() => {
+          const itemCategoryLabel = entry.item_type || entry.subcategory || 'Wondrous Relic';
+          const isReliquaryTier =
+            entry.attunement ||
+            ['artifact', 'legendary', 'very rare'].includes((entry.rarity || '').toLowerCase());
+          const plate = isReliquaryTier ? ARCHIVAL_PLATES.grimoireReliquary : entryAtmosphere.plate;
+
+          return (
+            <div className="rounded-sm border border-stone-800/90 bg-[#100e0c] overflow-hidden">
+              <div className={`relative overflow-hidden border-b border-stone-800/80 ${entryAtmosphere.fallbackBgClass}`}>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                  <img
+                    src={plate.src}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={e => e.currentTarget.classList.add('hidden')}
+                    className={`w-full h-full object-cover ${entryAtmosphere.heroPos} opacity-[0.55]`}
+                  />
+                </div>
+                <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${entryAtmosphere.washClass}`} />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0e0c0a]/95 via-[#0e0c0a]/75 to-[#0e0c0a]/30"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#100e0c] via-transparent to-[#0b0908]/45"
+                />
+
+                <div className="relative z-10 px-5 sm:px-6 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xs border border-amber-500/40 bg-[#0b0908]/85 flex items-center justify-center shrink-0">
+                      <DragonShield className="w-5 h-5 text-amber-300" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-fantasy text-lg sm:text-xl font-medium text-stone-100 leading-tight">
+                        {itemCategoryLabel}
+                      </div>
+                      <div className="text-xs font-serif italic text-stone-300/85 mt-0.5 flex flex-wrap items-center gap-x-2">
+                        <span>{plate.caption}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {rarityBadge && entry.rarity && (
+                      <span
+                        className={`font-sans tracking-wider text-[10px] uppercase font-semibold px-2.5 py-1 rounded-xs border ${rarityBadge.bg} ${rarityBadge.text} ${rarityBadge.border}`}
+                      >
+                        {entry.rarity}
+                      </span>
+                    )}
+                    {entry.attunement && (
+                      <span className="font-sans tracking-wider text-[10px] uppercase font-medium px-2.5 py-1 rounded-xs border border-violet-700/60 bg-violet-950/55 text-violet-200">
+                        Attunement
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {rarityBadge && (
-                  <span className={`font-sans tracking-wider text-[10px] uppercase font-bold px-2.5 py-0.5 rounded border ${rarityBadge.bg} ${rarityBadge.text} ${rarityBadge.border}`}>
-                    {entry.rarity}
-                  </span>
+
+              <dl className={`grid grid-cols-2 ${entry.frontmatter?.weight ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-px bg-stone-800/75 text-xs font-sans`}>
+                <div className="bg-[#120f0c] px-4 py-2.5 space-y-0.5">
+                  <dt className="font-serif italic text-[12px] text-stone-400">Classification</dt>
+                  <dd className="text-stone-100 font-medium">{entry.subcategory || entry.item_type || 'Relic'}</dd>
+                </div>
+                <div className="bg-[#120f0c] px-4 py-2.5 space-y-0.5">
+                  <dt className="font-serif italic text-[12px] text-stone-400">Attunement</dt>
+                  <dd className={entry.attunement ? 'text-violet-200 font-medium' : 'text-stone-300'}>
+                    {entry.attunement ? 'Required' : 'None'}
+                  </dd>
+                </div>
+                <div className="bg-[#120f0c] px-4 py-2.5 space-y-0.5">
+                  <dt className="font-serif italic text-[12px] text-stone-400">Provenance</dt>
+                  <dd className="text-stone-200 truncate">{entry.source || sourceBadge.label}</dd>
+                </div>
+                {entry.frontmatter?.weight && (
+                  <div className="bg-[#120f0c] px-4 py-2.5 space-y-0.5">
+                    <dt className="font-serif italic text-[12px] text-stone-400">Weight</dt>
+                    <dd className="text-stone-200 font-mono tabular-nums">{entry.frontmatter.weight}</dd>
+                  </div>
                 )}
-                {entry.attunement && (
-                  <span className="font-sans tracking-wider text-[10px] uppercase font-medium px-2.5 py-0.5 rounded-xs border border-violet-700/60 bg-violet-950/45 text-violet-300">
-                    Attunement Required
-                  </span>
+              </dl>
+
+              <div className="px-4 py-2 bg-[#0c0a08] border-t border-stone-800/75 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans print:hidden">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('items')}
+                  className="inline-flex items-center gap-1 text-amber-300/85 hover:text-amber-200 transition-colors cursor-pointer"
+                >
+                  <span>Browse full Armory &amp; Relics</span>
+                  <ArrowUpRight className="w-3 h-3" />
+                </button>
+                {entry.subcategory && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(`items/${entry.subcategory}/index`)}
+                    className="text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
+                  >
+                    All {entry.subcategory} →
+                  </button>
                 )}
               </div>
             </div>
-
-            <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-sans">
-              <div className="bg-stone-900/60 p-2.5 rounded-xs border border-stone-800">
-                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Category</dt>
-                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{entry.subcategory || entry.item_type || 'Item'}</dd>
-              </div>
-              <div className="bg-stone-900/60 p-2.5 rounded-xs border border-stone-800">
-                <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Source</dt>
-                <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{entry.source || 'SRD 5.1'}</dd>
-              </div>
-              {entry.frontmatter?.weight && (
-                <div className="bg-stone-900/60 p-2.5 rounded-xs border border-stone-800">
-                  <dt className="text-amber-400 uppercase tracking-wider font-bold text-[10px]">Weight</dt>
-                  <dd className="text-stone-200 font-sans font-medium text-xs mt-0.5">{entry.frontmatter.weight}</dd>
-                </div>
-              )}
-            </dl>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Dedicated Race Heritage Card */}
         {isRace && (() => {
@@ -2026,11 +2306,22 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                 currentEntryId={entry.id}
                 onNavigate={onNavigate}
                 suppressLeadingH1={!isHome}
+                dropCap={
+                  !entry.id.endsWith('/index') &&
+                  (entry.category === 'campaigns' ||
+                    entry.category === 'guide' ||
+                    entry.category === 'rules' ||
+                    isDeity)
+                }
+                textScale={readerScale}
               />
             )}
 
-            {/* If this is the spells index page or a level index page */}
-            {entry.category === 'spells' && entry.id.endsWith('/index') && entry.id !== 'index' && (
+            {/* Fallback SpellCatalogue only when spell index markdown does not already embed spells.base */}
+            {entry.category === 'spells' &&
+              entry.id.endsWith('/index') &&
+              entry.id !== 'index' &&
+              !markdownContentForBody.includes('spells.base') && (
               <div className="mt-8 pt-6 border-t border-stone-800">
                 <SpellCatalogue
                   initialClass="All Spells"
@@ -2096,65 +2387,75 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
               </div>
             )}
 
-            {/* Rich Codex Cross-References / Where is this referenced? */}
-            {entry.incomingLinks && entry.incomingLinks.length > 0 && (() => {
-              const MAX_INLINE_BACKLINKS = 18;
-              const isCapped = entry.incomingLinks.length > 24;
-              const displayedLinks = isCapped ? entry.incomingLinks.slice(0, MAX_INLINE_BACKLINKS) : entry.incomingLinks;
+            {/* Rich Codex Cross-References with Contextual Citation Excerpts */}
+            {enrichedBacklinks.length > 0 && (() => {
+              const MAX_INLINE_BACKLINKS = 12;
+              const isCapped = enrichedBacklinks.length > 16;
+              const displayedLinks = isCapped
+                ? enrichedBacklinks.slice(0, MAX_INLINE_BACKLINKS)
+                : enrichedBacklinks;
 
               return (
-                <div className="mt-8 pt-6 border-t border-stone-800/80 space-y-3 font-sans">
+                <div className="mt-8 pt-6 border-t border-stone-800/80 space-y-3 font-sans print:hidden">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs uppercase tracking-widest font-bold text-amber-400">
-                      <Network className="w-4 h-4 text-amber-500" />
-                      <span>Codex Cross-References · Referenced By (<span className="font-mono tabular-nums">{entry.incomingLinks.length}</span>)</span>
+                    <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] font-medium text-amber-300/90">
+                      <Network className="w-3.5 h-3.5 text-amber-400" />
+                      <span>
+                        Referenced By (<span className="font-mono tabular-nums">{enrichedBacklinks.length}</span>)
+                      </span>
                     </div>
                     {isCapped ? (
                       <button
                         type="button"
-                        onClick={() => setActiveTab('backlinks')}
-                        className="text-xs font-sans font-medium text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                        onClick={() => {
+                          setActiveTab('backlinks');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="text-xs font-sans font-medium text-amber-300 hover:text-amber-200 flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        <span>View all {entry.incomingLinks.length} references in Backlinks tab</span>
+                        <span>Explore all {enrichedBacklinks.length} citations</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
                     ) : (
-                      <span className="text-[10px] text-stone-400 font-sans">Inbound graph edges</span>
+                      <span className="text-[11px] font-serif italic text-stone-500">
+                        Contextual inbound citations
+                      </span>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {displayedLinks.map(linkId => {
-                      const linked = getEntryById(linkId);
-                      const title = linked?.title || linkId.split('/').pop()?.replace(/-/g, ' ');
-                      const cat = linked?.category || 'entry';
-                      const isStrahdLink = linkId.includes('strahd') || linked?.campaign_id === 'curse-of-strahd';
-
-                      return (
-                        <button
-                          key={linkId}
-                          onClick={() => onNavigate(linkId)}
-                          className={`p-3 rounded-sm border text-left transition-all flex items-center justify-between group cursor-pointer ${
-                            isStrahdLink
-                              ? 'bg-stone-950/80 border-rose-950 hover:border-rose-700/60 hover:bg-rose-950/30'
-                              : 'bg-stone-900/60 border-stone-800 hover:border-amber-600/60 hover:bg-stone-900'
-                          }`}
-                        >
-                          <div className="truncate pr-2">
-                            <div className="font-semibold text-xs text-stone-200 group-hover:text-amber-300 transition-colors truncate">
-                              {title}
-                            </div>
-                            <div className="text-[10px] text-stone-400 capitalize flex items-center gap-1.5 mt-0.5 font-sans">
-                              <span>{cat}</span>
-                              {linked?.parentClass && (
-                                <span className="text-amber-400/80 font-sans">· {linked.parentClass}</span>
-                              )}
-                            </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-stone-800/75 border border-stone-800/90">
+                    {displayedLinks.map(({ linkId, linked, title, category, isStrahdLink, snippet }) => (
+                      <button
+                        key={linkId}
+                        type="button"
+                        onClick={() => onNavigate(linkId)}
+                        className={`p-3.5 text-left transition-colors flex flex-col justify-between gap-1.5 group cursor-pointer ${
+                          isStrahdLink
+                            ? 'bg-[#120c0d] hover:bg-[#1a1012]'
+                            : 'bg-[#0f0d0b] hover:bg-[#171310]'
+                        }`}
+                      >
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="font-medium text-[13px] text-stone-100 group-hover:text-amber-200 transition-colors truncate">
+                            {title}
                           </div>
-                          <ChevronRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-transform group-hover:translate-x-0.5 shrink-0" />
-                        </button>
-                      );
-                    })}
+                          <span className="text-[10px] font-mono text-stone-500 capitalize shrink-0">
+                            {linked?.parentClass ? `${linked.parentClass}` : category.replace(/-/g, ' ')}
+                          </span>
+                        </div>
+                        {snippet && (
+                          <p className="text-[11.5px] font-serif text-stone-400 leading-snug line-clamp-2">
+                            {snippet.before}
+                            {snippet.match && (
+                              <mark className="bg-amber-500/15 text-amber-200 px-0.5 rounded-xs not-italic">
+                                {snippet.match}
+                              </mark>
+                            )}
+                            {snippet.after}
+                          </p>
+                        )}
+                      </button>
+                    ))}
                   </div>
                 </div>
               );
@@ -2373,7 +2674,7 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                         </button>
                         <button
                           type="button"
-                          onClick={() => onNavigate(`builder?subclass=${sub.id}`)}
+                          onClick={() => onNavigate(`builder?subclass=${encodeURIComponent(sub.id)}`)}
                           className="py-2 px-3 rounded-xs bg-stone-900 hover:bg-stone-800 text-stone-200 border border-stone-800 hover:border-amber-500/40 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
                         >
                           {`Adopt ${classTerm.singular}`}
@@ -2659,35 +2960,215 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           );
         })()}
 
-        {/* Tab 4: Backlinks Tab */}
-        {effectiveTab === 'backlinks' && entry.incomingLinks && (
-          <div className="space-y-3">
-            <div className="text-xs text-stone-400">
-              Pages and resources in the archive that cite or reference {entry.title}.
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {entry.incomingLinks.map(linkId => {
-                const linked = getEntryById(linkId);
-                return (
+        {/* Tab 4: Contextual Backlinks Explorer (reachable and reversible on ALL folios, fixing non-class dead-end) */}
+        {effectiveTab === 'backlinks' && enrichedBacklinks.length > 0 && (() => {
+          const filteredBacklinks = enrichedBacklinks.filter(item => {
+            if (backlinkCategory !== 'all' && item.category !== backlinkCategory) return false;
+            if (backlinkSearch.trim()) {
+              const q = backlinkSearch.toLowerCase().trim();
+              const snippetText = item.snippet
+                ? `${item.snippet.before}${item.snippet.match}${item.snippet.after}`.toLowerCase()
+                : '';
+              return (
+                item.title.toLowerCase().includes(q) ||
+                item.category.toLowerCase().includes(q) ||
+                (item.linked?.parentClass || '').toLowerCase().includes(q) ||
+                snippetText.includes(q)
+              );
+            }
+            return true;
+          });
+
+          const hasTabBar = isClass || (isSubclass && classSpells.length > 0);
+
+          return (
+            <div className="space-y-4 font-sans">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-stone-800/85">
+                <div className="flex items-center gap-3">
+                  {!hasTabBar && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('content')}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xs border border-amber-500/45 bg-[#1a1510] hover:border-amber-400 text-xs font-medium text-amber-200 transition-colors cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Return to Folio</span>
+                    </button>
+                  )}
+                  <div className="text-xs text-stone-300">
+                    <span className="font-mono tabular-nums text-amber-300">{filteredBacklinks.length}</span>
+                    {filteredBacklinks.length !== enrichedBacklinks.length && (
+                      <span className="text-stone-500"> / {enrichedBacklinks.length}</span>
+                    )}{' '}
+                    folios citing <span className="font-medium text-stone-100">{entry.title}</span>
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={backlinkSearch}
+                    onChange={e => setBacklinkSearch(e.target.value)}
+                    placeholder="Filter citations..."
+                    className="bg-[#0b0908] border border-stone-800 focus:border-amber-500/60 rounded-xs pl-8 pr-6 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:outline-none w-48 sm:w-56"
+                  />
+                  {backlinkSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setBacklinkSearch('')}
+                      aria-label="Clear citation search"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-200 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {backlinkCategories.length > 1 && (
+                <div className="flex flex-wrap gap-px bg-stone-800/80 border border-stone-800/90">
                   <button
-                    key={linkId}
-                    onClick={() => onNavigate(linkId)}
-                    className="p-3 rounded-sm bg-stone-950 border border-stone-800 hover:border-amber-500/40 text-left transition-colors flex items-center justify-between cursor-pointer"
+                    type="button"
+                    onClick={() => setBacklinkCategory('all')}
+                    className={`px-2.5 py-1.5 text-[11px] transition-colors cursor-pointer flex items-center gap-1.5 ${
+                      backlinkCategory === 'all'
+                        ? 'bg-[#1a1510] text-amber-200 font-medium'
+                        : 'bg-[#0b0908] text-stone-400 hover:text-stone-200 hover:bg-[#13100d]'
+                    }`}
                   >
-                    <div>
-                      <div className="font-medium text-stone-200 text-xs">
-                        {linked?.title || linkId.split('/').pop()}
-                      </div>
-                      <div className="text-[10px] text-stone-400 capitalize">
-                        {linked?.category || 'entry'}
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-stone-400" />
+                    <span>All</span>
+                    <span className="font-mono tabular-nums text-[10px] opacity-75">{enrichedBacklinks.length}</span>
                   </button>
-                );
-              })}
+                  {backlinkCategories.map(([cat, count]) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setBacklinkCategory(cat)}
+                      className={`px-2.5 py-1.5 text-[11px] capitalize transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        backlinkCategory === cat
+                          ? 'bg-[#1a1510] text-amber-200 font-medium'
+                          : 'bg-[#0b0908] text-stone-400 hover:text-stone-200 hover:bg-[#13100d]'
+                      }`}
+                    >
+                      <span>{cat.replace(/-/g, ' ')}</span>
+                      <span className="font-mono tabular-nums text-[10px] opacity-75">{count}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {filteredBacklinks.length === 0 ? (
+                <div className="py-10 text-center text-xs font-serif italic text-stone-400 border border-stone-800/80 bg-[#0d0b09]">
+                  No citing folios match that filter.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-stone-800/75 border border-stone-800/90">
+                  {filteredBacklinks.map(({ linkId, linked, title, category, isStrahdLink, snippet }) => (
+                    <button
+                      key={linkId}
+                      type="button"
+                      onClick={() => onNavigate(linkId)}
+                      className={`p-3.5 text-left transition-colors flex flex-col justify-between gap-1.5 group cursor-pointer ${
+                        isStrahdLink
+                          ? 'bg-[#120c0d] hover:bg-[#1a1012]'
+                          : 'bg-[#0f0d0b] hover:bg-[#171310]'
+                      }`}
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-medium text-[13px] text-stone-100 group-hover:text-amber-200 transition-colors truncate">
+                          {title}
+                        </span>
+                        <span className="text-[10px] font-mono text-stone-500 capitalize shrink-0">
+                          {linked?.parentClass ? `${linked.parentClass} · ` : ''}
+                          {category.replace(/-/g, ' ')}
+                        </span>
+                      </div>
+                      {snippet && (
+                        <p className="text-[11.5px] font-serif text-stone-400 leading-snug line-clamp-2">
+                          {snippet.before}
+                          {snippet.match && (
+                            <mark className="bg-amber-500/15 text-amber-200 px-0.5 rounded-xs not-italic">
+                              {snippet.match}
+                            </mark>
+                          )}
+                          {snippet.after}
+                        </p>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
+          );
+        })()}
+
+        {/* Sequential Book-Style Chapter Pager ([ / ] keyboard shortcuts) */}
+        {siblingFolios && effectiveTab === 'content' && (
+          <nav
+            aria-label="Chapter pagination"
+            className="-mx-6 -mb-6 md:-mx-10 md:-mb-10 mt-8 border-t border-stone-800/90 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-px bg-stone-800/80 font-sans print:hidden"
+          >
+            {siblingFolios.prev ? (
+              <button
+                type="button"
+                onClick={() => onNavigate(siblingFolios.prev!.id)}
+                className="bg-[#0e0c0a] hover:bg-[#161310] px-5 py-3.5 text-left transition-colors group cursor-pointer min-w-0"
+              >
+                <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] text-stone-500 group-hover:text-amber-300/85">
+                  <ChevronLeft className="w-3 h-3" />
+                  <span>Previous</span>
+                  <kbd className="hidden lg:inline ml-1 px-1 py-px rounded-xs border border-stone-800 bg-[#090807] text-[9px] text-stone-500">
+                    [
+                  </kbd>
+                </div>
+                <div className="font-fantasy text-sm font-medium text-stone-200 group-hover:text-amber-200 truncate mt-0.5">
+                  {siblingFolios.prev.title}
+                </div>
+              </button>
+            ) : (
+              <div className="bg-[#0b0908] px-5 py-3.5 hidden sm:flex items-center text-[11px] font-serif italic text-stone-600">
+                Opening folio
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onNavigate(siblingFolios.indexRoute)}
+              title={`Browse ${siblingFolios.chapterLabel}`}
+              className="bg-[#0c0a08] hover:bg-[#15120f] px-4 py-2.5 sm:py-3.5 flex flex-col items-center justify-center text-center transition-colors cursor-pointer"
+            >
+              <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-amber-300/80 whitespace-nowrap">
+                {siblingFolios.chapterLabel}
+              </span>
+              <span className="text-[10px] font-mono tabular-nums text-stone-500 mt-0.5">
+                {siblingFolios.index} / {siblingFolios.total}
+              </span>
+            </button>
+
+            {siblingFolios.next ? (
+              <button
+                type="button"
+                onClick={() => onNavigate(siblingFolios.next!.id)}
+                className="bg-[#0e0c0a] hover:bg-[#161310] px-5 py-3.5 text-right transition-colors group cursor-pointer min-w-0"
+              >
+                <div className="flex items-center justify-end gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] text-stone-500 group-hover:text-amber-300/85">
+                  <kbd className="hidden lg:inline mr-1 px-1 py-px rounded-xs border border-stone-800 bg-[#090807] text-[9px] text-stone-500">
+                    ]
+                  </kbd>
+                  <span>Next</span>
+                  <ChevronRight className="w-3 h-3" />
+                </div>
+                <div className="font-fantasy text-sm font-medium text-stone-200 group-hover:text-amber-200 truncate mt-0.5">
+                  {siblingFolios.next.title}
+                </div>
+              </button>
+            ) : (
+              <div className="bg-[#0b0908] px-5 py-3.5 hidden sm:flex items-center justify-end text-[11px] font-serif italic text-stone-600">
+                Final folio
+              </div>
+            )}
+          </nav>
         )}
       </div>
       </div>

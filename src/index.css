@@ -164,4 +164,31 @@
     padding: 0 !important;
     background: #ffffff !important;
   }
+
+  .folio-sheet {
+    background-color: #ffffff !important;
+    box-shadow: none !important;
+    border-color: #d6d3d1 !important;
+    color: #1c1917 !important;
+  }
+
+  .folio-sheet h1,
+  .folio-sheet h2,
+  .folio-sheet h3,
+  .folio-sheet h4,
+  .folio-sheet strong {
+    color: #111827 !important;
+  }
+
+  .folio-sheet p,
+  .folio-sheet li,
+  .folio-sheet td,
+  .folio-sheet dd {
+    color: #1f2937 !important;
+  }
+
+  .folio-sheet a {
+    color: #78350f !important;
+    text-decoration-color: #b45309 !important;
+  }
 }

@@ -6,12 +6,15 @@ import { CharacterBuilder } from './components/CharacterBuilder';
 import { CampaignHub } from './components/CampaignHub';
 import { ItemCatalogue } from './components/ItemCatalogue';
 import { KnowledgeGraph } from './components/KnowledgeGraph';
-import { getEntryById, recordRecentEntryId } from './utils/archiveUtils';
+import { getEntryById, getSiblingFolios, recordRecentEntryId } from './utils/archiveUtils';
+import { togglePinEntry } from './utils/pinboardUtils';
 import { SpellCatalogue } from './components/SpellCatalogue';
 import { BestiaryCatalogue } from './components/BestiaryCatalogue';
 import { PantheonCatalogue } from './components/PantheonCatalogue';
 import { ChangelogModal } from './components/ChangelogModal';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
+import { SessionPrepModal } from './components/SessionPrepModal';
+import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { DiceProvider } from './components/DiceRoller';
 import { Search, Menu, PanelLeftOpen } from 'lucide-react';
 import { QuillScroll } from './components/GothicIcons';
@@ -126,6 +129,8 @@ export default function App() {
   });
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [sessionPrepOpen, setSessionPrepOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const toggleSidebarCollapsed = useCallback(() => {
     setSidebarCollapsed(prev => {
@@ -196,18 +201,6 @@ export default function App() {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  // Global Ctrl+K / Cmd+K keyboard shortcut
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCommandPaletteOpen(prev => !prev);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
   const navigate = useCallback((target: string) => {
     const cleanTarget = target.replace(/^#/, '');
     const parsed = parseHashRoute(cleanTarget);
@@ -235,6 +228,67 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, []);
+
+  // Global keyboard shortcuts (paused automatically while typing inside fields)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(prev => !prev);
+        return;
+      }
+
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const targetEl = e.target as HTMLElement | null;
+      const tag = targetEl?.tagName?.toLowerCase();
+      const isTyping =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        Boolean(targetEl?.isContentEditable);
+      if (isTyping) return;
+
+      const anyModalOpen = commandPaletteOpen || changelogOpen || sessionPrepOpen || shortcutsOpen;
+
+      if (e.key === '/' && !anyModalOpen) {
+        e.preventDefault();
+        setCommandPaletteOpen(true);
+      } else if (e.key === '?' && !commandPaletteOpen && !changelogOpen && !sessionPrepOpen) {
+        e.preventDefault();
+        setShortcutsOpen(prev => !prev);
+      } else if (e.key === '\\' && !anyModalOpen) {
+        e.preventDefault();
+        toggleSidebarCollapsed();
+      } else if (e.key === 'S' && e.shiftKey && !commandPaletteOpen && !changelogOpen && !shortcutsOpen) {
+        e.preventDefault();
+        setSessionPrepOpen(prev => !prev);
+      } else if (e.key.toLowerCase() === 'p' && !e.shiftKey && !anyModalOpen && view === 'reader' && entry && entry.id !== 'index') {
+        e.preventDefault();
+        togglePinEntry(entry.id);
+      } else if ((e.key === '[' || e.key === ']') && !anyModalOpen && view === 'reader' && entry && entry.id !== 'index') {
+        const siblings = getSiblingFolios(entry);
+        const targetSibling = e.key === '[' ? siblings?.prev : siblings?.next;
+        if (targetSibling) {
+          e.preventDefault();
+          navigate(targetSibling.id);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    commandPaletteOpen,
+    changelogOpen,
+    sessionPrepOpen,
+    shortcutsOpen,
+    toggleSidebarCollapsed,
+    view,
+    entry,
+    navigate,
+  ]);
+
+
 
   const handleSetView = useCallback((nextView: AppView) => {
     if (nextView === 'reader') {
@@ -344,6 +398,8 @@ export default function App() {
           onClose={() => setSidebarOpen(false)}
           onOpenChangelog={() => setChangelogOpen(true)}
           onOpenSearch={() => setCommandPaletteOpen(true)}
+          onOpenSessionPrep={() => setSessionPrepOpen(true)}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
           isDesktopCollapsed={sidebarCollapsed}
           onToggleDesktopCollapse={toggleSidebarCollapsed}
         />
@@ -388,6 +444,12 @@ export default function App() {
             <SpellCatalogue
               onSelectSpell={navigate}
               onAddToBuilder={(spellId) => navigate(`builder?spell=${encodeURIComponent(spellId)}`)}
+              initialClass={routeParams.class || 'All Spells'}
+              initialLevel={
+                routeParams.level !== undefined && routeParams.level !== '' && Number.isFinite(Number(routeParams.level))
+                  ? Number(routeParams.level)
+                  : 'all'
+              }
             />
           )}
           {(view === 'monsters' || view === 'companions') && (
@@ -444,6 +506,17 @@ export default function App() {
           isOpen={commandPaletteOpen}
           onClose={() => setCommandPaletteOpen(false)}
           onNavigate={navigate}
+        />
+
+        <SessionPrepModal
+          isOpen={sessionPrepOpen}
+          onClose={() => setSessionPrepOpen(false)}
+          onNavigate={navigate}
+        />
+
+        <KeyboardShortcutsModal
+          isOpen={shortcutsOpen}
+          onClose={() => setShortcutsOpen(false)}
         />
       </div>
     </DiceProvider>

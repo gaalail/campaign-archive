@@ -274,6 +274,19 @@ export const CharacterBuilder: React.FC<CharacterBuilderProps> = ({ onNavigateTo
         } else if (initialParams.classOption) {
           const opt = getEntryById(initialParams.classOption);
           if (opt) {
+            if (opt.parentClass) {
+              const parentCls = getEntryById(`character-options/classes/${opt.parentClass}`);
+              if (parentCls) {
+                dispatch({ type: 'SELECT_CLASS', payload: parentCls.id });
+              }
+            }
+            const fmParent = typeof opt.frontmatter?.parent_class === 'string' ? opt.frontmatter.parent_class.trim() : '';
+            if (fmParent && opt.parentClass && fmParent.toLowerCase() !== opt.parentClass.toLowerCase()) {
+              const orderSub = getEntryById(`character-options/subclasses/${opt.parentClass}/${fmParent}`);
+              if (orderSub) {
+                dispatch({ type: 'SELECT_SUBCLASS', payload: orderSub.id });
+              }
+            }
             dispatch({ type: 'ENSURE_CLASS_OPTION', payload: opt.id });
             dispatch({ type: 'SET_STEP', payload: 3 });
           }

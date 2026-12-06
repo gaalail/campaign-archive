@@ -46,26 +46,63 @@ export function extractMarkdownHeadings(content: string, suppressLeadingH1 = fal
   return headings;
 }
 
+const MarkdownEntryContext = React.createContext<string | undefined>(undefined);
+
 interface MarkdownViewProps {
   content: string;
   currentEntryId?: string;
   onNavigate: (entryId: string) => void;
   suppressLeadingH1?: boolean;
+  dropCap?: boolean;
+  textScale?: 'compact' | 'standard' | 'large';
 }
 
-export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, currentEntryId, onNavigate, suppressLeadingH1 = false }) => {
+export const MarkdownView: React.FC<MarkdownViewProps> = ({
+  content,
+  currentEntryId,
+  onNavigate,
+  suppressLeadingH1 = false,
+  dropCap = false,
+  textScale = 'standard',
+}) => {
   const elements = parseMarkdownBlocks(content);
   const renderedElements =
     suppressLeadingH1 && elements.length > 0 && elements[0].type === 'header' && elements[0].level === 1
       ? elements.slice(1)
       : elements;
 
+  const firstNarrativeIdx = dropCap
+    ? renderedElements.findIndex(
+        el =>
+          el.type === 'paragraph' &&
+          typeof el.rawText === 'string' &&
+          !el.rawText.includes('\n') &&
+          el.rawText.trim().length >= 90 &&
+          /^[A-Z]/.test(el.rawText.trim())
+      )
+    : -1;
+
+  const scaleClasses =
+    textScale === 'compact'
+      ? 'text-[13px] md:text-[14.5px] leading-[1.6] space-y-3'
+      : textScale === 'large'
+        ? 'text-[16px] md:text-[18px] leading-[1.82] space-y-5'
+        : 'text-sm md:text-base leading-relaxed space-y-4';
+
   return (
-    <div className="prose prose-invert max-w-none space-y-4 text-stone-300 leading-relaxed text-sm md:text-base">
-      {renderedElements.map((el, idx) => (
-        <BlockRenderer key={`${currentEntryId || 'doc'}-${idx}-${el.type}`} block={el} currentEntryId={currentEntryId} onNavigate={onNavigate} />
-      ))}
-    </div>
+    <MarkdownEntryContext.Provider value={currentEntryId}>
+      <div className={`prose prose-invert max-w-none text-stone-300 ${scaleClasses}`}>
+        {renderedElements.map((el, idx) => (
+          <BlockRenderer
+            key={`${currentEntryId || 'doc'}-${idx}-${el.type}`}
+            block={el}
+            currentEntryId={currentEntryId}
+            onNavigate={onNavigate}
+            applyDropCap={idx === firstNarrativeIdx}
+          />
+        ))}
+      </div>
+    </MarkdownEntryContext.Provider>
   );
 };
 
@@ -357,7 +394,12 @@ const HeadingAnchorButton: React.FC<{ slug: string; entryId?: string; label: str
   );
 };
 
-const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigate: (id: string) => void }> = ({ block, currentEntryId, onNavigate }) => {
+const BlockRenderer: React.FC<{
+  block: Block;
+  currentEntryId?: string;
+  onNavigate: (id: string) => void;
+  applyDropCap?: boolean;
+}> = ({ block, currentEntryId, onNavigate, applyDropCap = false }) => {
   const [isOpen, setIsOpen] = useState(!block.isFolded);
 
   useEffect(() => {
@@ -627,7 +669,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
   }
 
   return (
-    <p className="my-2 text-stone-300 leading-relaxed">
+    <p className={`my-2 text-stone-300 leading-relaxed ${applyDropCap ? 'folio-dropcap font-serif text-[1.06em]' : ''}`}>
       <InlineContent text={raw} onNavigate={onNavigate} />
     </p>
   );
@@ -637,11 +679,13 @@ export const InlineContent: React.FC<{
   text: string;
   onNavigate: (id: string) => void;
   rollContext?: string;
-}> = ({ text, onNavigate, rollContext }) => {
+  contextEntryId?: string;
+}> = ({ text, onNavigate, rollContext, contextEntryId }) => {
+  const inheritedEntryId = React.useContext(MarkdownEntryContext);
   if (!text) return null;
 
   // Split by markdown elements: wikilinks [[...]], markdown links [text](url), bold/italic
-  return <>{renderRichText(text, onNavigate, rollContext)}</>;
+  return <>{renderRichText(text, onNavigate, rollContext, contextEntryId ?? inheritedEntryId)}</>;
 };
 
 function expandSentinelsAndDice(
@@ -722,7 +766,12 @@ function renderFormattingWithSentinels(
   });
 }
 
-function renderRichText(text: string, onNavigate: (id: string) => void, rollContext?: string): React.ReactNode[] {
+function renderRichText(
+  text: string,
+  onNavigate: (id: string) => void,
+  rollContext?: string,
+  contextEntryId?: string
+): React.ReactNode[] {
   const codeTokens: string[] = [];
   const linkNodes: React.ReactNode[] = [];
 
@@ -767,7 +816,7 @@ function renderRichText(text: string, onNavigate: (id: string) => void, rollCont
           </a>
         );
       } else {
-        const resolved = resolveWikilink(target);
+        const resolved = resolveWikilink(target, contextEntryId);
         if (resolved) {
           const badge = getSourceBadgeInfo(resolved.source_type, resolved.source);
           const hashAnchor = target.includes('#') ? '#' + target.split('#')[1].trim() : '';
@@ -831,7 +880,7 @@ function renderRichText(text: string, onNavigate: (id: string) => void, rollCont
         );
       } else {
         const cleanTarget = url.replace(/^\.\//, '').replace(/\.md$/, '');
-        const resolved = resolveWikilink(cleanTarget);
+        const resolved = resolveWikilink(cleanTarget, contextEntryId);
         if (resolved) {
           node = (
             <a

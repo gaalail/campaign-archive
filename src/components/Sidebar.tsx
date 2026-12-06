@@ -58,6 +58,8 @@ interface SidebarProps {
   onClose: () => void;
   onOpenChangelog?: () => void;
   onOpenSearch?: () => void;
+  onOpenSessionPrep?: () => void;
+  onOpenShortcuts?: () => void;
   isDesktopCollapsed?: boolean;
   onToggleDesktopCollapse?: () => void;
 }
@@ -122,6 +124,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onClose,
   onOpenChangelog,
   onOpenSearch,
+  onOpenSessionPrep,
+  onOpenShortcuts,
   isDesktopCollapsed = false,
   onToggleDesktopCollapse
 }) => {
@@ -734,6 +738,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     )}
                   </span>
                 </button>
+                {onOpenSessionPrep && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenSessionPrep();
+                      onClose();
+                    }}
+                    title="Open Session Prep Desk workspace (Shift+S)"
+                    className="px-1.5 py-0.5 text-[10px] text-amber-300/80 hover:text-amber-200 transition-colors cursor-pointer"
+                  >
+                    Desk
+                  </button>
+                )}
                 {pinnedEntries.length > 0 && openSections.pinned && (
                   <button
                     type="button"
@@ -1385,9 +1402,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ) : (
             <span className="font-serif italic">Fifth Edition Codex</span>
           )}
-          <span className="text-stone-500 font-mono tabular-nums text-[10px]">
-            {archiveDb.stats.totalEntries.toLocaleString()} folios
-          </span>
+          <div className="flex items-center gap-2.5">
+            {onOpenShortcuts && (
+              <button
+                type="button"
+                onClick={onOpenShortcuts}
+                aria-label="Keyboard shortcuts"
+                title="Keyboard shortcuts (?)"
+                className="px-1.5 py-0.5 rounded-xs border border-stone-800 hover:border-amber-500/45 bg-[#120f0c] font-mono text-[10px] text-stone-400 hover:text-amber-200 transition-colors cursor-pointer"
+              >
+                ?
+              </button>
+            )}
+            <span className="text-stone-500 font-mono tabular-nums text-[10px]">
+              {archiveDb.stats.totalEntries.toLocaleString()} folios
+            </span>
+          </div>
         </div>
       </aside>
     </>

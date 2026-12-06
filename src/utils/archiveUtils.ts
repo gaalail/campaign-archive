@@ -25,22 +25,121 @@ for (const entry of archiveDb.entries) {
   }
 }
 
-// 2. Titles, Aliases, and Stems
-for (const entry of archiveDb.entries) {
+// Bucket all entries by normalized title / stem so ambiguous bare names
+// (e.g. "shield" spell vs Paladin subclass, "Crusader" Fighter subclass vs Cleric Sacred Calling)
+// can be disambiguated by priority and caller context.
+const candidatesByKey = new Map<string, ArchiveEntry[]>();
+
+function pushCandidate(key: string, entry: ArchiveEntry) {
+  if (!key) return;
+  const list = candidatesByKey.get(key);
+  if (!list) {
+    candidatesByKey.set(key, [entry]);
+  } else if (!list.some(existing => existing.id === entry.id)) {
+    list.push(entry);
+  }
+}
+
+const BARE_LINK_PRIORITY: Record<string, number> = {
+  classes: 10,
+  spells: 9,
+  subclasses: 8,
+  races: 7,
+  pantheons: 6,
+  campaigns: 6,
+  rules: 6,
+  items: 5,
+  monsters: 5,
+  feats: 4,
+  backgrounds: 4,
+  'fighting-styles': 3,
+  'class-options': 2,
+  templates: 2,
+  guide: 1,
+};
+
+function getBareLinkScore(entry: ArchiveEntry): number {
+  if (entry.id.endsWith('/index')) return 0;
+  return BARE_LINK_PRIORITY[entry.category] ?? 1;
+}
+
+function pickBestCandidate(
+  candidates: ArchiveEntry[] | undefined,
+  rawTarget: string,
+  contextEntryId?: string
+): ArchiveEntry | undefined {
+  if (!candidates || candidates.length === 0) return undefined;
+  if (candidates.length === 1) return candidates[0];
+
+  const isAllLowerSpellStyle = rawTarget === rawTarget.toLowerCase() && /[a-z]/.test(rawTarget);
+  const ctxEntry = contextEntryId ? entriesById.get(contextEntryId) : undefined;
+  const ctxLower = (contextEntryId || '').toLowerCase();
+
+  let best = candidates[0];
+  let bestScore = -1;
+
+  for (const cand of candidates) {
+    let score = getBareLinkScore(cand);
+
+    // Lowercase bare wikilinks (e.g. [[shield|shield]]) in 5e spell tables strongly indicate a spell
+    if (isAllLowerSpellStyle && cand.category === 'spells') {
+      score += 20;
+    }
+
+    // Same parent class / subclass folder context (e.g. [[Crusader]] inside Fighter/index)
+    if (ctxEntry?.parentClass && cand.parentClass?.toLowerCase() === ctxEntry.parentClass.toLowerCase()) {
+      score += 18;
+    } else if (ctxLower.includes('/subclasses/') && cand.category === 'subclasses') {
+      const ctxClassSlug = ctxLower.split('/subclasses/')[1]?.split('/')[0];
+      if (ctxClassSlug && cand.id.toLowerCase().includes(`/subclasses/${ctxClassSlug}/`)) {
+        score += 18;
+      }
+    }
+
+    // Same class-options pool context
+    if (ctxEntry?.category === 'class-options' && cand.category === 'class-options' && ctxEntry.subcategory === cand.subcategory) {
+      score += 16;
+    }
+
+    // Same campaign context
+    if (ctxEntry?.campaign_id && cand.campaign_id === ctxEntry.campaign_id) {
+      score += 4;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = cand;
+    }
+  }
+
+  return best;
+}
+
+// 2. Titles, Aliases, and Stems (sorted by canonical priority so bare lookups pick primary entries)
+const prioritizedEntries = [...archiveDb.entries].sort(
+  (a, b) => getBareLinkScore(b) - getBareLinkScore(a)
+);
+
+for (const entry of prioritizedEntries) {
   const normTitle = entry.title.toLowerCase().trim();
+  pushCandidate(normTitle, entry);
   if (!entriesByNormalizedTitle.has(normTitle)) {
     entriesByNormalizedTitle.set(normTitle, entry);
   }
 
   const titleSlug = normTitle.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  if (titleSlug && !entriesBySlug.has(titleSlug)) {
-    entriesBySlug.set(titleSlug, entry);
+  if (titleSlug) {
+    pushCandidate(titleSlug, entry);
+    if (!entriesBySlug.has(titleSlug)) {
+      entriesBySlug.set(titleSlug, entry);
+    }
   }
 
   // File stem (e.g. 'fireball' from 'spells/3rd-level/fireball.md')
   // CRITICAL: NEVER register 'index' from a subfolder as a stem!
   const baseFileName = entry.path.split('/').pop()?.replace(/\.md$/, '').toLowerCase().trim();
   if (baseFileName && baseFileName !== 'index') {
+    pushCandidate(baseFileName, entry);
     if (!entriesById.has(baseFileName)) {
       entriesById.set(baseFileName, entry);
     }
@@ -131,7 +230,7 @@ export function getEntryById(id: string): ArchiveEntry | undefined {
   );
 }
 
-export function resolveWikilink(linkText: string): ArchiveEntry | undefined {
+export function resolveWikilink(linkText: string, contextEntryId?: string): ArchiveEntry | undefined {
   if (!linkText) return undefined;
   const decoded = safeDecode(linkText);
   const rawTarget = decoded.split('|')[0].replace(/\\+$/, '').split('#')[0].split('?')[0].trim();
@@ -142,6 +241,22 @@ export function resolveWikilink(linkText: string): ArchiveEntry | undefined {
     return rootIndexEntry || entriesById.get('index');
   }
 
+  // Explicit path targets always resolve authoritatively by ID
+  if (clean.includes('/')) {
+    return (
+      entriesById.get(clean) ||
+      entriesById.get(lower) ||
+      entriesById.get(`${lower}/index`)
+    );
+  }
+
+  // Context-aware disambiguation for ambiguous bare names (e.g. [[Crusader]], [[shield]])
+  const slugified = lower.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const contextual =
+    pickBestCandidate(candidatesByKey.get(lower), clean, contextEntryId) ||
+    pickBestCandidate(candidatesByKey.get(slugified), clean, contextEntryId);
+  if (contextual) return contextual;
+
   return (
     entriesById.get(clean) ||
     entriesById.get(lower) ||
@@ -149,7 +264,7 @@ export function resolveWikilink(linkText: string): ArchiveEntry | undefined {
     entriesByNormalizedTitle.get(lower) ||
     entriesByNormalizedAlias.get(lower) ||
     entriesBySlug.get(lower) ||
-    entriesBySlug.get(lower.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) ||
+    entriesBySlug.get(slugified) ||
     entriesByNormalizedTitle.get(lower.replace(/-/g, ' '))
   );
 }
@@ -885,4 +1000,237 @@ export function clearRecentEntries(): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+/**
+ * Returns the specific subclass/order scope for a class option when `frontmatter.parent_class`
+ * carries a narrower scope than the flattened `entry.parentClass` (e.g. Paragon's
+ * Order of Reason, Order of Valor, and Order of the Voice Avatar Features).
+ */
+export function getOptionOrderScope(entry: ArchiveEntry): string | null {
+  const fmParent = typeof entry.frontmatter?.parent_class === 'string'
+    ? entry.frontmatter.parent_class.trim()
+    : '';
+  if (!fmParent) return null;
+  if (entry.parentClass && fmParent.toLowerCase() === entry.parentClass.toLowerCase()) {
+    return null;
+  }
+  return fmParent;
+}
+
+export interface SiblingFoliosResult {
+  prev: ArchiveEntry | null;
+  next: ArchiveEntry | null;
+  index: number;
+  total: number;
+  chapterLabel: string;
+  indexRoute: string;
+}
+
+/**
+ * Computes sequential book-style Previous / Next folio neighbors inside an entry's natural chapter.
+ */
+export function getSiblingFolios(entry: ArchiveEntry): SiblingFoliosResult | null {
+  if (!entry || entry.id === 'index' || entry.id === 'home' || entry.id.endsWith('/index')) {
+    return null;
+  }
+
+  let siblings: ArchiveEntry[] = [];
+  let chapterLabel = '';
+  let indexRoute = 'index';
+
+  if (entry.category === 'classes') {
+    siblings = archiveDb.entries
+      .filter(e => e.category === 'classes' && !e.id.endsWith('/index'))
+      .sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = 'Classes';
+    indexRoute = 'character-options/classes/index';
+  } else if (entry.category === 'subclasses' && entry.parentClass) {
+    const cls = entry.parentClass;
+    siblings = getSubclassesForClass(cls).sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = `${cls} ${getSubclassTerminology(cls).plural}`;
+    indexRoute = getSubclassIndexForClass(cls)?.id || `character-options/classes/${cls}`;
+  } else if (entry.category === 'races') {
+    siblings = getEntriesByCategory('races').sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = 'Races & Lineages';
+    indexRoute = 'character-options/races/index';
+  } else if (entry.category === 'backgrounds') {
+    siblings = getEntriesByCategory('backgrounds').sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = 'Backgrounds';
+    indexRoute = 'character-options/backgrounds/index';
+  } else if (entry.category === 'feats') {
+    siblings = getEntriesByCategory('feats').sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = 'Feats';
+    indexRoute = 'character-options/feats/index';
+  } else if (entry.category === 'fighting-styles') {
+    siblings = getEntriesByCategory('fighting-styles').sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = 'Fighting Styles';
+    indexRoute = 'character-options/fighting-styles/index';
+  } else if (entry.category === 'class-options' && entry.subcategory) {
+    const sub = entry.subcategory;
+    siblings = getEntriesByCategory('class-options', sub).sort((a, b) => {
+      const la = a.min_level ?? 99;
+      const lb = b.min_level ?? 99;
+      return la !== lb ? la - lb : a.title.localeCompare(b.title);
+    });
+    chapterLabel = CLASS_OPTION_POOL_META[sub]?.label || sub.replace(/-/g, ' ');
+    indexRoute = `character-options/class-options/${sub}/index`;
+  } else if (entry.category === 'spells') {
+    const lvl = typeof entry.level === 'number' ? entry.level : (Number(entry.frontmatter?.level) || 0);
+    siblings = archiveDb.entries
+      .filter(e => {
+        if (e.category !== 'spells' || e.id.endsWith('/index')) return false;
+        const el = typeof e.level === 'number' ? e.level : (Number(e.frontmatter?.level) || 0);
+        return el === lvl;
+      })
+      .sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = lvl === 0 ? 'Cantrips' : `${getSpellLevelLabel(lvl)} Spells`;
+    indexRoute = `spells?level=${lvl}`;
+  } else if (entry.category === 'items') {
+    const sub = entry.subcategory || entry.item_type || '';
+    siblings = archiveDb.entries
+      .filter(e => e.category === 'items' && !e.id.endsWith('/index') && (sub ? (e.subcategory || e.item_type) === sub : true))
+      .sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = sub ? `${sub} Relics` : 'Armory & Relics';
+    indexRoute = 'items';
+  } else if (entry.category === 'pantheons' || entry.entity_type === 'deity') {
+    const camp = entry.campaign_id || '';
+    const pantheon = entry.pantheon || '';
+    siblings = archiveDb.entries
+      .filter(e => (e.category === 'pantheons' || e.entity_type === 'deity') && !e.id.endsWith('/index') && (pantheon ? e.pantheon === pantheon : e.campaign_id === camp))
+      .sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = pantheon || (camp ? `${getCampaignDisplayName(camp)} Pantheon` : 'Pantheons');
+    indexRoute = camp ? `pantheons?campaign=${encodeURIComponent(camp)}` : 'pantheons';
+  } else if (entry.category === 'monsters') {
+    siblings = getEntriesByCategory('monsters').sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = 'Bestiary';
+    indexRoute = 'monsters';
+  } else if (entry.category === 'rules') {
+    siblings = getEntriesByCategory('rules').sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = 'Core Rules';
+    indexRoute = 'rules/index';
+  } else if (entry.category === 'campaigns' && entry.campaign_id) {
+    const camp = entry.campaign_id;
+    siblings = archiveDb.entries
+      .filter(e => e.category === 'campaigns' && e.campaign_id === camp && !e.id.endsWith('/index'))
+      .sort((a, b) => a.title.localeCompare(b.title));
+    chapterLabel = `${getCampaignDisplayName(camp)} Chronicles`;
+    indexRoute = `campaigns/${camp}/index`;
+  }
+
+  if (siblings.length < 2) return null;
+  const idx = siblings.findIndex(s => s.id === entry.id);
+  if (idx === -1) return null;
+
+  return {
+    prev: idx > 0 ? siblings[idx - 1] : null,
+    next: idx < siblings.length - 1 ? siblings[idx + 1] : null,
+    index: idx + 1,
+    total: siblings.length,
+    chapterLabel,
+    indexRoute,
+  };
+}
+
+export interface BacklinkSnippet {
+  before: string;
+  match: string;
+  after: string;
+}
+
+/**
+ * Extracts a short, plain-text contextual citation excerpt from `sourceEntry.body`
+ * showing the exact line where `targetEntry` is linked or mentioned.
+ */
+export function extractBacklinkSnippet(
+  sourceEntry: ArchiveEntry | undefined,
+  targetEntry: ArchiveEntry
+): BacklinkSnippet | null {
+  if (!sourceEntry?.body) return null;
+  const body = sourceEntry.body;
+  const targetTitle = targetEntry.title.trim();
+  const targetId = targetEntry.id.trim();
+  const targetFolder = targetId.endsWith('/index') ? targetId.replace(/\/index$/, '') : '';
+  const targetStem = targetId.split('/').pop() || '';
+  const targetSlug = targetTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  const lines = body.split('\n');
+  let bestLine = '';
+  let matchLabel = targetTitle;
+
+  const normalizeForCheck = (s: string) => s.toLowerCase().replace(/\\+$/, '').trim();
+  const targetChecks = new Set(
+    [targetId, targetFolder, targetTitle, targetStem !== 'index' ? targetStem : '', targetSlug]
+      .filter(Boolean)
+      .map(s => s.toLowerCase())
+  );
+
+  // First pass: look for an explicit [[wikilink]] line referencing targetEntry
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith('![[')) continue;
+    const wikiRx = /\[\[([^\]]+)\]\]/g;
+    let m: RegExpExecArray | null;
+    while ((m = wikiRx.exec(trimmed))) {
+      const parts = m[1].split('|');
+      const linkTarget = normalizeForCheck(parts[0].split('#')[0]);
+      if (targetChecks.has(linkTarget)) {
+        bestLine = trimmed;
+        matchLabel = (parts[1] || parts[0].split('/').pop() || targetTitle).replace(/\\+$/, '').trim();
+        break;
+      }
+    }
+    if (bestLine) break;
+  }
+
+  // Fallback pass: plain title mention
+  if (!bestLine && targetTitle.length >= 3) {
+    const lowerTitle = targetTitle.toLowerCase();
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('![[')) continue;
+      if (trimmed.toLowerCase().includes(lowerTitle)) {
+        bestLine = trimmed;
+        matchLabel = targetTitle;
+        break;
+      }
+    }
+  }
+
+  if (!bestLine) return null;
+
+  // Strip markdown formatting into clean readable prose
+  const cleaned = bestLine
+    .replace(/^[-*+>\s#|]+/, '')
+    .replace(/\[\[([^\]|]+)\\?\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, (_, inner: string) => inner.split('/').pop()?.replace(/\.md$/, '') || inner)
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_`~]/g, '')
+    .replace(/\s*\|\s*/g, ' · ')
+    .replace(/\s+/g, ' ')
+    .replace(/^\s*·\s*|\s*·\s*$/g, '')
+    .trim();
+
+  if (!cleaned || cleaned.toLowerCase() === targetTitle.toLowerCase()) return null;
+
+  const lowerCleaned = cleaned.toLowerCase();
+  const lowerMatch = matchLabel.toLowerCase();
+  const pos = lowerCleaned.indexOf(lowerMatch);
+  const MAX_LEN = 138;
+
+  if (pos === -1) {
+    return {
+      before: '',
+      match: '',
+      after: cleaned.length > MAX_LEN ? `${cleaned.slice(0, MAX_LEN - 1).trimEnd()}…` : cleaned,
+    };
+  }
+
+  const actualMatch = cleaned.slice(pos, pos + matchLabel.length);
+  const start = Math.max(0, pos - 46);
+  const end = Math.min(cleaned.length, pos + matchLabel.length + 76);
+  const before = (start > 0 ? '…' : '') + cleaned.slice(start, pos);
+  const after = cleaned.slice(pos + matchLabel.length, end) + (end < cleaned.length ? '…' : '');
+
+  return { before, match: actualMatch, after };
 }
