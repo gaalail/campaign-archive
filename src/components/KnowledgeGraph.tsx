@@ -1,8 +1,9 @@
 import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
-import { archiveDb, cleanFlavorText } from '../utils/archiveUtils';
+import { archiveDb, cleanFlavorText, getCampaignDisplayName, getSpellLevelLabel } from '../utils/archiveUtils';
+import { ARCHIVAL_PLATES } from '../utils/archivalPlates';
 import { readViewState, writeViewState } from '../utils/viewStateUtils';
 import { InlineContent } from './MarkdownView';
-import { GraphEdge, GraphNode } from '../types/archive';
+import { ArchiveEntry, GraphEdge, GraphNode } from '../types/archive';
 import {
   Search,
   ZoomIn,
@@ -11,16 +12,21 @@ import {
   ExternalLink,
   ArrowRight,
   ArrowLeft,
+  ChevronLeft,
   X,
   Maximize2,
+  Minimize2,
   SlidersHorizontal,
   Crosshair,
-  Network,
   GitBranch,
-  RefreshCw
+  RefreshCw,
+  Route,
+  Layers,
+  BookOpen
 } from 'lucide-react';
-import { HeraldicBanner } from './GothicIcons';
 import { DeitySymbolCrest } from './DeitySymbolCrest';
+import { DeityBackdropLayer, EngravedMotifSvg, resolveDeityAtmosphere } from './DeityBackdrop';
+import { resolveEntryAtmosphere } from './character-builder/builderAtmosphere';
 
 interface KnowledgeGraphProps {
   onSelectEntry: (id: string) => void;
@@ -28,6 +34,7 @@ interface KnowledgeGraphProps {
 }
 
 type EdgeType = NonNullable<GraphEdge['type']>;
+type NodeShape = 'circle' | 'hexagon' | 'lozenge' | 'diamond' | 'star';
 
 interface NormalizedEdge {
   source: string;
@@ -46,6 +53,7 @@ interface SimNode extends GraphNode {
   visibleDegree: number;
   mass: number;
   color: string;
+  shape: NodeShape;
 }
 
 interface LayerFilters {
@@ -63,7 +71,7 @@ interface ForceSettings {
   linkDistance: number;
   centerPull: number;
   showArrows: boolean;
-  labelDensity: number; // 0.5 (fewer labels) to 2.0 (more labels)
+  labelDensity: number;
 }
 
 interface KnowledgeGraphViewState {
@@ -79,53 +87,268 @@ interface KnowledgeGraphViewState {
   pan: { x: number; y: number };
 }
 
-const CATEGORY_COLORS: Record<string, string> = {
-  classes: '#f59e0b',
-  subclasses: '#fbbf24',
-  spells: '#a78bfa',
-  items: '#06b6d4',
-  campaigns: '#fb7185',
-  rules: '#38bdf8',
-  races: '#10b981',
-  backgrounds: '#f472b6',
-  feats: '#c084fc',
-  'fighting-styles': '#fb923c',
-  'class-options': '#eab308',
-  monsters: '#ef4444',
-  pantheons: '#fde047',
-  templates: '#94a3b8',
-  builder: '#2dd4bf',
-  guide: '#60a5fa'
+interface CategoryStyle {
+  label: string;
+  hex: string;
+  swatchClass: string;
+  textClass: string;
+  topAccentClass: string;
+  shape: NodeShape;
+  family: 'foundations' | 'sacred' | 'arcana' | 'lore';
+}
+
+// Curated museum mineral-ink palette paired with distinct node silhouettes (zero neon rainbow)
+const CATEGORY_STYLES: Record<string, CategoryStyle> = {
+  classes: {
+    label: 'Classes',
+    hex: '#e6b35a',
+    swatchClass: 'bg-[#e6b35a]',
+    textClass: 'text-amber-200',
+    topAccentClass: 'border-t-amber-400/75',
+    shape: 'hexagon',
+    family: 'foundations'
+  },
+  subclasses: {
+    label: 'Subclasses',
+    hex: '#d49a45',
+    swatchClass: 'bg-[#d49a45]',
+    textClass: 'text-amber-300/95',
+    topAccentClass: 'border-t-amber-500/65',
+    shape: 'circle',
+    family: 'foundations'
+  },
+  'class-options': {
+    label: 'Class Options',
+    hex: '#b8894a',
+    swatchClass: 'bg-[#b8894a]',
+    textClass: 'text-amber-200/80',
+    topAccentClass: 'border-t-amber-600/60',
+    shape: 'circle',
+    family: 'foundations'
+  },
+  'fighting-styles': {
+    label: 'Fighting Styles',
+    hex: '#c98355',
+    swatchClass: 'bg-[#c98355]',
+    textClass: 'text-amber-200/90',
+    topAccentClass: 'border-t-amber-500/60',
+    shape: 'circle',
+    family: 'foundations'
+  },
+  pantheons: {
+    label: 'Pantheons',
+    hex: '#f3d98b',
+    swatchClass: 'bg-[#f3d98b]',
+    textClass: 'text-amber-100',
+    topAccentClass: 'border-t-amber-300/80',
+    shape: 'star',
+    family: 'sacred'
+  },
+  campaigns: {
+    label: 'Campaigns',
+    hex: '#d9737f',
+    swatchClass: 'bg-[#d9737f]',
+    textClass: 'text-rose-200',
+    topAccentClass: 'border-t-rose-400/75',
+    shape: 'lozenge',
+    family: 'sacred'
+  },
+  monsters: {
+    label: 'Bestiary',
+    hex: '#c2555d',
+    swatchClass: 'bg-[#c2555d]',
+    textClass: 'text-rose-300',
+    topAccentClass: 'border-t-rose-500/75',
+    shape: 'diamond',
+    family: 'sacred'
+  },
+  spells: {
+    label: 'Spells',
+    hex: '#a58ad6',
+    swatchClass: 'bg-[#a58ad6]',
+    textClass: 'text-violet-200',
+    topAccentClass: 'border-t-violet-400/75',
+    shape: 'circle',
+    family: 'arcana'
+  },
+  feats: {
+    label: 'Feats',
+    hex: '#be92d4',
+    swatchClass: 'bg-[#be92d4]',
+    textClass: 'text-violet-200/90',
+    topAccentClass: 'border-t-violet-300/65',
+    shape: 'circle',
+    family: 'arcana'
+  },
+  items: {
+    label: 'Armory Items',
+    hex: '#60a8b0',
+    swatchClass: 'bg-[#60a8b0]',
+    textClass: 'text-cyan-200',
+    topAccentClass: 'border-t-cyan-400/70',
+    shape: 'circle',
+    family: 'lore'
+  },
+  races: {
+    label: 'Lineages',
+    hex: '#72b0a0',
+    swatchClass: 'bg-[#72b0a0]',
+    textClass: 'text-cyan-200/90',
+    topAccentClass: 'border-t-cyan-500/65',
+    shape: 'circle',
+    family: 'lore'
+  },
+  backgrounds: {
+    label: 'Backgrounds',
+    hex: '#bd989b',
+    swatchClass: 'bg-[#bd989b]',
+    textClass: 'text-rose-100/85',
+    topAccentClass: 'border-t-rose-300/55',
+    shape: 'circle',
+    family: 'lore'
+  },
+  rules: {
+    label: 'Rules',
+    hex: '#7ca2bd',
+    swatchClass: 'bg-[#7ca2bd]',
+    textClass: 'text-cyan-100/85',
+    topAccentClass: 'border-t-cyan-400/55',
+    shape: 'circle',
+    family: 'lore'
+  },
+  templates: {
+    label: 'Templates',
+    hex: '#a89f94',
+    swatchClass: 'bg-[#a89f94]',
+    textClass: 'text-stone-300',
+    topAccentClass: 'border-t-stone-500/70',
+    shape: 'circle',
+    family: 'lore'
+  },
+  builder: {
+    label: 'Builder',
+    hex: '#b5aa9c',
+    swatchClass: 'bg-[#b5aa9c]',
+    textClass: 'text-stone-200',
+    topAccentClass: 'border-t-stone-400/70',
+    shape: 'circle',
+    family: 'lore'
+  },
+  guide: {
+    label: 'Guide',
+    hex: '#9c9388',
+    swatchClass: 'bg-[#9c9388]',
+    textClass: 'text-stone-300',
+    topAccentClass: 'border-t-stone-500/70',
+    shape: 'circle',
+    family: 'lore'
+  }
 };
+
+const DEFAULT_CAT_STYLE: CategoryStyle = {
+  label: 'Archive',
+  hex: '#a89f94',
+  swatchClass: 'bg-[#a89f94]',
+  textClass: 'text-stone-300',
+  topAccentClass: 'border-t-amber-500/65',
+  shape: 'circle',
+  family: 'lore'
+};
+
+function getCatStyle(category: string): CategoryStyle {
+  return CATEGORY_STYLES[category] || DEFAULT_CAT_STYLE;
+}
 
 const CATEGORY_ORDER = [
   'classes',
   'subclasses',
   'class-options',
   'fighting-styles',
+  'pantheons',
+  'campaigns',
+  'monsters',
+  'spells',
   'feats',
+  'items',
   'races',
   'backgrounds',
-  'spells',
-  'items',
-  'monsters',
-  'campaigns',
-  'pantheons',
   'rules',
   'templates',
   'builder',
   'guide'
 ];
 
-const EDGE_TYPE_META: Record<EdgeType, { label: string; color: string; restFactor: number }> = {
-  subclass_of: { label: 'Subclass of', color: '#f59e0b', restFactor: 0.72 },
-  option_of: { label: 'Class option of', color: '#eab308', restFactor: 0.85 },
-  campaign_content: { label: 'Campaign realm', color: '#fb7185', restFactor: 0.95 },
-  domain_synergy: { label: 'Domain synergy', color: '#34d399', restFactor: 1.05 },
-  spell_list: { label: 'Spell list', color: '#a78bfa', restFactor: 1.18 },
-  deity_of: { label: 'Divine patronage', color: '#fde047', restFactor: 1.28 },
-  mention: { label: 'Wikilink mention', color: '#38bdf8', restFactor: 1.0 }
+const LEGEND_FAMILIES: Array<{ id: CategoryStyle['family']; label: string }> = [
+  { id: 'foundations', label: 'Foundations' },
+  { id: 'sacred', label: 'Sacred & Realms' },
+  { id: 'arcana', label: 'Arcana & Talents' },
+  { id: 'lore', label: 'Artifacts & Lore' }
+];
+
+const EDGE_TYPE_META: Record<
+  EdgeType,
+  { label: string; hex: string; swatchClass: string; textClass: string; restFactor: number }
+> = {
+  subclass_of: {
+    label: 'Subclass of',
+    hex: '#e6b35a',
+    swatchClass: 'bg-[#e6b35a]',
+    textClass: 'text-amber-300',
+    restFactor: 0.72
+  },
+  option_of: {
+    label: 'Class option',
+    hex: '#b8894a',
+    swatchClass: 'bg-[#b8894a]',
+    textClass: 'text-amber-200/85',
+    restFactor: 0.85
+  },
+  campaign_content: {
+    label: 'Campaign realm',
+    hex: '#d9737f',
+    swatchClass: 'bg-[#d9737f]',
+    textClass: 'text-rose-300',
+    restFactor: 0.95
+  },
+  domain_synergy: {
+    label: 'Domain synergy',
+    hex: '#72b0a0',
+    swatchClass: 'bg-[#72b0a0]',
+    textClass: 'text-cyan-200',
+    restFactor: 1.05
+  },
+  spell_list: {
+    label: 'Spell list',
+    hex: '#a58ad6',
+    swatchClass: 'bg-[#a58ad6]',
+    textClass: 'text-violet-300',
+    restFactor: 1.18
+  },
+  deity_of: {
+    label: 'Divine patronage',
+    hex: '#f3d98b',
+    swatchClass: 'bg-[#f3d98b]',
+    textClass: 'text-amber-100',
+    restFactor: 1.28
+  },
+  mention: {
+    label: 'Cross-reference',
+    hex: '#7ca2bd',
+    swatchClass: 'bg-[#7ca2bd]',
+    textClass: 'text-cyan-200/90',
+    restFactor: 1.0
+  }
 };
+
+const LAYER_TOGGLE_ITEMS: Array<{ key: keyof LayerFilters; label: string; swatchClass: string }> = [
+  { key: 'mentions', label: 'Cross-references', swatchClass: 'bg-[#7ca2bd]' },
+  { key: 'subclasses', label: 'Subclasses', swatchClass: 'bg-[#e6b35a]' },
+  { key: 'options', label: 'Class Options', swatchClass: 'bg-[#b8894a]' },
+  { key: 'campaigns', label: 'Campaign Realms', swatchClass: 'bg-[#d9737f]' },
+  { key: 'pantheons', label: 'Pantheons & Domains', swatchClass: 'bg-[#f3d98b]' },
+  { key: 'spells', label: 'Spell Lists', swatchClass: 'bg-[#a58ad6]' },
+  { key: 'showOrphans', label: 'Unlinked Entries', swatchClass: 'bg-stone-500' }
+];
 
 function edgeMatchesLayers(type: EdgeType, layers: LayerFilters): boolean {
   switch (type) {
@@ -154,73 +377,8 @@ function getEdgeStyleDistance(type: EdgeType, baseDistance: number): number {
 // Precompute immutable archive lookup tables once outside component renders
 const ALL_GRAPH_NODES: GraphNode[] = archiveDb.graph.nodes;
 const NODE_BY_ID = new Map<string, GraphNode>(ALL_GRAPH_NODES.map(n => [n.id, n]));
-const ENTRY_BY_ID = new Map(archiveDb.entries.map(e => [e.id, e]));
+const ENTRY_BY_ID = new Map<string, ArchiveEntry>(archiveDb.entries.map(e => [e.id, e]));
 const ACTIVE_CATEGORY_ORDER = CATEGORY_ORDER.filter(cat => ALL_GRAPH_NODES.some(n => n.category === cat));
-
-interface GraphPreset {
-  id: string;
-  label: string;
-  description: string;
-  mode: 'global' | 'local';
-  category: string;
-  focusId: string | null;
-  localDepth?: 1 | 2 | 3;
-  layers: LayerFilters;
-}
-
-const STRAHD_HOME_NODE_ID =
-  ALL_GRAPH_NODES.find(n => n.id === 'campaigns/curse-of-strahd/index')?.id ||
-  ALL_GRAPH_NODES.find(n => n.id.startsWith('campaigns/curse-of-strahd'))?.id ||
-  null;
-
-const GRAPH_PRESETS: GraphPreset[] = [
-  {
-    id: 'all-connected',
-    label: 'All Connected',
-    description: 'Overview of the highest-degree interconnected archive nodes',
-    mode: 'global',
-    category: 'all',
-    focusId: null,
-    layers: { mentions: true, subclasses: true, options: true, campaigns: true, pantheons: true, spells: false, showOrphans: false }
-  },
-  {
-    id: 'strahd-web',
-    label: 'Curse of Strahd Web',
-    description: 'Barovian lore, alterations to magic, monsters, and Ravenloft links',
-    mode: STRAHD_HOME_NODE_ID ? 'local' : 'global',
-    category: 'all',
-    focusId: STRAHD_HOME_NODE_ID,
-    localDepth: 2,
-    layers: { mentions: true, subclasses: true, options: false, campaigns: true, pantheons: true, spells: false, showOrphans: false }
-  },
-  {
-    id: 'pantheons-domains',
-    label: 'Pantheons & Domains',
-    description: 'Deities, sacred domains, campaign religions, and favored oaths',
-    mode: 'global',
-    category: 'pantheons',
-    focusId: null,
-    layers: { mentions: true, subclasses: true, options: false, campaigns: true, pantheons: true, spells: false, showOrphans: false }
-  },
-  {
-    id: 'class-subclass-tree',
-    label: 'Class & Subclass Tree',
-    description: 'Base classes mapped directly to their subclasses and archetypes',
-    mode: 'global',
-    category: 'classes',
-    focusId: null,
-    layers: { mentions: false, subclasses: true, options: false, campaigns: false, pantheons: false, spells: false, showOrphans: false }
-  },
-  {
-    id: 'arcane-spell-ecosystem',
-    label: 'Arcane Spell Ecosystem',
-    description: 'Spells connected across classes, patrons, domains, and lore',
-    mode: 'global',
-    category: 'spells',
-    focusId: null,
-    layers: { mentions: true, subclasses: true, options: false, campaigns: false, pantheons: false, spells: true, showOrphans: false }
-  }
-];
 
 const ALL_NORMALIZED_EDGES: NormalizedEdge[] = archiveDb.graph.edges
   .map(e => ({
@@ -231,6 +389,240 @@ const ALL_NORMALIZED_EDGES: NormalizedEdge[] = archiveDb.graph.edges
     bidirectional: e.bidirectional
   }))
   .filter(e => e.source && e.target && e.source !== e.target && NODE_BY_ID.has(e.source) && NODE_BY_ID.has(e.target));
+
+const FULL_ADJACENCY = (() => {
+  const map = new Map<string, Array<{ neighbor: string; edge: NormalizedEdge; outgoing: boolean }>>();
+  for (const edge of ALL_NORMALIZED_EDGES) {
+    if (!map.has(edge.source)) map.set(edge.source, []);
+    if (!map.has(edge.target)) map.set(edge.target, []);
+    map.get(edge.source)!.push({ neighbor: edge.target, edge, outgoing: true });
+    map.get(edge.target)!.push({ neighbor: edge.source, edge, outgoing: false });
+  }
+  return map;
+})();
+
+function describeEdgeStep(edge: NormalizedEdge, outgoing: boolean): string {
+  switch (edge.type) {
+    case 'subclass_of':
+      return outgoing ? 'subclass of' : 'has subclass';
+    case 'option_of':
+      return outgoing ? 'option for' : 'grants option';
+    case 'campaign_content':
+      return outgoing ? 'part of realm' : 'contains';
+    case 'domain_synergy':
+      return outgoing ? 'favors archetype' : 'favored by';
+    case 'spell_list':
+      return outgoing ? 'on spell list of' : 'casts';
+    case 'deity_of':
+      return outgoing ? 'worshipped in' : 'patron deity';
+    case 'mention':
+    default:
+      return edge.bidirectional ? 'mutual link' : outgoing ? 'references' : 'referenced by';
+  }
+}
+
+interface PathHop {
+  nodeId: string;
+  viaEdge?: NormalizedEdge;
+  viaLabel?: string;
+}
+
+interface TracedPath {
+  hops: PathHop[];
+  usedHiddenLayers: boolean;
+}
+
+function findShortestPath(
+  startId: string,
+  endId: string,
+  layers: LayerFilters
+): TracedPath | null {
+  if (startId === endId) return { hops: [{ nodeId: startId }], usedHiddenLayers: false };
+
+  const bfs = (respectLayers: boolean): PathHop[] | null => {
+    const visited = new Set<string>([startId]);
+    const parent = new Map<string, { prev: string; edge: NormalizedEdge; outgoing: boolean }>();
+    const queue: string[] = [startId];
+    let cursor = 0;
+
+    while (cursor < queue.length) {
+      const current = queue[cursor++];
+      const links = FULL_ADJACENCY.get(current) || [];
+      for (const link of links) {
+        if (respectLayers && !edgeMatchesLayers(link.edge.type, layers)) continue;
+        if (visited.has(link.neighbor)) continue;
+        visited.add(link.neighbor);
+        parent.set(link.neighbor, { prev: current, edge: link.edge, outgoing: link.outgoing });
+        if (link.neighbor === endId) {
+          const chain: PathHop[] = [];
+          let cur: string | undefined = endId;
+          while (cur) {
+            const p = parent.get(cur);
+            if (p) {
+              chain.push({
+                nodeId: cur,
+                viaEdge: p.edge,
+                viaLabel: describeEdgeStep(p.edge, p.outgoing)
+              });
+              cur = p.prev;
+            } else {
+              chain.push({ nodeId: cur });
+              cur = undefined;
+            }
+          }
+          chain.reverse();
+          return chain;
+        }
+        queue.push(link.neighbor);
+      }
+    }
+    return null;
+  };
+
+  const activeChain = bfs(true);
+  if (activeChain) return { hops: activeChain, usedHiddenLayers: false };
+
+  const fullChain = bfs(false);
+  if (fullChain) return { hops: fullChain, usedHiddenLayers: true };
+
+  return null;
+}
+
+interface GraphPreset {
+  id: string;
+  label: string;
+  description: string;
+  mode: 'global' | 'local';
+  category: string;
+  focusId: string | null;
+  localDepth?: 1 | 2 | 3;
+  plateKey: keyof typeof ARCHIVAL_PLATES;
+  layers: LayerFilters;
+}
+
+const STRAHD_HOME_NODE_ID =
+  ALL_GRAPH_NODES.find(n => n.id === 'campaigns/curse-of-strahd/index')?.id ||
+  ALL_GRAPH_NODES.find(n => n.id.startsWith('campaigns/curse-of-strahd'))?.id ||
+  null;
+
+const RAGOLVEK_HOME_NODE_ID =
+  ALL_GRAPH_NODES.find(n => n.id === 'campaigns/ra-golvek/index')?.id ||
+  ALL_GRAPH_NODES.find(n => n.id.startsWith('campaigns/ra-golvek'))?.id ||
+  null;
+
+const VYRUN_HOME_NODE_ID =
+  ALL_GRAPH_NODES.find(n => n.id === 'campaigns/vyrun/index')?.id ||
+  ALL_GRAPH_NODES.find(n => n.id.startsWith('campaigns/vyrun'))?.id ||
+  null;
+
+const GRAPH_PRESETS: GraphPreset[] = [
+  {
+    id: 'all-connected',
+    label: 'All Connected',
+    description: 'Highest-degree interconnected entries across the entire codex',
+    mode: 'global',
+    category: 'all',
+    focusId: null,
+    plateKey: 'graphAtlas',
+    layers: { mentions: true, subclasses: true, options: true, campaigns: true, pantheons: true, spells: false, showOrphans: false }
+  },
+  {
+    id: 'ra-golvek-atlas',
+    label: 'Ra Gol’vek',
+    description: 'Cosmology, factions, divine portfolios, and bridged realms of Ra Gol’vek',
+    mode: RAGOLVEK_HOME_NODE_ID ? 'local' : 'global',
+    category: 'all',
+    focusId: RAGOLVEK_HOME_NODE_ID,
+    localDepth: 1,
+    plateKey: 'raGolvek',
+    layers: { mentions: true, subclasses: true, options: false, campaigns: true, pantheons: true, spells: false, showOrphans: false }
+  },
+  {
+    id: 'strahd-web',
+    label: 'Curse of Strahd',
+    description: 'Barovian lore, alterations to magic, bestiary, and Ravenloft ties',
+    mode: STRAHD_HOME_NODE_ID ? 'local' : 'global',
+    category: 'all',
+    focusId: STRAHD_HOME_NODE_ID,
+    localDepth: 2,
+    plateKey: 'barovia',
+    layers: { mentions: true, subclasses: true, options: false, campaigns: true, pantheons: true, spells: false, showOrphans: false }
+  },
+  {
+    id: 'vyrun-frontier',
+    label: 'Vyrun',
+    description: 'The Old Frontier, megaliths, borderlands, and reawakened powers',
+    mode: VYRUN_HOME_NODE_ID ? 'local' : 'global',
+    category: 'all',
+    focusId: VYRUN_HOME_NODE_ID,
+    localDepth: 2,
+    plateKey: 'vyrun',
+    layers: { mentions: true, subclasses: true, options: false, campaigns: true, pantheons: true, spells: false, showOrphans: false }
+  },
+  {
+    id: 'pantheons-domains',
+    label: 'Pantheons & Domains',
+    description: 'Deities, sacred domains, campaign religions, and favored archetypes',
+    mode: 'global',
+    category: 'pantheons',
+    focusId: null,
+    plateKey: 'pantheonSanctuary',
+    layers: { mentions: true, subclasses: true, options: false, campaigns: true, pantheons: true, spells: false, showOrphans: false }
+  },
+  {
+    id: 'class-subclass-tree',
+    label: 'Classes & Archetypes',
+    description: 'Base classes mapped directly to their subclasses and oaths',
+    mode: 'global',
+    category: 'classes',
+    focusId: null,
+    plateKey: 'classArmory',
+    layers: { mentions: false, subclasses: true, options: false, campaigns: false, pantheons: false, spells: false, showOrphans: false }
+  },
+  {
+    id: 'arcane-spell-ecosystem',
+    label: 'Spell Ecosystem',
+    description: 'Spells linked across classes, patrons, domains, and lore',
+    mode: 'global',
+    category: 'spells',
+    focusId: null,
+    plateKey: 'classArcane',
+    layers: { mentions: true, subclasses: true, options: false, campaigns: false, pantheons: false, spells: true, showOrphans: false }
+  }
+];
+
+function edgeKey(a: string, b: string): string {
+  return a < b ? `${a}::${b}` : `${b}::${a}`;
+}
+
+function deterministicCurveSign(source: string, target: string): number {
+  let hash = 0;
+  const key = source + '|' + target;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) | 0;
+  }
+  return hash % 2 === 0 ? 1 : -1;
+}
+
+function computeQuadraticControl(
+  sx: number,
+  sy: number,
+  tx: number,
+  ty: number,
+  curvature: number,
+  sign: number
+): { cx: number; cy: number } {
+  const mx = (sx + tx) * 0.5;
+  const my = (sy + ty) * 0.5;
+  const dx = tx - sx;
+  const dy = ty - sy;
+  const len = Math.hypot(dx, dy) || 1;
+  const offset = Math.min(48, len * curvature) * sign;
+  return {
+    cx: mx - (dy / len) * offset,
+    cy: my + (dx / len) * offset
+  };
+}
 
 function stepForceSimulation(
   nodes: SimNode[],
@@ -260,7 +652,6 @@ function stepForceSimulation(
       let distSq = dx * dx + dy * dy;
 
       if (distSq < 0.01) {
-        // Deterministic micro-nudge to break exact coordinate coincidence
         const angle = ((i * 7 + j * 13) % 360) * (Math.PI / 180);
         dx = Math.cos(angle) * 1.5;
         dy = Math.sin(angle) * 1.5;
@@ -273,8 +664,7 @@ function stepForceSimulation(
       const nx = dx / dist;
       const ny = dy / dist;
 
-      // Inverse-square repulsion force scaled by combined node mass
-      const repulseMag = ((forces.repelStrength * alpha) * (a.mass + b.mass) * 0.45) / (distSq + 180);
+      const repulseMag = (forces.repelStrength * alpha * (a.mass + b.mass) * 0.45) / (distSq + 180);
       if (a !== draggedNode) {
         a.vx -= nx * repulseMag;
         a.vy -= ny * repulseMag;
@@ -284,7 +674,6 @@ function stepForceSimulation(
         b.vy += ny * repulseMag;
       }
 
-      // Hard non-overlapping collision envelope
       const minSpacing = a.radius + b.radius + 26 + (a.visibleDegree >= 10 || b.visibleDegree >= 10 ? 10 : 0);
       if (dist < minSpacing) {
         const overlap = minSpacing - dist;
@@ -312,7 +701,7 @@ function stepForceSimulation(
     }
   }
 
-  // 2. Degree-damped link springs (prevents high-degree hubs from collapsing into hairballs)
+  // 2. Degree-damped link springs
   for (const edge of edges) {
     const s = nodeMap.get(edge.source);
     const t = nodeMap.get(edge.target);
@@ -338,7 +727,7 @@ function stepForceSimulation(
     }
   }
 
-  // 3. Gentle centering gravity + viscous damping + velocity cap
+  // 3. Gentle centering gravity + viscous damping
   const gravity = forces.centerPull * 0.0014 * alpha;
   for (const n of nodes) {
     if (n === draggedNode) continue;
@@ -361,41 +750,189 @@ function stepForceSimulation(
   }
 }
 
-function drawArrowHead(
+function traceNodeShape(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, shape: NodeShape) {
+  ctx.beginPath();
+  if (shape === 'hexagon') {
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 3) * i - Math.PI / 6;
+      const px = x + Math.cos(ang) * r * 1.12;
+      const py = y + Math.sin(ang) * r * 1.12;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  } else if (shape === 'lozenge') {
+    const k = r * 1.2;
+    ctx.moveTo(x, y - k);
+    ctx.lineTo(x + k, y);
+    ctx.lineTo(x, y + k);
+    ctx.lineTo(x - k, y);
+    ctx.closePath();
+  } else if (shape === 'diamond') {
+    const rx = r * 1.02;
+    const ry = r * 1.28;
+    ctx.moveTo(x, y - ry);
+    ctx.lineTo(x + rx, y);
+    ctx.lineTo(x, y + ry);
+    ctx.lineTo(x - rx, y);
+    ctx.closePath();
+  } else {
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+  }
+}
+
+function drawCurvedArrowHead(
   ctx: CanvasRenderingContext2D,
-  fromX: number,
-  fromY: number,
+  ctrlX: number,
+  ctrlY: number,
   toX: number,
   toY: number,
   targetRadius: number,
   zoom: number,
   color: string
 ) {
-  const dx = toX - fromX;
-  const dy = toY - fromY;
+  const dx = toX - ctrlX;
+  const dy = toY - ctrlY;
   const dist = Math.hypot(dx, dy);
-  if (dist < targetRadius + 10 / zoom) return;
+  if (dist < targetRadius + 8 / zoom) return;
 
   const angle = Math.atan2(dy, dx);
-  const tipDist = targetRadius + 2.5 / zoom;
+  const tipDist = targetRadius + 3.2 / zoom;
   const tipX = toX - Math.cos(angle) * tipDist;
   const tipY = toY - Math.sin(angle) * tipDist;
-  const headLen = Math.max(5, Math.min(9, 7.5 / Math.sqrt(zoom)));
+  const headLen = Math.max(4.5, Math.min(8.5, 7 / Math.sqrt(zoom)));
 
   ctx.beginPath();
   ctx.moveTo(tipX, tipY);
   ctx.lineTo(
-    tipX - headLen * Math.cos(angle - Math.PI / 7),
-    tipY - headLen * Math.sin(angle - Math.PI / 7)
+    tipX - headLen * Math.cos(angle - Math.PI / 7.5),
+    tipY - headLen * Math.sin(angle - Math.PI / 7.5)
   );
   ctx.lineTo(
-    tipX - headLen * Math.cos(angle + Math.PI / 7),
-    tipY - headLen * Math.sin(angle + Math.PI / 7)
+    tipX - headLen * Math.cos(angle + Math.PI / 7.5),
+    tipY - headLen * Math.sin(angle + Math.PI / 7.5)
   );
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
 }
+
+function drawAstrolabeReticle(
+  ctx: CanvasRenderingContext2D,
+  originX: number,
+  originY: number,
+  zoom: number,
+  isLocal: boolean,
+  localDepth: 1 | 2 | 3
+) {
+  ctx.save();
+  const inv = 1 / Math.max(0.28, zoom);
+
+  // Subtle radial cardinal hairlines
+  const maxR = isLocal ? (localDepth === 1 ? 260 : localDepth === 2 ? 420 : 560) : 820;
+  ctx.strokeStyle = 'rgba(214, 174, 108, 0.065)';
+  ctx.lineWidth = 0.85 * inv;
+  ctx.beginPath();
+  ctx.moveTo(originX - maxR, originY);
+  ctx.lineTo(originX + maxR, originY);
+  ctx.moveTo(originX, originY - maxR);
+  ctx.lineTo(originX, originY + maxR);
+  ctx.stroke();
+
+  // Diagonal 45-degree faint bearings
+  const diag = maxR * 0.68;
+  ctx.strokeStyle = 'rgba(214, 174, 108, 0.032)';
+  ctx.beginPath();
+  ctx.moveTo(originX - diag, originY - diag);
+  ctx.lineTo(originX + diag, originY + diag);
+  ctx.moveTo(originX + diag, originY - diag);
+  ctx.lineTo(originX - diag, originY + diag);
+  ctx.stroke();
+
+  // Concentric engraved brass rings
+  const rings = isLocal
+    ? [155, 275, 395].slice(0, localDepth)
+    : [165, 330, 510, 720];
+
+  rings.forEach((r, idx) => {
+    ctx.beginPath();
+    ctx.arc(originX, originY, r, 0, Math.PI * 2);
+    ctx.strokeStyle =
+      isLocal
+        ? idx === 0
+          ? 'rgba(230, 179, 90, 0.14)'
+          : 'rgba(214, 174, 108, 0.085)'
+        : idx % 2 === 1
+          ? 'rgba(214, 174, 108, 0.085)'
+          : 'rgba(214, 174, 108, 0.048)';
+    ctx.lineWidth = (isLocal && idx === 0 ? 1.05 : 0.8) * inv;
+    if (isLocal && idx > 0) {
+      ctx.setLineDash([4 * inv, 6 * inv]);
+    } else {
+      ctx.setLineDash([]);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Degree tick marks on primary brass ring
+    if ((isLocal && idx === localDepth - 1) || (!isLocal && (idx === 1 || idx === 2))) {
+      ctx.strokeStyle = 'rgba(214, 174, 108, 0.12)';
+      ctx.lineWidth = 0.75 * inv;
+      for (let deg = 0; deg < 360; deg += 15) {
+        const rad = (deg * Math.PI) / 180;
+        const tickLen = (deg % 45 === 0 ? 7 : 3.5) * inv;
+        ctx.beginPath();
+        ctx.moveTo(originX + Math.cos(rad) * r, originY + Math.sin(rad) * r);
+        ctx.lineTo(originX + Math.cos(rad) * (r + tickLen), originY + Math.sin(rad) * (r + tickLen));
+        ctx.stroke();
+      }
+    }
+
+    // Subtle Roman orbital label in Local mode
+    if (isLocal && zoom >= 0.35) {
+      const roman = idx === 0 ? 'I · Direct' : idx === 1 ? 'II · 2 Hops' : 'III · 3 Hops';
+      ctx.font = `500 ${Math.max(8.5, 9.5 * inv)}px "Cinzel", Georgia, serif`;
+      ctx.fillStyle = 'rgba(230, 179, 90, 0.32)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(roman, originX, originY - r - 4 * inv);
+    }
+  });
+
+  ctx.restore();
+}
+
+const CategoryGlyph: React.FC<{ style: CategoryStyle; className?: string }> = ({ style, className = 'w-2.5 h-2.5' }) => {
+  if (style.shape === 'hexagon') {
+    return (
+      <svg viewBox="0 0 12 12" className={`${className} shrink-0`} aria-hidden="true">
+        <polygon points="6,0.8 10.6,3.4 10.6,8.6 6,11.2 1.4,8.6 1.4,3.4" fill={style.hex} />
+      </svg>
+    );
+  }
+  if (style.shape === 'lozenge') {
+    return (
+      <svg viewBox="0 0 12 12" className={`${className} shrink-0`} aria-hidden="true">
+        <polygon points="6,0.8 11.2,6 6,11.2 0.8,6" fill={style.hex} />
+      </svg>
+    );
+  }
+  if (style.shape === 'diamond') {
+    return (
+      <svg viewBox="0 0 12 12" className={`${className} shrink-0`} aria-hidden="true">
+        <polygon points="6,0.6 10.1,6 6,11.4 1.9,6" fill={style.hex} />
+      </svg>
+    );
+  }
+  if (style.shape === 'star') {
+    return (
+      <svg viewBox="0 0 12 12" className={`${className} shrink-0`} aria-hidden="true">
+        <path d="M6 0.4 L7.4 4.6 L11.6 6 L7.4 7.4 L6 11.6 L4.6 7.4 L0.4 6 L4.6 4.6 Z" fill={style.hex} />
+      </svg>
+    );
+  }
+  return <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${style.swatchClass}`} aria-hidden="true" />;
+};
 
 export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, initialFocusId }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -419,8 +956,18 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
     hasInitialFocus ? (initialFocusId || null) : (savedView?.selectedNodeId ?? null)
   );
+  const [selectionHistory, setSelectionHistory] = useState<string[]>([]);
   const [showFiltersPanel, setShowFiltersPanel] = useState(false);
   const [showForcesPanel, setShowForcesPanel] = useState(false);
+  const [showLegend, setShowLegend] = useState(true);
+  const [expandedViewport, setExpandedViewport] = useState(false);
+  const [connectionFilter, setConnectionFilter] = useState('');
+
+  // Shortest-path tracer state
+  const [showPathPanel, setShowPathPanel] = useState(false);
+  const [pathQuery, setPathQuery] = useState('');
+  const [pathTargetId, setPathTargetId] = useState<string | null>(null);
+
   const [activePresetId, setActivePresetId] = useState<string | null>(
     hasInitialFocus ? null : (savedView ? savedView.activePresetId : 'all-connected')
   );
@@ -463,33 +1010,79 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     hasInitialFocus ? { x: 0, y: 0 } : savedView?.pan || { x: 0, y: 0 }
   );
 
-  // Sync refs so the render loop reads live interaction/transform states without resetting simulation
+  // Navigate to a node while optionally recording breadcrumb history
+  const selectNodeWithHistory = useCallback((nextId: string | null, pushHistory = true) => {
+    setSelectedNodeId(prev => {
+      if (pushHistory && prev && nextId && prev !== nextId) {
+        setSelectionHistory(hist => [...hist.slice(-14), prev]);
+      }
+      if (!nextId) {
+        setSelectionHistory([]);
+        setShowPathPanel(false);
+        setPathTargetId(null);
+        setPathQuery('');
+      }
+      return nextId;
+    });
+    setConnectionFilter('');
+  }, []);
+
+  const stepBackHistory = useCallback(() => {
+    setSelectionHistory(hist => {
+      if (hist.length === 0) return hist;
+      const previous = hist[hist.length - 1];
+      setSelectedNodeId(previous);
+      setConnectionFilter('');
+      return hist.slice(0, -1);
+    });
+  }, []);
+
+  // Compute active traced path if selectedNodeId + pathTargetId are set
+  const tracedPath = useMemo(() => {
+    if (!selectedNodeId || !pathTargetId) return null;
+    if (!NODE_BY_ID.has(selectedNodeId) || !NODE_BY_ID.has(pathTargetId)) return null;
+    return findShortestPath(selectedNodeId, pathTargetId, layers);
+  }, [selectedNodeId, pathTargetId, layers]);
+
+  const pathNodeIndexMap = useMemo(() => {
+    const map = new Map<string, number>();
+    if (tracedPath) {
+      tracedPath.hops.forEach((hop, idx) => map.set(hop.nodeId, idx + 1));
+    }
+    return map;
+  }, [tracedPath]);
+
+  const pathEdgeKeySet = useMemo(() => {
+    const set = new Set<string>();
+    if (tracedPath) {
+      for (let i = 1; i < tracedPath.hops.length; i++) {
+        set.add(edgeKey(tracedPath.hops[i - 1].nodeId, tracedPath.hops[i].nodeId));
+      }
+    }
+    return set;
+  }, [tracedPath]);
+
+  // Sync refs so the render loop reads live state without restarting physics
   const zoomRef = useRef(zoom);
   const panRef = useRef(pan);
   const hoveredRef = useRef(hoveredNodeId);
   const selectedRef = useRef(selectedNodeId);
   const forcesRef = useRef(forces);
+  const graphModeRef = useRef(graphMode);
+  const localDepthRef = useRef(localDepth);
   const searchMatchesRef = useRef<Set<string>>(new Set());
+  const pathNodeMapRef = useRef<Map<string, number>>(new Map());
+  const pathEdgeSetRef = useRef<Set<string>>(new Set());
 
-  useEffect(() => {
-    zoomRef.current = zoom;
-  }, [zoom]);
-
-  useEffect(() => {
-    panRef.current = pan;
-  }, [pan]);
-
-  useEffect(() => {
-    hoveredRef.current = hoveredNodeId;
-  }, [hoveredNodeId]);
-
-  useEffect(() => {
-    selectedRef.current = selectedNodeId;
-  }, [selectedNodeId]);
-
-  useEffect(() => {
-    forcesRef.current = forces;
-  }, [forces]);
+  useEffect(() => { zoomRef.current = zoom; }, [zoom]);
+  useEffect(() => { panRef.current = pan; }, [pan]);
+  useEffect(() => { hoveredRef.current = hoveredNodeId; }, [hoveredNodeId]);
+  useEffect(() => { selectedRef.current = selectedNodeId; }, [selectedNodeId]);
+  useEffect(() => { forcesRef.current = forces; }, [forces]);
+  useEffect(() => { graphModeRef.current = graphMode; }, [graphMode]);
+  useEffect(() => { localDepthRef.current = localDepth; }, [localDepth]);
+  useEffect(() => { pathNodeMapRef.current = pathNodeIndexMap; }, [pathNodeIndexMap]);
+  useEffect(() => { pathEdgeSetRef.current = pathEdgeKeySet; }, [pathEdgeKeySet]);
 
   // Persist KnowledgeGraph state across navigation
   useEffect(() => {
@@ -513,6 +1106,9 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     if (initialFocusId && NODE_BY_ID.has(initialFocusId) && prevInitialFocusRef.current !== initialFocusId) {
       shouldPreserveRestoredViewportRef.current = false;
       setSelectedNodeId(initialFocusId);
+      setSelectionHistory([]);
+      setPathTargetId(null);
+      setShowPathPanel(false);
       setGraphMode('local');
       setSelectedCategory('all');
       setSearch('');
@@ -522,7 +1118,26 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     prevInitialFocusRef.current = initialFocusId;
   }, [initialFocusId]);
 
-  // Mouse / pointer interaction refs
+  // Keyboard Escape clears active path or closes panels gracefully
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (pathTargetId || showPathPanel) {
+        setPathTargetId(null);
+        setShowPathPanel(false);
+        setPathQuery('');
+      } else if (showFiltersPanel || showForcesPanel) {
+        setShowFiltersPanel(false);
+        setShowForcesPanel(false);
+      } else if (selectedNodeId && graphMode === 'global') {
+        selectNodeWithHistory(null, false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pathTargetId, showPathPanel, showFiltersPanel, showForcesPanel, selectedNodeId, graphMode, selectNodeWithHistory]);
+
+  // Pointer & simulation refs
   const isDraggingCanvas = useRef(false);
   const draggedNode = useRef<SimNode | null>(null);
   const dragStart = useRef({ x: 0, y: 0 });
@@ -540,7 +1155,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     return ALL_NORMALIZED_EDGES.filter(e => edgeMatchesLayers(e.type, layers));
   }, [layers]);
 
-  // Adjacency across active layerEdges (used for search neighborhood + Local BFS + degree calculation)
+  // Adjacency across active layerEdges
   const layerAdjacency = useMemo(() => {
     const adj = new Map<string, Set<string>>();
     for (const e of layerEdges) {
@@ -554,7 +1169,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
   const searchQuery = search.trim().toLowerCase();
 
-  // Direct search matches across all graph nodes
   const searchMatchedNodes = useMemo(() => {
     if (!searchQuery) return [];
     return ALL_GRAPH_NODES.filter(n =>
@@ -570,6 +1184,24 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     });
   }, [searchQuery, layerAdjacency]);
 
+  const pathCandidateNodes = useMemo(() => {
+    const q = pathQuery.trim().toLowerCase();
+    if (!q) return [];
+    return ALL_GRAPH_NODES.filter(
+      n =>
+        n.id !== selectedNodeId &&
+        (n.title.toLowerCase().includes(q) ||
+          (n.parentClass && n.parentClass.toLowerCase().includes(q)))
+    )
+      .sort((a, b) => {
+        const aExact = a.title.toLowerCase().startsWith(q) ? 1 : 0;
+        const bExact = b.title.toLowerCase().startsWith(q) ? 1 : 0;
+        if (aExact !== bExact) return bExact - aExact;
+        return b.linkCount - a.linkCount;
+      })
+      .slice(0, 7);
+  }, [pathQuery, selectedNodeId]);
+
   const searchMatchIds = useMemo(() => {
     const set = new Set(searchMatchedNodes.map(n => n.id));
     searchMatchesRef.current = set;
@@ -577,11 +1209,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
   }, [searchMatchedNodes]);
 
   // Compute visible nodes and edges cleanly for Global or Local mode
-  const { visibleNodes, visibleEdges, degreeInView } = useMemo(() => {
+  const { visibleNodes, visibleEdges, degreeInView, categoryCountsInView } = useMemo(() => {
     const pickedIds = new Set<string>();
 
     if (graphMode === 'local' && selectedNodeId && NODE_BY_ID.has(selectedNodeId)) {
-      // Breadth-first traversal out to localDepth hops
       const visited = new Map<string, number>();
       const queue: Array<{ id: string; depth: number }> = [{ id: selectedNodeId, depth: 0 }];
       visited.set(selectedNodeId, 0);
@@ -593,7 +1224,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         if (current.depth >= localDepth) continue;
 
         const neighbors = Array.from(layerAdjacency.get(current.id) || []);
-        // Sort neighbors deterministically so direct structural hubs/high-degree nodes appear first if capped
         neighbors.sort((a, b) => (layerAdjacency.get(b)?.size || 0) - (layerAdjacency.get(a)?.size || 0));
 
         for (const nbr of neighbors) {
@@ -610,30 +1240,27 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
       }
 
       for (const id of visited.keys()) pickedIds.add(id);
-
-      // Include search matches if searching within local view
       for (const m of searchMatchedNodes.slice(0, 12)) {
         pickedIds.add(m.id);
       }
     } else {
-      // Global mode
       let pool = ALL_GRAPH_NODES.slice();
 
       if (selectedCategory !== 'all') {
         const categoryMatches = pool.filter(n => n.category === selectedCategory);
         const catSet = new Set(categoryMatches.map(n => n.id));
-        // Keep category nodes + direct 1-hop context targets (up to cap) unless orphans only
         const contextIds = new Set<string>();
         for (const n of categoryMatches.slice(0, 100)) {
           for (const nbr of layerAdjacency.get(n.id) || []) {
             if (!catSet.has(nbr)) contextIds.add(nbr);
           }
         }
-        pool = pool.filter(n => catSet.has(n.id) || (contextIds.has(n.id) && (layerAdjacency.get(n.id)?.size || 0) >= 2));
+        pool = pool.filter(
+          n => catSet.has(n.id) || (contextIds.has(n.id) && (layerAdjacency.get(n.id)?.size || 0) >= 2)
+        );
       }
 
       if (searchQuery) {
-        // Obsidian search: show matches + their 1-hop connected neighbors so edges remain intact!
         const searchCluster = new Set<string>();
         for (const m of searchMatchedNodes.slice(0, 40)) {
           searchCluster.add(m.id);
@@ -646,13 +1273,12 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         pool = pool.filter(n => (layerAdjacency.get(n.id)?.size || 0) > 0);
       }
 
-      // Rank by active visible layer connections so hidden spell lists never skew ranking
       pool.sort((a, b) => {
         const aMatch = searchMatchIds.has(a.id) ? 10000 : 0;
         const bMatch = searchMatchIds.has(b.id) ? 10000 : 0;
         const aDeg = layerAdjacency.get(a.id)?.size || 0;
         const bDeg = layerAdjacency.get(b.id)?.size || 0;
-        return (bMatch + bDeg) - (aMatch + aDeg);
+        return bMatch + bDeg - (aMatch + aDeg);
       });
 
       const GLOBAL_CAP = 260;
@@ -660,7 +1286,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         pickedIds.add(n.id);
       }
 
-      // Ensure currently selected node and its direct neighbors stay visible
       if (selectedNodeId && NODE_BY_ID.has(selectedNodeId)) {
         pickedIds.add(selectedNodeId);
         for (const nbr of Array.from(layerAdjacency.get(selectedNodeId) || []).slice(0, 28)) {
@@ -669,7 +1294,27 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
       }
     }
 
+    // Guarantee every hop in an active traced path stays visible on the canvas
+    if (tracedPath) {
+      for (const hop of tracedPath.hops) {
+        pickedIds.add(hop.nodeId);
+      }
+    }
+
     const vEdges = layerEdges.filter(e => pickedIds.has(e.source) && pickedIds.has(e.target));
+
+    // If a traced path bridged through a hidden layer edge, inject those path edges so the chain is unbroken
+    if (tracedPath && tracedPath.usedHiddenLayers) {
+      const existing = new Set(vEdges.map(e => edgeKey(e.source, e.target)));
+      for (let i = 1; i < tracedPath.hops.length; i++) {
+        const via = tracedPath.hops[i].viaEdge;
+        if (via && !existing.has(edgeKey(via.source, via.target))) {
+          vEdges.push(via);
+          existing.add(edgeKey(via.source, via.target));
+        }
+      }
+    }
+
     const degMap = new Map<string, number>();
     for (const e of vEdges) {
       degMap.set(e.source, (degMap.get(e.source) || 0) + 1);
@@ -680,10 +1325,16 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
       .map(id => NODE_BY_ID.get(id))
       .filter((n): n is GraphNode => Boolean(n));
 
+    const catCounts = new Map<string, number>();
+    for (const n of vNodes) {
+      catCounts.set(n.category, (catCounts.get(n.category) || 0) + 1);
+    }
+
     return {
       visibleNodes: vNodes,
       visibleEdges: vEdges,
-      degreeInView: degMap
+      degreeInView: degMap,
+      categoryCountsInView: catCounts
     };
   }, [
     graphMode,
@@ -695,10 +1346,11 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     searchQuery,
     searchMatchedNodes,
     searchMatchIds,
-    layers.showOrphans
+    layers.showOrphans,
+    tracedPath
   ]);
 
-  // Auto-exit local mode gracefully if user clears selection in local mode
+  // Auto-exit local mode if user clears selection
   useEffect(() => {
     if (graphMode === 'local' && !selectedNodeId) {
       setGraphMode('global');
@@ -716,10 +1368,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     return map;
   }, [visibleEdges]);
 
-  // Fit viewport cleanly to bounding box of simulated nodes
-  const fitGraphToViewport = useCallback((nodesArg?: SimNode[]) => {
+  const fitNodesToViewport = useCallback((nodes: SimNode[], extraRightInset = 0) => {
     const container = containerRef.current;
-    const nodes = nodesArg || simNodesRef.current;
     if (!container || nodes.length === 0) {
       setZoom(1);
       setPan({ x: 0, y: 0 });
@@ -727,11 +1377,12 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     }
 
     const width = container.clientWidth || 1000;
-    const height = container.clientHeight || 640;
+    const height = container.clientHeight || 660;
+    const usableW = Math.max(260, width - extraRightInset);
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const n of nodes) {
-      const pad = n.radius + 18;
+      const pad = n.radius + 24;
       if (n.x - pad < minX) minX = n.x - pad;
       if (n.x + pad > maxX) maxX = n.x + pad;
       if (n.y - pad < minY) minY = n.y - pad;
@@ -740,30 +1391,47 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
     const graphW = Math.max(120, maxX - minX);
     const graphH = Math.max(120, maxY - minY);
-    const padding = 56;
-    const scaleX = (width - padding * 2) / graphW;
+    const padding = 58;
+    const scaleX = (usableW - padding * 2) / graphW;
     const scaleY = (height - padding * 2) / graphH;
-    const nextZoom = Math.max(0.28, Math.min(1.65, Math.min(scaleX, scaleY)));
+    const nextZoom = Math.max(0.26, Math.min(1.65, Math.min(scaleX, scaleY)));
     const midX = (minX + maxX) / 2;
     const midY = (minY + maxY) / 2;
 
     setZoom(nextZoom);
     setPan({
-      x: width / 2 - midX * nextZoom,
+      x: usableW / 2 - midX * nextZoom,
       y: height / 2 - midY * nextZoom
     });
   }, []);
+
+  const fitGraphToViewport = useCallback((nodesArg?: SimNode[]) => {
+    const nodes = nodesArg || simNodesRef.current;
+    fitNodesToViewport(nodes, 0);
+  }, [fitNodesToViewport]);
+
+  const fitPathToViewport = useCallback(() => {
+    if (!tracedPath) return;
+    const idSet = new Set(tracedPath.hops.map(h => h.nodeId));
+    const subset = simNodesRef.current.filter(n => idSet.has(n.id));
+    if (subset.length > 0) {
+      const containerW = containerRef.current?.clientWidth || 1000;
+      const rightInset = containerW >= 900 ? 370 : 0;
+      fitNodesToViewport(subset, rightInset);
+    }
+  }, [tracedPath, fitNodesToViewport]);
 
   const centerOnNode = useCallback((nodeId: string, targetZoom?: number) => {
     const container = containerRef.current;
     const node = simNodesRef.current.find(n => n.id === nodeId);
     if (!container || !node) return;
     const width = container.clientWidth || 1000;
-    const height = container.clientHeight || 640;
+    const height = container.clientHeight || 660;
+    const usableW = width >= 960 && selectedRef.current ? width - 350 : width;
     const nextZoom = targetZoom ?? Math.max(1.05, zoomRef.current);
     setZoom(nextZoom);
     setPan({
-      x: width / 2 - node.x * nextZoom,
+      x: usableW / 2 - node.x * nextZoom,
       y: height / 2 - node.y * nextZoom
     });
   }, []);
@@ -771,10 +1439,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
   const prevInitSignatureRef = useRef<string>('');
   const prevNodeSetKeyRef = useRef<string>('');
 
-  // Deterministic initialization + synchronous warmup ticks so Frame 1 is never a stacked pile
+  // Deterministic initialization + synchronous warmup ticks
   useEffect(() => {
     const width = containerRef.current?.clientWidth || 1000;
-    const height = containerRef.current?.clientHeight || 640;
+    const height = containerRef.current?.clientHeight || 660;
     const centerX = width / 2;
     const centerY = height / 2;
 
@@ -782,7 +1450,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     const localFocusKey = graphMode === 'local' ? (selectedNodeId || '') : '';
     const layoutSignature = `${graphMode}::${localFocusKey}::${localDepth}::${selectedCategory}::${searchQuery}::${layoutVersion}::${layers.mentions}:${layers.subclasses}:${layers.options}:${layers.campaigns}:${layers.pantheons}:${layers.spells}:${layers.showOrphans}`;
 
-    // Clicking an already-rendered node in Global mode only updates highlight & Inspector
     if (nodeSetKey === prevNodeSetKeyRef.current && layoutSignature === prevInitSignatureRef.current) {
       return;
     }
@@ -800,7 +1467,6 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
       for (const n of simNodesRef.current) existingMap.set(n.id, n);
     }
 
-    // Group nodes deterministically by category angular sector or BFS shells in local mode
     const hopMap = new Map<string, number>();
     if (graphMode === 'local' && selectedNodeId) {
       const q: Array<{ id: string; d: number }> = [{ id: selectedNodeId, d: 0 }];
@@ -820,9 +1486,11 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     const newSimNodes: SimNode[] = visibleNodes.map((n, idx) => {
       const visDeg = degreeInView.get(n.id) || 0;
-      const radius = Math.max(4.5, Math.min(18, 4.5 + Math.log2(visDeg + 1) * 2.15));
+      const catStyle = getCatStyle(n.category);
+      const isKeyHub = n.category === 'classes' || n.category === 'campaigns';
+      const baseR = isKeyHub ? 6.2 : 4.4;
+      const radius = Math.max(baseR, Math.min(18.5, baseR + Math.log2(visDeg + 1) * 2.1));
       const mass = 1 + Math.sqrt(visDeg) * 0.45;
-      const color = CATEGORY_COLORS[n.category] || '#94a3b8';
 
       const prev = existingMap.get(n.id);
       if (prev) {
@@ -832,17 +1500,29 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           visibleDegree: visDeg,
           radius,
           mass,
-          color
+          color: catStyle.hex,
+          shape: catStyle.shape
         };
       }
 
       if (graphMode === 'local' && selectedNodeId) {
         if (n.id === selectedNodeId) {
-          return { ...n, x: centerX, y: centerY, vx: 0, vy: 0, visibleDegree: visDeg, radius, mass, color };
+          return {
+            ...n,
+            x: centerX,
+            y: centerY,
+            vx: 0,
+            vy: 0,
+            visibleDegree: visDeg,
+            radius,
+            mass,
+            color: catStyle.hex,
+            shape: catStyle.shape
+          };
         }
         const hop = hopMap.get(n.id) ?? 2;
         const angle = idx * goldenAngle;
-        const ringRadius = hop === 1 ? 155 + (idx % 3) * 25 : 270 + (idx % 4) * 32;
+        const ringRadius = hop === 1 ? 155 + (idx % 3) * 18 : hop === 2 ? 275 + (idx % 4) * 26 : 395 + (idx % 4) * 28;
         return {
           ...n,
           x: centerX + Math.cos(angle) * ringRadius,
@@ -852,14 +1532,15 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           visibleDegree: visDeg,
           radius,
           mass,
-          color
+          color: catStyle.hex,
+          shape: catStyle.shape
         };
       }
 
       const catIdx = Math.max(0, CATEGORY_ORDER.indexOf(n.category));
       const sectorAngle = (catIdx / CATEGORY_ORDER.length) * Math.PI * 2;
       const spreadAngle = sectorAngle + ((idx * goldenAngle) % (Math.PI * 0.7)) - Math.PI * 0.35;
-      const radialDist = visDeg >= 12 ? 95 + (idx % 5) * 22 : 160 + Math.sqrt(idx + 1) * 26;
+      const radialDist = visDeg >= 12 ? 95 + (idx % 5) * 22 : 165 + Math.sqrt(idx + 1) * 26;
 
       return {
         ...n,
@@ -870,7 +1551,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         visibleDegree: visDeg,
         radius,
         mass,
-        color
+        color: catStyle.hex,
+        shape: catStyle.shape
       };
     });
 
@@ -883,7 +1565,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     }
 
     simNodesRef.current = newSimNodes;
-    simAlpha.current = prefersReducedMotion ? 0 : (modeOrFocusChanged ? 0.25 : 0.16);
+    simAlpha.current = prefersReducedMotion ? 0 : (modeOrFocusChanged ? 0.24 : 0.14);
 
     if (modeOrFocusChanged) {
       if (shouldPreserveRestoredViewportRef.current) {
@@ -963,7 +1645,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     return () => canvas.removeEventListener('wheel', onWheel);
   }, []);
 
-  // Simulation + Collision-free Label Rendering Loop
+  // Celestial Cartography Simulation + Collision-free Label Render Loop
   useEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
@@ -976,7 +1658,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     const renderFrame = () => {
       const dpr = window.devicePixelRatio || 1;
       const width = container.clientWidth || 1000;
-      const height = container.clientHeight || 640;
+      const height = container.clientHeight || 660;
 
       const nodes = simNodesRef.current;
       const nodeMap = new Map<string, SimNode>();
@@ -984,7 +1666,16 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
       if ((simAlpha.current > 0.004 || draggedNode.current) && !prefersReducedMotion) {
         const activeAlpha = draggedNode.current ? Math.max(simAlpha.current, 0.25) : simAlpha.current;
-        stepForceSimulation(nodes, visibleEdges, nodeMap, width, height, forcesRef.current, draggedNode.current, activeAlpha);
+        stepForceSimulation(
+          nodes,
+          visibleEdges,
+          nodeMap,
+          width,
+          height,
+          forcesRef.current,
+          draggedNode.current,
+          activeAlpha
+        );
         if (!draggedNode.current) {
           simAlpha.current *= 0.976;
         }
@@ -995,20 +1686,25 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
       const curHover = hoveredRef.current;
       const curSelected = selectedRef.current;
       const curForces = forcesRef.current;
+      const curMode = graphModeRef.current;
+      const curDepth = localDepthRef.current;
       const curSearchMatches = searchMatchesRef.current;
+      const curPathNodes = pathNodeMapRef.current;
+      const curPathEdges = pathEdgeSetRef.current;
+      const hasActivePath = curPathNodes.size >= 2;
 
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, width, height);
 
-      // Subtle architectural dot grid
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.06)';
-      const gridStep = Math.max(18, 44 * curZoom);
+      // Subtle warm antique-brass coordinate micro-ticks in screen space
+      ctx.fillStyle = 'rgba(214, 174, 108, 0.055)';
+      const gridStep = Math.max(22, 52 * curZoom);
       const startX = ((curPan.x % gridStep) + gridStep) % gridStep;
       const startY = ((curPan.y % gridStep) + gridStep) % gridStep;
       for (let gx = startX; gx < width; gx += gridStep) {
         for (let gy = startY; gy < height; gy += gridStep) {
-          ctx.fillRect(gx - 0.5, gy - 0.5, 1.2, 1.2);
+          ctx.fillRect(gx - 0.5, gy - 0.5, 1.1, 1.1);
         }
       }
 
@@ -1017,98 +1713,229 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
       ctx.translate(curPan.x, curPan.y);
       ctx.scale(curZoom, curZoom);
 
+      // Engraved brass astrolabe reticle rings
+      const focalNode = curMode === 'local' && curSelected ? nodeMap.get(curSelected) : null;
+      const reticleX = focalNode ? focalNode.x : width / 2;
+      const reticleY = focalNode ? focalNode.y : height / 2;
+      drawAstrolabeReticle(ctx, reticleX, reticleY, curZoom, curMode === 'local' && Boolean(focalNode), curDepth);
+
       const activeFocusId = curHover || curSelected;
       const activeNeighbors = activeFocusId ? neighborsInView.get(activeFocusId) : null;
 
-      // 1. Draw Edges + Directional Arrowheads
+      // 1. Draw Curved Meridian Edges + Tapered Arrowheads
+      const deferredPathEdges: NormalizedEdge[] = [];
       for (const edge of visibleEdges) {
+        const isPathEdge = hasActivePath && curPathEdges.has(edgeKey(edge.source, edge.target));
+        if (isPathEdge) {
+          deferredPathEdges.push(edge);
+          continue;
+        }
+
         const s = nodeMap.get(edge.source);
         const t = nodeMap.get(edge.target);
         if (!s || !t) continue;
 
-        const isDirect = Boolean(activeFocusId && (s.id === activeFocusId || t.id === activeFocusId));
+        const isDirect = Boolean(!hasActivePath && activeFocusId && (s.id === activeFocusId || t.id === activeFocusId));
         const edgeMeta = EDGE_TYPE_META[edge.type] || EDGE_TYPE_META.mention;
+        const sign = deterministicCurveSign(edge.source, edge.target);
+        const { cx, cy } = computeQuadraticControl(s.x, s.y, t.x, t.y, 0.11, sign);
 
         ctx.beginPath();
         ctx.moveTo(s.x, s.y);
-        ctx.lineTo(t.x, t.y);
+        ctx.quadraticCurveTo(cx, cy, t.x, t.y);
 
         if (isDirect) {
-          ctx.strokeStyle = edgeMeta.color;
-          ctx.globalAlpha = 0.9;
-          ctx.lineWidth = 2.0 / Math.sqrt(curZoom);
+          ctx.strokeStyle = edgeMeta.hex;
+          ctx.globalAlpha = 0.88;
+          ctx.lineWidth = 1.9 / Math.sqrt(curZoom);
+        } else if (hasActivePath) {
+          ctx.strokeStyle = '#57534e';
+          ctx.globalAlpha = 0.08;
+          ctx.lineWidth = 0.7 / curZoom;
         } else if (activeFocusId) {
-          ctx.strokeStyle = '#334155';
-          ctx.globalAlpha = 0.14;
-          ctx.lineWidth = 0.8 / curZoom;
+          ctx.strokeStyle = '#57534e';
+          ctx.globalAlpha = 0.11;
+          ctx.lineWidth = 0.75 / curZoom;
         } else {
-          ctx.strokeStyle =
-            edge.type === 'subclass_of' || edge.type === 'campaign_content'
-              ? edgeMeta.color
-              : '#64748b';
-          ctx.globalAlpha =
-            edge.type === 'subclass_of' || edge.type === 'campaign_content' ? 0.32 : 0.22;
-          ctx.lineWidth = 1.0 / curZoom;
+          const isStructural =
+            edge.type === 'subclass_of' ||
+            edge.type === 'campaign_content' ||
+            edge.type === 'deity_of';
+          ctx.strokeStyle = isStructural ? edgeMeta.hex : '#9a8e7c';
+          ctx.globalAlpha = isStructural ? 0.3 : 0.17;
+          ctx.lineWidth = (isStructural ? 1.05 : 0.85) / curZoom;
         }
         ctx.stroke();
 
-        // Directional arrowheads
-        if (curForces.showArrows && (isDirect || (!activeFocusId && curZoom >= 0.55))) {
-          ctx.globalAlpha = isDirect ? 0.95 : 0.42;
-          const arrowColor = isDirect ? edgeMeta.color : '#94a3b8';
-          drawArrowHead(ctx, s.x, s.y, t.x, t.y, t.radius, curZoom, arrowColor);
+        if (
+          curForces.showArrows &&
+          !hasActivePath &&
+          (isDirect || (!activeFocusId && curZoom >= 0.62))
+        ) {
+          ctx.globalAlpha = isDirect ? 0.94 : 0.34;
+          const arrowColor = isDirect ? edgeMeta.hex : '#b5a795';
+          drawCurvedArrowHead(ctx, cx, cy, t.x, t.y, t.radius, curZoom, arrowColor);
           if (edge.bidirectional) {
-            drawArrowHead(ctx, t.x, t.y, s.x, s.y, s.radius, curZoom, arrowColor);
+            drawCurvedArrowHead(ctx, cx, cy, s.x, s.y, s.radius, curZoom, arrowColor);
           }
         }
         ctx.globalAlpha = 1;
       }
 
-      // 2. Draw Nodes
+      // Draw glowing gilded Shortest-Path arcs on top
+      for (const edge of deferredPathEdges) {
+        const s = nodeMap.get(edge.source);
+        const t = nodeMap.get(edge.target);
+        if (!s || !t) continue;
+        const sign = deterministicCurveSign(edge.source, edge.target);
+        const { cx, cy } = computeQuadraticControl(s.x, s.y, t.x, t.y, 0.12, sign);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.quadraticCurveTo(cx, cy, t.x, t.y);
+        ctx.strokeStyle = 'rgba(245, 198, 107, 0.32)';
+        ctx.lineWidth = 6.5 / Math.sqrt(curZoom);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.quadraticCurveTo(cx, cy, t.x, t.y);
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 2.4 / Math.sqrt(curZoom);
+        ctx.stroke();
+
+        if (curForces.showArrows) {
+          drawCurvedArrowHead(ctx, cx, cy, t.x, t.y, t.radius, curZoom, '#fde68a');
+        }
+        ctx.restore();
+      }
+
+      // 2. Draw Engraved Archival Nodes
       for (const n of nodes) {
         const isHovered = curHover === n.id;
         const isSelected = curSelected === n.id;
         const isSearchMatch = curSearchMatches.has(n.id);
         const isNeighbor = Boolean(activeNeighbors?.has(n.id));
-        const isDimmed = Boolean(activeFocusId && !isHovered && !isSelected && !isNeighbor && !isSearchMatch);
+        const pathIndex = curPathNodes.get(n.id);
+        const isOnPath = pathIndex !== undefined;
+
+        const isDimmed = hasActivePath
+          ? !isOnPath && !isHovered
+          : Boolean(activeFocusId && !isHovered && !isSelected && !isNeighbor && !isSearchMatch);
 
         ctx.save();
-        ctx.globalAlpha = isDimmed ? 0.22 : 1;
+        ctx.globalAlpha = isDimmed ? 0.18 : 1;
 
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+        // Soft warm ambient halo for major hubs, focal, hovered, or path nodes
+        if (isSelected || isHovered || isOnPath || (!isDimmed && n.visibleDegree >= 16)) {
+          const glowR = n.radius * (isSelected || isOnPath ? 2.5 : 2.0);
+          const grad = ctx.createRadialGradient(n.x, n.y, n.radius * 0.3, n.x, n.y, glowR);
+          grad.addColorStop(0, isOnPath ? 'rgba(253, 230, 138, 0.36)' : 'rgba(230, 179, 90, 0.22)');
+          grad.addColorStop(1, 'rgba(9, 8, 7, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, glowR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Subtle 4-point compass rays behind Pantheon deity medallions
+        if (n.shape === 'star' && (curZoom >= 0.45 || isHovered || isSelected || isOnPath)) {
+          const ray = n.radius + 4.2 / Math.sqrt(Math.max(0.4, curZoom));
+          ctx.strokeStyle = isSelected || isOnPath ? 'rgba(253, 230, 138, 0.85)' : 'rgba(243, 217, 139, 0.42)';
+          ctx.lineWidth = 0.9 / Math.max(0.45, curZoom);
+          ctx.beginPath();
+          ctx.moveTo(n.x - ray, n.y);
+          ctx.lineTo(n.x + ray, n.y);
+          ctx.moveTo(n.x, n.y - ray);
+          ctx.lineTo(n.x, n.y + ray);
+          ctx.stroke();
+        }
+
+        // Double engraved outer ring for major hubs, classes, and campaigns
+        if (
+          !isDimmed &&
+          (n.category === 'classes' || n.category === 'campaigns' || n.visibleDegree >= 14) &&
+          !isSelected &&
+          !isHovered &&
+          !isOnPath
+        ) {
+          traceNodeShape(ctx, n.x, n.y, n.radius + 2.8 / Math.sqrt(Math.max(0.4, curZoom)), n.shape);
+          ctx.lineWidth = 0.85 / Math.max(0.45, curZoom);
+          ctx.strokeStyle = n.category === 'campaigns'
+            ? 'rgba(217, 115, 127, 0.48)'
+            : 'rgba(230, 179, 90, 0.44)';
+          ctx.stroke();
+        }
+
+        // Primary mineral-ink silhouette
+        traceNodeShape(ctx, n.x, n.y, n.radius, n.shape);
         ctx.fillStyle = n.color;
         ctx.fill();
 
-        // Crisp separation stroke
-        ctx.lineWidth = (isSelected || isHovered ? 2.4 : 1.1) / curZoom;
-        ctx.strokeStyle = isSelected || isHovered ? '#ffffff' : '#07090e';
+        // Dark recessed obsidian rim for crisp separation against crossing arcs
+        ctx.lineWidth = (isSelected || isHovered || isOnPath ? 2.2 : 1.15) / curZoom;
+        ctx.strokeStyle = isSelected || isHovered || isOnPath ? '#fef3c7' : '#090807';
         ctx.stroke();
 
-        if (isSelected || isHovered || isSearchMatch) {
-          ctx.beginPath();
-          ctx.arc(n.x, n.y, n.radius + 3.5 / curZoom, 0, Math.PI * 2);
-          ctx.lineWidth = 1.5 / curZoom;
-          ctx.strokeStyle = isSelected ? '#f59e0b' : isSearchMatch ? '#38bdf8' : 'rgba(255,255,255,0.75)';
+        // Active selection / hover / search / path brass collar
+        if (isSelected || isHovered || isSearchMatch || isOnPath) {
+          traceNodeShape(ctx, n.x, n.y, n.radius + 4.2 / curZoom, n.shape);
+          ctx.lineWidth = (isOnPath || isSelected ? 1.7 : 1.3) / curZoom;
+          ctx.strokeStyle = isOnPath
+            ? '#fde68a'
+            : isSelected
+              ? '#e6b35a'
+              : isSearchMatch
+                ? '#7dd3fc'
+                : 'rgba(250, 245, 235, 0.78)';
           ctx.stroke();
-        } else if (isNeighbor) {
-          ctx.beginPath();
-          ctx.arc(n.x, n.y, n.radius + 2 / curZoom, 0, Math.PI * 2);
-          ctx.lineWidth = 1.2 / curZoom;
-          ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+        } else if (isNeighbor && !hasActivePath) {
+          traceNodeShape(ctx, n.x, n.y, n.radius + 2.2 / curZoom, n.shape);
+          ctx.lineWidth = 1.05 / curZoom;
+          ctx.strokeStyle = 'rgba(230, 179, 90, 0.62)';
           ctx.stroke();
         }
+
+        // Tiny subtle inner glint pip on large medallions
+        if (n.radius >= 8 && !isDimmed && !isOnPath) {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, Math.max(1.2, n.radius * 0.2), 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(9, 8, 7, 0.32)';
+          ctx.fill();
+        }
+
         ctx.restore();
       }
 
       ctx.restore();
 
-      // 3. Draw Labels in Screen Space with Bounding-Box De-Overlapping + Crisp Halo
-      const fontSize = Math.max(10.5, Math.min(13, 11 * Math.pow(curZoom, 0.15)));
-      ctx.font = `500 ${fontSize}px Inter, system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
+      // 3. Screen-Space Path Step Badges
+      if (hasActivePath) {
+        for (const n of nodes) {
+          const stepNum = curPathNodes.get(n.id);
+          if (stepNum === undefined) continue;
+          const sx = n.x * curZoom + curPan.x;
+          const sy = n.y * curZoom + curPan.y - n.radius * curZoom - 11;
+          ctx.save();
+          ctx.fillStyle = '#0e0c0a';
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = '600 9.5px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#fef3c7';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(stepNum), sx, sy + 0.5);
+          ctx.restore();
+        }
+      }
 
+      // 4. Screen-Space Collision-Free Archival Typography (Cinzel hubs + Plus Jakarta Sans body)
+      const baseSize = Math.max(10.5, Math.min(13, 11 * Math.pow(curZoom, 0.14)));
       const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
       const minDegreeForAutoLabel = Math.max(1, Math.round(9 / (curZoom * curForces.labelDensity)));
 
@@ -1118,31 +1945,51 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           const isHovered = curHover === n.id;
           const isSearchMatch = curSearchMatches.has(n.id);
           const isNeighbor = Boolean(activeNeighbors?.has(n.id));
+          const isOnPath = curPathNodes.has(n.id);
+          const isDisplayHub =
+            n.category === 'classes' ||
+            n.category === 'campaigns' ||
+            n.visibleDegree >= 15;
 
           let priority = 0;
-          if (isHovered) priority = 10000;
-          else if (isSelected) priority = 9000;
+          if (isHovered) priority = 12000;
+          else if (isSelected) priority = 10000;
+          else if (isOnPath) priority = 9000 + n.visibleDegree;
+          else if (hasActivePath) priority = 0;
           else if (isSearchMatch) priority = 7000 + n.visibleDegree;
           else if (isNeighbor) priority = 5000 + n.visibleDegree;
-          else if (!activeFocusId && (curZoom >= 1.35 || n.visibleDegree >= minDegreeForAutoLabel)) {
-            priority = 100 + n.visibleDegree;
+          else if (!activeFocusId && (curZoom >= 1.32 || n.visibleDegree >= minDegreeForAutoLabel)) {
+            priority = (isDisplayHub ? 400 : 100) + n.visibleDegree;
           }
 
-          return { node: n, priority, isImportant: isSelected || isHovered || isSearchMatch || isNeighbor };
+          return {
+            node: n,
+            priority,
+            isImportant: isSelected || isHovered || isSearchMatch || isNeighbor || isOnPath,
+            useSerif: isSelected || isHovered || isOnPath || isDisplayHub
+          };
         })
         .filter(item => item.priority > 0)
         .sort((a, b) => b.priority - a.priority);
 
-      for (const { node, isImportant } of prioritizedLabels) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+
+      for (const { node, isImportant, useSerif } of prioritizedLabels) {
         const sx = node.x * curZoom + curPan.x;
-        const sy = (node.y + node.radius) * curZoom + curPan.y + 5;
+        const sy = (node.y + node.radius) * curZoom + curPan.y + 6;
+        if (sx < -90 || sx > width + 90 || sy < -30 || sy > height + 30) continue;
 
-        if (sx < -80 || sx > width + 80 || sy < -30 || sy > height + 30) continue;
+        const fontSize = useSerif ? baseSize + 0.6 : baseSize;
+        ctx.font = useSerif
+          ? `500 ${fontSize}px "Cinzel", Georgia, serif`
+          : `500 ${fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
 
-        const labelText = node.title.length > 28 && !isImportant ? `${node.title.slice(0, 26)}…` : node.title;
+        const labelText =
+          node.title.length > 28 && !isImportant ? `${node.title.slice(0, 26)}…` : node.title;
         const textWidth = ctx.measureText(labelText).width;
-        const padX = 5;
-        const padY = 2;
+        const padX = 6;
+        const padY = 2.5;
         const box = {
           x1: sx - textWidth / 2 - padX,
           x2: sx + textWidth / 2 + padX,
@@ -1153,21 +2000,26 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         const overlaps = placedBoxes.some(
           b => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
         );
-        if (overlaps && curSelected !== node.id && curHover !== node.id) continue;
+        const mustShow = curSelected === node.id || curHover === node.id || curPathNodes.has(node.id);
+        if (overlaps && !mustShow) continue;
 
         placedBoxes.push(box);
 
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 4;
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(7, 9, 14, 0.92)';
+        ctx.strokeStyle = 'rgba(9, 8, 7, 0.94)';
         ctx.strokeText(labelText, sx, sy);
 
         ctx.fillStyle =
           curSelected === node.id || curHover === node.id
-            ? '#ffffff'
-            : curSearchMatches.has(node.id)
-              ? '#7dd3fc'
-              : '#cbd5e1';
+            ? '#fef9ec'
+            : curPathNodes.has(node.id)
+              ? '#fde68a'
+              : curSearchMatches.has(node.id)
+                ? '#a5f3fc'
+                : useSerif
+                  ? '#e7e0d2'
+                  : '#c9c1b4';
         ctx.fillText(labelText, sx, sy);
       }
 
@@ -1179,7 +2031,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     return () => cancelAnimationFrame(animId);
   }, [visibleEdges, neighborsInView, prefersReducedMotion]);
 
-  // Screen <-> World helper
+  // Screen <-> World helpers
   const getGraphCoords = useCallback((clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
@@ -1193,8 +2045,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
   }, []);
 
   const findHitNode = useCallback((worldX: number, worldY: number): SimNode | undefined => {
-    const pad = 6 / Math.max(0.5, zoomRef.current);
-    // Reverse iterate so topmost rendered nodes hit first
+    const pad = 6.5 / Math.max(0.5, zoomRef.current);
     const nodes = simNodesRef.current;
     for (let i = nodes.length - 1; i >= 0; i--) {
       const n = nodes[i];
@@ -1265,16 +2116,15 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
   };
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    // Prevent drag-pan or node-drag from triggering node selection or deselection
     if (pointerMoveDist.current > 4) return;
 
     const { x, y } = getGraphCoords(e.clientX, e.clientY);
     const hitNode = findHitNode(x, y);
 
     if (hitNode) {
-      setSelectedNodeId(hitNode.id);
+      selectNodeWithHistory(hitNode.id, true);
     } else if (graphMode === 'global') {
-      setSelectedNodeId(null);
+      selectNodeWithHistory(null, false);
     }
   };
 
@@ -1286,11 +2136,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     }
   };
 
-  // Zoom relative to viewport center (instead of screen origin 0,0)
   const zoomAtCenter = useCallback((factor: number) => {
     const container = containerRef.current;
     const width = container?.clientWidth || 1000;
-    const height = container?.clientHeight || 640;
+    const height = container?.clientHeight || 660;
     const cx = width / 2;
     const cy = height / 2;
 
@@ -1312,6 +2161,9 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     setSelectedCategory(preset.category);
     setLayers(preset.layers);
     if (preset.localDepth) setLocalDepth(preset.localDepth);
+    setPathTargetId(null);
+    setShowPathPanel(false);
+    setSelectionHistory([]);
     setSelectedNodeId(preset.focusId);
     setGraphMode(preset.mode);
     setLayoutVersion(v => v + 1);
@@ -1322,7 +2174,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     setSearch('');
     setSelectedCategory('all');
     setGraphMode('global');
-    setSelectedNodeId(null);
+    selectNodeWithHistory(null, false);
     setLayers({
       mentions: true,
       subclasses: true,
@@ -1335,14 +2187,65 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     setLayoutVersion(v => v + 1);
   };
 
-  // Selected entry + grouped full-archive relationships (so Inspector shows every true connection)
+  // Selected entry & full grouped archive relationships
   const selectedEntry = useMemo(
     () => (selectedNodeId ? ENTRY_BY_ID.get(selectedNodeId) || null : null),
     [selectedNodeId]
   );
 
+  const selectedIsDeity = Boolean(
+    selectedEntry && selectedEntry.category === 'pantheons' && !selectedEntry.id.endsWith('/index')
+  );
+
+  const selectedDeityAtmosphere = useMemo(
+    () => (selectedEntry && selectedIsDeity ? resolveDeityAtmosphere(selectedEntry) : null),
+    [selectedEntry, selectedIsDeity]
+  );
+
+  const selectedEntryAtmosphere = useMemo(
+    () => (selectedEntry && !selectedIsDeity ? resolveEntryAtmosphere(selectedEntry) : null),
+    [selectedEntry, selectedIsDeity]
+  );
+
+  // Dynamic Frontispiece Banner Plate (shifts smoothly on selection or active preset)
+  const bannerFrontispiece = useMemo(() => {
+    if (selectedEntry && selectedDeityAtmosphere) {
+      return {
+        src: selectedDeityAtmosphere.plate.src,
+        alt: selectedDeityAtmosphere.plate.alt,
+        caption: `${selectedDeityAtmosphere.plate.caption} · ${selectedEntry.title}`,
+        objectPos: selectedDeityAtmosphere.objectPosClass,
+        washClass: selectedDeityAtmosphere.palette.washClass,
+        fallbackBgClass: selectedDeityAtmosphere.palette.fallbackBgClass,
+        flipped: selectedDeityAtmosphere.flipped
+      };
+    }
+    if (selectedEntry && selectedEntryAtmosphere) {
+      return {
+        src: selectedEntryAtmosphere.plate.src,
+        alt: selectedEntryAtmosphere.plate.alt,
+        caption: `${selectedEntryAtmosphere.plate.caption} · ${selectedEntry.title}`,
+        objectPos: selectedEntryAtmosphere.heroPos,
+        washClass: selectedEntryAtmosphere.washClass,
+        fallbackBgClass: selectedEntryAtmosphere.fallbackBgClass,
+        flipped: selectedEntryAtmosphere.flipped
+      };
+    }
+    const preset = activePresetId ? GRAPH_PRESETS.find(p => p.id === activePresetId) : null;
+    const plate = ARCHIVAL_PLATES[preset?.plateKey || 'graphAtlas'];
+    return {
+      src: plate.src,
+      alt: plate.alt,
+      caption: plate.caption,
+      objectPos: preset && preset.plateKey !== 'graphAtlas' ? 'object-[68%_42%]' : 'object-[82%_52%]',
+      washClass: 'bg-gradient-to-r from-[#0b0908]/90 via-[#0b0908]/45 to-amber-950/15',
+      fallbackBgClass: 'bg-gradient-to-r from-[#120f0c] via-[#0e0c0a] to-[#090807]',
+      flipped: false
+    };
+  }, [selectedEntry, selectedDeityAtmosphere, selectedEntryAtmosphere, activePresetId]);
+
   const selectedConnections = useMemo(() => {
-    if (!selectedNodeId) return { structural: [], outgoing: [], incoming: [], hiddenSpellCount: 0 };
+    if (!selectedNodeId) return { structural: [], outgoing: [], incoming: [], hiddenSpellCount: 0, totalCount: 0 };
 
     const structural: Array<{ node: GraphNode; label: string; edgeType: EdgeType }> = [];
     const outgoing: Array<{ node: GraphNode; label: string; mutual?: boolean }> = [];
@@ -1379,7 +2282,7 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         } else if (edge.type === 'campaign_content') {
           relationLabel = isSrc ? 'Part of realm' : 'Realm content';
         } else if (edge.type === 'domain_synergy') {
-          relationLabel = isSrc ? 'Favored subclass' : 'Favored by deity';
+          relationLabel = isSrc ? 'Favored archetype' : 'Favored by deity';
         } else if (edge.type === 'spell_list') {
           relationLabel = isSrc ? 'Available to' : 'Spell on list';
         } else if (edge.type === 'deity_of') {
@@ -1397,8 +2300,33 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     outgoing.sort(byTitle);
     incoming.sort(byTitle);
 
-    return { structural, outgoing, incoming, hiddenSpellCount };
+    return {
+      structural,
+      outgoing,
+      incoming,
+      hiddenSpellCount,
+      totalCount: structural.length + outgoing.length + incoming.length
+    };
   }, [selectedNodeId, layers.spells]);
+
+  const filteredConnections = useMemo(() => {
+    const q = connectionFilter.trim().toLowerCase();
+    if (!q) return selectedConnections;
+    const match = (title: string, extra?: string) =>
+      title.toLowerCase().includes(q) || (extra ? extra.toLowerCase().includes(q) : false);
+    return {
+      ...selectedConnections,
+      structural: selectedConnections.structural.filter(c =>
+        match(c.node.title, `${c.label} ${c.node.category}`)
+      ),
+      outgoing: selectedConnections.outgoing.filter(c =>
+        match(c.node.title, `${c.label} ${c.node.category}`)
+      ),
+      incoming: selectedConnections.incoming.filter(c =>
+        match(c.node.title, `${c.label} ${c.node.category}`)
+      )
+    };
+  }, [selectedConnections, connectionFilter]);
 
   const hoveredNode = useMemo(
     () => (hoveredNodeId ? NODE_BY_ID.get(hoveredNodeId) || null : null),
@@ -1410,52 +2338,131 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
     [hoveredNodeId]
   );
 
+  const previousNode = useMemo(() => {
+    if (selectionHistory.length === 0) return null;
+    return NODE_BY_ID.get(selectionHistory[selectionHistory.length - 1]) || null;
+  }, [selectionHistory]);
+
+  const activeLayerCount = useMemo(() => {
+    return (
+      (layers.mentions ? 1 : 0) +
+      (layers.subclasses ? 1 : 0) +
+      (layers.options ? 1 : 0) +
+      (layers.campaigns ? 1 : 0) +
+      (layers.pantheons ? 1 : 0) +
+      (layers.spells ? 1 : 0)
+    );
+  }, [layers]);
+
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && searchMatchedNodes.length > 0) {
       const top = searchMatchedNodes[0];
-      setSelectedNodeId(top.id);
+      selectNodeWithHistory(top.id, true);
       centerOnNode(top.id, Math.max(1.15, zoomRef.current));
     }
   };
 
-  const canvasCursorClass = draggedNode.current || isDraggingCanvas.current
-    ? 'cursor-grabbing'
-    : hoveredNodeId
-      ? 'cursor-pointer'
-      : 'cursor-grab';
+  const canvasCursorClass =
+    draggedNode.current || isDraggingCanvas.current
+      ? 'cursor-grabbing'
+      : hoveredNodeId
+        ? 'cursor-pointer'
+        : 'cursor-grab';
+
+  const selectedCatStyle = selectedEntry ? getCatStyle(selectedEntry.category) : DEFAULT_CAT_STYLE;
+
+  const activePreset = activePresetId ? GRAPH_PRESETS.find(p => p.id === activePresetId) : null;
 
   return (
-    <div className="max-w-7xl mx-auto space-y-3">
-      {/* Control Header */}
-      <div className="bg-stone-900 border border-stone-800 rounded-xl p-3.5 md:p-4 flex flex-col gap-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Identity & Telemetry */}
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="font-fantasy text-xl md:text-2xl font-bold text-stone-100 flex items-center gap-2 tracking-tight">
-              <Network className="w-5 h-5 text-amber-400 shrink-0" />
-              <span>Knowledge Graph</span>
+    <div className="max-w-7xl mx-auto space-y-3 folio-enter">
+      {/* Compact Editorial Frontispiece Header */}
+      <header
+        className={`relative rounded-md border border-stone-800/90 overflow-hidden ${bannerFrontispiece.fallbackBgClass}`}
+      >
+        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+          <div className={`w-full h-full ${bannerFrontispiece.flipped ? '-scale-x-100' : ''}`}>
+            <img
+              key={bannerFrontispiece.src}
+              src={bannerFrontispiece.src}
+              alt={bannerFrontispiece.alt}
+              referrerPolicy="no-referrer"
+              className={`w-full h-full object-cover opacity-70 transition-opacity duration-500 ${bannerFrontispiece.objectPos}`}
+            />
+          </div>
+          <div className={`absolute inset-0 ${bannerFrontispiece.washClass}`} />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0b0908]/96 via-[#0b0908]/76 to-[#0b0908]/22" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0b0908]/88 via-transparent to-[#0b0908]/35" />
+        </div>
+
+        <div className="relative z-10 px-5 py-4 md:px-6 md:py-5 flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-1 max-w-2xl">
+            <div className="text-[11px] font-sans text-amber-200/85 tracking-wide">
+              Cross-Reference Atlas
+              {selectedEntry ? (
+                <>
+                  <span aria-hidden="true" className="mx-1.5 text-stone-500">·</span>
+                  <span className="text-stone-300">Inspecting {selectedEntry.title}</span>
+                </>
+              ) : activePreset ? (
+                <>
+                  <span aria-hidden="true" className="mx-1.5 text-stone-500">·</span>
+                  <span className="text-stone-300">{activePreset.label}</span>
+                </>
+              ) : null}
+            </div>
+            <h1 className="font-fantasy text-2xl md:text-[1.85rem] font-medium text-stone-50 tracking-tight leading-tight text-balance drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+              Knowledge Graph
             </h1>
-            <span className="font-mono tabular-nums text-xs text-stone-400">
-              {visibleNodes.length} nodes · {visibleEdges.length} edges
-              {graphMode === 'local' ? ` · ${localDepth}-hop local` : ` · ${ALL_GRAPH_NODES.length} indexed`}
-            </span>
+            <p className="font-serif italic text-[0.95rem] text-stone-300/95 leading-snug drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+              {activePreset
+                ? activePreset.description
+                : 'An interactive celestial index linking realms, pantheons, lineages, classes, relics, and lore.'}
+            </p>
           </div>
 
-          {/* Primary Toolbar */}
+          <div className="flex flex-col md:items-end gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-mono tabular-nums text-stone-300 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+              <span>
+                <strong className="text-stone-50 font-medium">{visibleNodes.length}</strong> shown
+              </span>
+              <span aria-hidden="true" className="text-stone-600">·</span>
+              <span>
+                <strong className="text-amber-200 font-medium">{visibleEdges.length.toLocaleString()}</strong> edges
+              </span>
+              <span aria-hidden="true" className="text-stone-600">·</span>
+              <span className="text-stone-400">
+                {graphMode === 'local'
+                  ? `${localDepth}-hop orbit`
+                  : `${ALL_GRAPH_NODES.length.toLocaleString()} indexed`}
+              </span>
+            </div>
+            <span className="hidden md:inline text-[11px] font-serif italic text-stone-400/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+              {bannerFrontispiece.caption}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* Unified Instrument Toolbar + Curated View Ribbon */}
+      <div className="bg-[#0e0c0a] border border-stone-800/90 rounded-md divide-y divide-stone-800/80">
+        {/* Row 1: Scope, Search, Category, Layers/Forces, Viewport Actions */}
+        <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             {/* Global vs Local Scope */}
-            <div className="inline-flex bg-stone-950 border border-stone-800 rounded-lg p-0.5 text-xs">
+            <div className="inline-flex bg-[#090807] border border-stone-800 rounded-sm p-0.5 text-xs">
               <button
+                type="button"
                 onClick={() => setGraphMode('global')}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   graphMode === 'global'
-                    ? 'bg-amber-500 text-stone-950'
+                    ? 'bg-amber-950/75 text-amber-100 ring-1 ring-inset ring-amber-500/45'
                     : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
                 Global
               </button>
               <button
+                type="button"
                 onClick={() => {
                   if (selectedNodeId) {
                     setGraphMode('local');
@@ -1463,13 +2470,17 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                   }
                 }}
                 disabled={!selectedNodeId}
-                title={selectedNodeId ? 'Isolate local neighborhood around selected node' : 'Select a node first to open Local Graph'}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors flex items-center gap-1 ${
+                title={
+                  selectedNodeId
+                    ? 'Isolate orbital neighborhood around selected entry'
+                    : 'Select a node first to open Local Graph'
+                }
+                className={`px-3 py-1 rounded-xs font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                   graphMode === 'local'
-                    ? 'bg-amber-500 text-stone-950 cursor-pointer'
+                    ? 'bg-amber-950/75 text-amber-100 ring-1 ring-inset ring-amber-500/45 cursor-pointer'
                     : selectedNodeId
                       ? 'text-stone-300 hover:text-stone-100 cursor-pointer'
-                      : 'text-stone-400 opacity-45 cursor-not-allowed'
+                      : 'text-stone-500 opacity-50 cursor-not-allowed'
                 }`}
               >
                 <GitBranch className="w-3 h-3" />
@@ -1479,14 +2490,17 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
             {/* Depth control in Local mode */}
             {graphMode === 'local' && (
-              <div className="inline-flex items-center bg-stone-950 border border-stone-800 rounded-lg px-1.5 py-0.5 text-xs font-mono tabular-nums">
-                <span className="text-stone-400 mr-1.5 text-[11px]">Depth</span>
+              <div className="inline-flex items-center bg-[#090807] border border-stone-800 rounded-sm px-2 py-0.5 text-xs font-mono tabular-nums">
+                <span className="text-stone-400 mr-1.5 font-sans text-[11px]">Depth</span>
                 {([1, 2, 3] as const).map(d => (
                   <button
                     key={d}
+                    type="button"
                     onClick={() => setLocalDepth(d)}
-                    className={`w-6 h-6 rounded text-center transition-colors cursor-pointer ${
-                      localDepth === d ? 'bg-stone-800 text-amber-400 font-semibold' : 'text-stone-400 hover:text-stone-200'
+                    className={`w-6 h-6 rounded-xs text-center transition-colors cursor-pointer ${
+                      localDepth === d
+                        ? 'bg-stone-800 text-amber-200 font-semibold'
+                        : 'text-stone-400 hover:text-stone-200'
                     }`}
                   >
                     {d}
@@ -1497,17 +2511,18 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
             {/* Search Input */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Focus or search node…"
+                placeholder="Search archive node…"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 onKeyDown={handleSearchKeyDown}
-                className="bg-stone-950 border border-stone-800 rounded-lg pl-8 pr-7 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:border-amber-500 focus:outline-none w-44 md:w-52"
+                className="bg-[#090807] border border-stone-800 rounded-sm pl-8 pr-7 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:border-amber-500/70 focus:outline-none w-48 md:w-56"
               />
               {search && (
                 <button
+                  type="button"
                   onClick={() => setSearch('')}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-200 cursor-pointer"
                   aria-label="Clear search"
@@ -1516,24 +2531,31 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 </button>
               )}
 
-              {/* Quick match selector while searching */}
+              {/* Quick match dropdown */}
               {searchQuery && searchMatchedNodes.length > 0 && (
-                <div className="absolute left-0 right-0 top-full mt-1 bg-stone-900 border border-stone-700 rounded-lg shadow-xl z-30 max-h-56 overflow-y-auto divide-y divide-stone-800/80">
-                  {searchMatchedNodes.slice(0, 8).map(match => (
-                    <button
-                      key={match.id}
-                      onClick={() => {
-                        setSelectedNodeId(match.id);
-                        centerOnNode(match.id, 1.15);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 hover:bg-stone-800 flex items-center justify-between gap-2 text-xs cursor-pointer"
-                    >
-                      <span className="truncate text-stone-200 font-medium">{match.title}</span>
-                      <span className="text-[10px] text-stone-400 font-mono shrink-0 capitalize">
-                        {match.category.replace('-', ' ')}
-                      </span>
-                    </button>
-                  ))}
+                <div className="absolute left-0 right-0 top-full mt-1 bg-[#12100e] border border-stone-700/90 rounded-sm shadow-2xl z-30 max-h-60 overflow-y-auto divide-y divide-stone-800/75 min-w-[16rem]">
+                  {searchMatchedNodes.slice(0, 8).map(match => {
+                    const cs = getCatStyle(match.category);
+                    return (
+                      <button
+                        key={match.id}
+                        type="button"
+                        onClick={() => {
+                          selectNodeWithHistory(match.id, true);
+                          centerOnNode(match.id, 1.15);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-stone-800/80 flex items-center justify-between gap-2.5 text-xs cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <CategoryGlyph style={cs} />
+                          <span className="truncate text-stone-100 font-medium">{match.title}</span>
+                        </span>
+                        <span className="text-[11px] text-stone-400 font-sans shrink-0">
+                          {cs.label}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1545,51 +2567,49 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 setSelectedCategory(e.target.value);
                 setActivePresetId(null);
               }}
-              className="bg-stone-950 border border-stone-800 text-xs text-stone-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none cursor-pointer"
+              className="bg-[#090807] border border-stone-800 text-xs text-stone-300 rounded-sm px-2.5 py-1.5 focus:border-amber-500/70 focus:outline-none cursor-pointer"
               aria-label="Filter by category"
             >
               <option value="all">All Categories</option>
-              <option value="classes">Classes</option>
-              <option value="subclasses">Subclasses</option>
-              <option value="class-options">Class Options</option>
-              <option value="fighting-styles">Fighting Styles</option>
-              <option value="feats">Feats</option>
-              <option value="races">Races</option>
-              <option value="backgrounds">Backgrounds</option>
-              <option value="spells">Spells</option>
-              <option value="items">Items</option>
-              <option value="monsters">Monsters</option>
-              <option value="campaigns">Campaigns</option>
-              <option value="pantheons">Pantheons &amp; Deities</option>
-              <option value="rules">Rules</option>
-              <option value="guide">Guide</option>
+              {ACTIVE_CATEGORY_ORDER.map(cat => (
+                <option key={cat} value={cat}>
+                  {getCatStyle(cat).label}
+                </option>
+              ))}
             </select>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-2">
             {/* Layer Filters & Forces Toggles */}
             <button
+              type="button"
               onClick={() => {
                 setShowFiltersPanel(v => !v);
                 setShowForcesPanel(false);
               }}
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1.5 rounded-sm border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 showFiltersPanel
-                  ? 'bg-stone-800 border-amber-500/60 text-amber-300'
-                  : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
+                  ? 'bg-amber-950/55 border-amber-500/55 text-amber-200'
+                  : 'bg-[#090807] border-stone-800 text-stone-300 hover:border-stone-700 hover:text-stone-100'
               }`}
             >
-              <HeraldicBanner className="w-3.5 h-3.5" />
+              <Layers className="w-3.5 h-3.5" />
               <span>Layers</span>
+              <span className="font-mono tabular-nums text-[10px] text-stone-400">
+                {activeLayerCount}/6
+              </span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setShowForcesPanel(v => !v);
                 setShowFiltersPanel(false);
               }}
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1.5 rounded-sm border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 showForcesPanel
-                  ? 'bg-stone-800 border-amber-500/60 text-amber-300'
-                  : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
+                  ? 'bg-amber-950/55 border-amber-500/55 text-amber-200'
+                  : 'bg-[#090807] border-stone-800 text-stone-300 hover:border-stone-700 hover:text-stone-100'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1597,46 +2617,59 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             </button>
 
             {/* Viewport Controls */}
-            <div className="flex items-center gap-0.5 bg-stone-950 p-0.5 rounded-lg border border-stone-800">
+            <div className="inline-flex items-center bg-[#090807] rounded-sm border border-stone-800 divide-x divide-stone-800/80 overflow-hidden">
               <button
+                type="button"
                 onClick={() => zoomAtCenter(1.22)}
-                className="p-1.5 hover:bg-stone-800 rounded text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
-                title="Zoom In"
-                aria-label="Zoom In"
+                className="p-1.5 hover:bg-stone-800/80 text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
+                title="Zoom in"
+                aria-label="Zoom in"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
                 onClick={() => zoomAtCenter(0.82)}
-                className="p-1.5 hover:bg-stone-800 rounded text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
-                title="Zoom Out"
-                aria-label="Zoom Out"
+                className="p-1.5 hover:bg-stone-800/80 text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
+                title="Zoom out"
+                aria-label="Zoom out"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
               <button
+                type="button"
                 onClick={() => fitGraphToViewport()}
-                className="p-1.5 hover:bg-stone-800 rounded text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
-                title="Fit Graph to Screen"
-                aria-label="Fit Graph to Screen"
+                className="px-2 py-1.5 hover:bg-stone-800/80 text-stone-400 hover:text-stone-100 text-[11px] font-sans transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                title="Fit graph to screen"
               >
-                <Maximize2 className="w-3.5 h-3.5" />
+                Fit
               </button>
               {selectedNodeId && (
                 <button
+                  type="button"
                   onClick={() => centerOnNode(selectedNodeId)}
-                  className="p-1.5 hover:bg-stone-800 rounded text-amber-400 hover:text-amber-300 transition-colors cursor-pointer"
-                  title="Center Selected Node"
-                  aria-label="Center Selected Node"
+                  className="p-1.5 hover:bg-stone-800/80 text-amber-300 hover:text-amber-100 transition-colors cursor-pointer"
+                  title="Center selected node"
+                  aria-label="Center selected node"
                 >
                   <Crosshair className="w-3.5 h-3.5" />
                 </button>
               )}
               <button
+                type="button"
+                onClick={() => setExpandedViewport(v => !v)}
+                className="p-1.5 hover:bg-stone-800/80 text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
+                title={expandedViewport ? 'Compact height' : 'Expand canvas height'}
+                aria-label={expandedViewport ? 'Compact height' : 'Expand canvas height'}
+              >
+                {expandedViewport ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                type="button"
                 onClick={resetAll}
-                className="p-1.5 hover:bg-stone-800 rounded text-stone-400 hover:text-stone-200 transition-colors cursor-pointer"
-                title="Reset Graph View"
-                aria-label="Reset Graph View"
+                className="p-1.5 hover:bg-stone-800/80 text-stone-400 hover:text-stone-100 transition-colors cursor-pointer"
+                title="Reset view"
+                aria-label="Reset view"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -1644,10 +2677,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           </div>
         </div>
 
-        {/* Curated Exploration Presets */}
-        <div className="pt-2.5 border-t border-stone-800/80 flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-stone-400 mr-1">
-            Views:
+        {/* Row 2: Curated Plates / Preset Views (clean hairline tabs) */}
+        <div className="px-3.5 py-2 flex items-center gap-1 overflow-x-auto text-xs bg-[#0b0908]/60">
+          <span className="text-[11px] font-serif italic text-stone-400 mr-2 shrink-0">
+            Curated charts
           </span>
           {GRAPH_PRESETS.map(preset => {
             const isActive = activePresetId === preset.id;
@@ -1657,10 +2690,10 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                 type="button"
                 onClick={() => applyPreset(preset)}
                 title={preset.description}
-                className={`px-2.5 py-1 rounded-lg border text-xs font-sans font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 rounded-xs text-xs font-sans transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b ${
                   isActive
-                    ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
-                    : 'bg-stone-950 border-stone-800 text-stone-300 hover:text-stone-100 hover:border-stone-700'
+                    ? 'bg-stone-800/70 text-amber-200 border-amber-400/80 font-medium'
+                    : 'text-stone-400 border-transparent hover:text-stone-100 hover:bg-stone-900/70'
                 }`}
               >
                 {preset.label}
@@ -1669,33 +2702,29 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           })}
         </div>
 
-        {/* Relationship Layers Drawer */}
+        {/* Collapsible Relationship Layers Drawer */}
         {showFiltersPanel && (
-          <div className="pt-2.5 border-t border-stone-800 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-            <span className="text-[11px] uppercase tracking-wider font-mono text-stone-400">
-              Connection Types
+          <div className="px-4 py-3 bg-[#0b0908] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+            <span className="text-[11px] font-serif italic text-stone-400 mr-1">
+              Connection layers
             </span>
-            {[
-              { key: 'mentions', label: 'Wikilink Mentions', color: '#38bdf8' },
-              { key: 'subclasses', label: 'Subclasses', color: '#f59e0b' },
-              { key: 'options', label: 'Class Options', color: '#eab308' },
-              { key: 'campaigns', label: 'Campaign Realms', color: '#fb7185' },
-              { key: 'pantheons', label: 'Pantheons & Domains', color: '#fde047' },
-              { key: 'spells', label: 'Spell Lists', color: '#a78bfa' },
-              { key: 'showOrphans', label: 'Show Unlinked Nodes', color: '#a8a29e' }
-            ].map(item => {
-              const checked = layers[item.key as keyof LayerFilters];
+            {LAYER_TOGGLE_ITEMS.map(item => {
+              const checked = layers[item.key];
               return (
-                <label key={item.key} className="inline-flex items-center gap-2 cursor-pointer select-none text-stone-300 hover:text-white">
+                <label
+                  key={item.key}
+                  className="inline-flex items-center gap-2 cursor-pointer select-none text-stone-300 hover:text-stone-100 whitespace-nowrap shrink-0"
+                >
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={e =>
-                      setLayers(prev => ({ ...prev, [item.key]: e.target.checked }))
-                    }
-                    className="accent-amber-500 rounded border-stone-700 bg-stone-950"
+                    onChange={e => {
+                      setActivePresetId(null);
+                      setLayers(prev => ({ ...prev, [item.key]: e.target.checked }));
+                    }}
+                    className="accent-amber-500 rounded-xs border-stone-700 bg-[#090807] cursor-pointer"
                   />
-                  <span className="w-2 h-2 rounded-xs shrink-0" style={{ backgroundColor: item.color }} />
+                  <span className={`w-2 h-2 rounded-xs shrink-0 ${item.swatchClass}`} aria-hidden="true" />
                   <span>{item.label}</span>
                 </label>
               );
@@ -1703,13 +2732,13 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           </div>
         )}
 
-        {/* Obsidian Physics Forces Drawer */}
+        {/* Collapsible Physics Forces Drawer */}
         {showForcesPanel && (
-          <div className="pt-2.5 border-t border-stone-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs items-center">
+          <div className="px-4 py-3 bg-[#0b0908] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs items-center">
             <div>
               <div className="flex justify-between text-stone-400 mb-1">
-                <span>Repel Force</span>
-                <span className="font-mono tabular-nums text-stone-300">{forces.repelStrength}</span>
+                <span>Repel force</span>
+                <span className="font-mono tabular-nums text-stone-200">{forces.repelStrength}</span>
               </div>
               <input
                 type="range"
@@ -1724,8 +2753,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
             <div>
               <div className="flex justify-between text-stone-400 mb-1">
-                <span>Link Distance</span>
-                <span className="font-mono tabular-nums text-stone-300">{forces.linkDistance}px</span>
+                <span>Link distance</span>
+                <span className="font-mono tabular-nums text-stone-200">{forces.linkDistance}px</span>
               </div>
               <input
                 type="range"
@@ -1740,8 +2769,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
             <div>
               <div className="flex justify-between text-stone-400 mb-1">
-                <span>Center Gravity</span>
-                <span className="font-mono tabular-nums text-stone-300">{forces.centerPull.toFixed(1)}</span>
+                <span>Center pull</span>
+                <span className="font-mono tabular-nums text-stone-200">{forces.centerPull.toFixed(1)}</span>
               </div>
               <input
                 type="range"
@@ -1756,8 +2785,8 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
 
             <div>
               <div className="flex justify-between text-stone-400 mb-1">
-                <span>Label Threshold</span>
-                <span className="font-mono tabular-nums text-stone-300">{forces.labelDensity.toFixed(1)}x</span>
+                <span>Label density</span>
+                <span className="font-mono tabular-nums text-stone-200">{forces.labelDensity.toFixed(1)}×</span>
               </div>
               <input
                 type="range"
@@ -1771,19 +2800,20 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
             </div>
 
             <div className="flex items-center justify-between sm:justify-end gap-3">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-stone-300">
+              <label className="inline-flex items-center gap-2 cursor-pointer text-stone-300 select-none whitespace-nowrap shrink-0">
                 <input
                   type="checkbox"
                   checked={forces.showArrows}
                   onChange={e => setForces(f => ({ ...f, showArrows: e.target.checked }))}
-                  className="accent-amber-500"
+                  className="accent-amber-500 cursor-pointer"
                 />
                 <span>Arrows</span>
               </label>
 
               <button
+                type="button"
                 onClick={() => setLayoutVersion(v => v + 1)}
-                className="px-2.5 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-stone-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-sm bg-stone-800/90 hover:bg-stone-700 border border-stone-700/80 text-stone-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RefreshCw className="w-3 h-3" />
                 <span>Re-layout</span>
@@ -1793,9 +2823,82 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
         )}
       </div>
 
-      {/* Main Graph Viewport + Inspector Drawer */}
-      <div className="relative rounded-xl border border-stone-800 bg-[#0c0a09] overflow-hidden h-[680px]">
-        <div ref={containerRef} className="w-full h-full">
+      {/* Active Traced Path Banner (when inspecting a provenance chain) */}
+      {tracedPath && selectedEntry && pathTargetId && (
+        <div className="bg-[#15110c] border border-amber-700/50 rounded-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <Route className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="font-mono tabular-nums text-amber-200 mr-1">
+              {tracedPath.hops.length - 1} {tracedPath.hops.length - 1 === 1 ? 'hop' : 'hops'}
+            </span>
+            {tracedPath.hops.map((hop, idx) => {
+              const node = NODE_BY_ID.get(hop.nodeId);
+              if (!node) return null;
+              return (
+                <React.Fragment key={hop.nodeId}>
+                  {idx > 0 && (
+                    <span className="text-[11px] font-serif italic text-stone-400 px-0.5">
+                      — {hop.viaLabel} →
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => centerOnNode(hop.nodeId, Math.max(1.1, zoomRef.current))}
+                    className="text-stone-100 hover:text-amber-200 font-medium underline decoration-amber-500/40 underline-offset-2 cursor-pointer whitespace-nowrap"
+                  >
+                    {idx + 1}. {node.title}
+                  </button>
+                </React.Fragment>
+              );
+            })}
+            {tracedPath.usedHiddenLayers && (
+              <span className="text-[11px] font-serif italic text-stone-400 ml-1">
+                (bridges a hidden layer)
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={fitPathToViewport}
+              className="px-2.5 py-1 rounded-xs bg-amber-950/60 border border-amber-600/50 text-amber-200 hover:bg-amber-900/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Fit path
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPathTargetId(null);
+                setPathQuery('');
+              }}
+              className="px-2 py-1 rounded-xs text-stone-400 hover:text-stone-100 hover:bg-stone-800/80 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Celestial Cartography Canvas + Inspector Drawer */}
+      <div
+        className={`relative rounded-md border border-stone-800/95 bg-[#090807] overflow-hidden shadow-[inset_0_1px_0_rgba(230,179,90,0.08)] transition-all ${
+          expandedViewport ? 'h-[calc(100vh-148px)] min-h-[680px]' : 'h-[660px]'
+        }`}
+      >
+        {/* Whisper-subtle painted oil underlay (high-contrast obsidian center preserved via vignette) */}
+        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+          <img
+            src={ARCHIVAL_PLATES.graphAtlas.src}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-[78%_54%] opacity-[0.09]"
+          />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_68%_68%_at_50%_50%,rgba(9,8,7,0.84)_0%,rgba(9,8,7,0.58)_62%,rgba(7,6,5,0.92)_100%)]" />
+        </div>
+
+        {/* Interactive Force-Directed Canvas */}
+        <div ref={containerRef} className="relative z-10 w-full h-full">
           <canvas
             ref={canvasRef}
             onMouseDown={handleMouseDown}
@@ -1808,138 +2911,323 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
           />
         </div>
 
-        {/* Empty state */}
+        {/* Empty State */}
         {visibleNodes.length === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="bg-stone-900/95 border border-stone-800 rounded-xl p-5 text-center max-w-sm pointer-events-auto space-y-2">
-              <div className="text-sm font-semibold text-stone-200">No matching nodes in current view</div>
-              <p className="text-xs text-stone-400">
-                Enable Spell Lists, turn on Show Unlinked Nodes, or clear your search filter.
+          <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+            <div className="bg-[#110f0d]/96 border border-stone-800 rounded-md p-6 text-center max-w-sm pointer-events-auto space-y-2.5 shadow-2xl">
+              <div className="font-fantasy text-base font-medium text-stone-100">
+                No matching entries in view
+              </div>
+              <p className="text-xs font-serif italic text-stone-400 leading-relaxed">
+                Enable Spell Lists, reveal unlinked entries, or clear your current search filter.
               </p>
               <button
+                type="button"
                 onClick={() => setLayers(prev => ({ ...prev, spells: true, showOrphans: true }))}
-                className="px-3 py-1.5 rounded-lg bg-amber-500 text-stone-950 font-semibold text-xs hover:bg-amber-400 transition-colors cursor-pointer"
+                className="px-4 py-1.5 rounded-sm bg-amber-950/75 border border-amber-500/55 text-amber-100 font-medium text-xs hover:bg-amber-900/60 transition-colors cursor-pointer"
               >
-                Show All Layers & Unlinked
+                Show all layers &amp; unlinked
               </button>
             </div>
           </div>
         )}
 
-        {/* Clickable Category Legend (Desktop) */}
-        <div className="absolute top-3 left-3 bg-stone-900/90 border border-stone-800 rounded-lg p-2.5 text-[11px] hidden md:block max-w-[248px]">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
-              Categories
-            </span>
-            {selectedCategory !== 'all' && (
-              <button
-                onClick={() => {
-                  setSelectedCategory('all');
-                  setActivePresetId(null);
-                }}
-                className="text-[10px] text-amber-400 hover:text-amber-300 cursor-pointer"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-            {ACTIVE_CATEGORY_ORDER.map(cat => {
-              const col = CATEGORY_COLORS[cat] || '#a8a29e';
-              const active = selectedCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  onClick={() => {
-                    setSelectedCategory(prev => (prev === cat ? 'all' : cat));
-                    setActivePresetId(null);
-                  }}
-                  className={`flex items-center gap-1.5 text-left capitalize transition-colors truncate cursor-pointer ${
-                    active ? 'text-amber-300 font-semibold' : 'text-stone-300 hover:text-white'
-                  }`}
-                >
-                  <span className="w-2 h-2 rounded-xs shrink-0" style={{ backgroundColor: col }} />
-                  <span className="truncate">{cat.replace('-', ' ')}</span>
-                </button>
-              );
-            })}
-          </div>
+        {/* Collapsible Curatorial Index Legend (Desktop) */}
+        <div className="absolute top-3 left-3 z-20 hidden md:block">
+          {showLegend ? (
+            <div className="bg-[#0e0c0a]/92 backdrop-blur-xs border border-stone-800/90 rounded-sm w-56 overflow-hidden shadow-xl">
+              <div className="px-3 py-2 border-b border-stone-800/80 flex items-center justify-between gap-2">
+                <span className="font-fantasy text-[11px] font-medium text-stone-300 tracking-wide">
+                  Atlas Key
+                </span>
+                <div className="flex items-center gap-2">
+                  {selectedCategory !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory('all');
+                        setActivePresetId(null);
+                      }}
+                      className="text-[11px] text-amber-300 hover:text-amber-100 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowLegend(false)}
+                    className="text-stone-500 hover:text-stone-200 cursor-pointer"
+                    title="Collapse key"
+                    aria-label="Collapse key"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className="p-2.5 space-y-2.5 max-h-[420px] overflow-y-auto text-[11px]">
+                {LEGEND_FAMILIES.map(fam => {
+                  const cats = ACTIVE_CATEGORY_ORDER.filter(c => getCatStyle(c).family === fam.id);
+                  if (cats.length === 0) return null;
+                  return (
+                    <div key={fam.id} className="space-y-1">
+                      <div className="text-[10px] font-serif italic text-stone-500 px-1">
+                        {fam.label}
+                      </div>
+                      <div className="space-y-0.5">
+                        {cats.map(cat => {
+                          const cs = getCatStyle(cat);
+                          const count = categoryCountsInView.get(cat) || 0;
+                          const active = selectedCategory === cat;
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCategory(prev => (prev === cat ? 'all' : cat));
+                                setActivePresetId(null);
+                              }}
+                              className={`w-full px-1.5 py-0.5 rounded-xs flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-amber-950/60 text-amber-200 font-medium'
+                                  : count > 0
+                                    ? 'text-stone-300 hover:text-stone-50 hover:bg-stone-800/50'
+                                    : 'text-stone-500 hover:text-stone-300 hover:bg-stone-800/35'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <CategoryGlyph style={cs} />
+                                <span className="truncate">{cs.label}</span>
+                              </span>
+                              <span className="font-mono tabular-nums text-[10px] text-stone-500 shrink-0">
+                                {count}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowLegend(true)}
+              className="px-2.5 py-1.5 rounded-sm bg-[#0e0c0a]/92 border border-stone-800/90 text-[11px] font-fantasy text-stone-300 hover:text-amber-200 hover:border-stone-700 flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <BookOpen className="w-3 h-3 text-amber-300/80" />
+              <span>Atlas Key</span>
+            </button>
+          )}
         </div>
 
-        {/* Zoom / Interaction Telemetry Readout */}
-        <div className="absolute bottom-3 right-3 pointer-events-none hidden sm:flex items-center gap-3 bg-stone-900/85 border border-stone-800 rounded-lg px-2.5 py-1 text-[11px] font-mono tabular-nums text-stone-400">
-          <span>ZOOM {(zoom * 100).toFixed(0)}%</span>
-          <span>·</span>
-          <span>Click inspect · Drag move · Double-click open</span>
+        {/* Discrete Scale & Hint Readout (nudges left when Inspector Drawer is open) */}
+        <div
+          className={`absolute bottom-3 z-10 pointer-events-none hidden sm:flex items-center gap-2.5 bg-[#0e0c0a]/88 border border-stone-800/85 rounded-sm px-2.5 py-1 text-[11px] text-stone-400 transition-all ${
+            selectedEntry ? 'right-3 lg:right-[25.5rem]' : 'right-3'
+          }`}
+        >
+          <span className="font-mono tabular-nums text-stone-300">{(zoom * 100).toFixed(0)}%</span>
+          <span aria-hidden="true" className="text-stone-600">·</span>
+          <span className="font-sans">Click inspect · Drag move · Double-click open</span>
         </div>
 
-        {/* Hover Tooltip (No selected drawer open) */}
-        {hoveredNode && !selectedNodeId && (
-          <div className="absolute bottom-3 left-3 bg-stone-900/95 border border-stone-800 rounded-xl px-3 py-2.5 pointer-events-none max-w-xs shadow-lg">
+        {/* Hover Preview Card (quiet, unboxed typography) */}
+        {hoveredNode && hoveredNode.id !== selectedNodeId && (
+          <div className="absolute bottom-3 left-3 z-20 bg-[#0e0c0a]/95 border border-stone-700/85 rounded-sm px-3.5 py-2.5 pointer-events-none max-w-xs shadow-2xl">
             <div className="flex items-center gap-2.5">
               {hoveredEntry && hoveredEntry.category === 'pantheons' && !hoveredEntry.id.endsWith('/index') ? (
                 <DeitySymbolCrest deity={hoveredEntry} size="xs" decorative />
               ) : (
-                <span
-                  className="w-2 h-2 rounded-xs shrink-0"
-                  style={{ backgroundColor: CATEGORY_COLORS[hoveredNode.category] || '#a8a29e' }}
-                />
+                <CategoryGlyph style={getCatStyle(hoveredNode.category)} className="w-3 h-3" />
               )}
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-stone-100 font-fantasy leading-snug truncate">
+                <div className="text-sm font-medium text-stone-50 font-fantasy leading-snug truncate">
                   {hoveredNode.title}
                 </div>
-                <div className="text-[11px] text-stone-400 mt-0.5 capitalize font-mono tabular-nums">
-                  {hoveredNode.category.replace('-', ' ')}
+                <div className="text-[11px] text-stone-400 mt-0.5 font-sans tabular-nums truncate">
+                  {getCatStyle(hoveredNode.category).label}
                   {hoveredNode.parentClass ? ` · ${hoveredNode.parentClass}` : ''}
                   {hoveredEntry?.pantheon ? ` · ${hoveredEntry.pantheon}` : ''}
-                  {' · '}
-                  {hoveredNode.linkCount} links
+                  {` · ${hoveredNode.linkCount} links`}
                 </div>
               </div>
             </div>
+            {hoveredEntry?.primary_title && (
+              <p className="font-serif italic text-xs text-amber-200/85 mt-1 truncate">
+                {hoveredEntry.primary_title}
+              </p>
+            )}
           </div>
         )}
 
-        {/* Obsidian Node Inspector Drawer */}
+        {/* Illustrated Node Inspector Drawer */}
         {selectedEntry && (
-          <div
-            className="absolute top-3 right-3 bottom-3 w-80 sm:w-96 bg-stone-900/95 border border-stone-700 rounded-xl flex flex-col z-20 overflow-hidden shadow-2xl"
-            style={{ borderTop: `2px solid ${CATEGORY_COLORS[selectedEntry.category] || '#f59e0b'}` }}
+          <aside
+            className={`absolute top-3 right-3 bottom-3 w-[calc(100%-1.5rem)] sm:w-96 bg-[#0e0c0a]/97 border border-stone-700/90 border-t-2 ${selectedCatStyle.topAccentClass} rounded-sm flex flex-col z-30 overflow-hidden shadow-[0_24px_60px_-16px_rgba(0,0,0,0.92)]`}
+            aria-label={`Inspector for ${selectedEntry.title}`}
           >
-            {/* Header */}
-            <div className="p-3.5 border-b border-stone-800 flex items-start justify-between gap-2 bg-stone-950/70">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {selectedEntry.category === 'pantheons' && !selectedEntry.id.endsWith('/index') && (
-                  <DeitySymbolCrest deity={selectedEntry} size="sm" decorative />
-                )}
-                <div className="min-w-0">
-                  <div className="text-[11px] font-sans font-medium capitalize text-amber-400 truncate">
-                    {selectedEntry.category.replace('-', ' ')}
-                    {selectedEntry.parentClass ? ` · ${selectedEntry.parentClass}` : ''}
-                    {selectedEntry.pantheon ? ` · ${selectedEntry.pantheon}` : ''}
+            {/* Painted Chiaroscuro Header Stage */}
+            {selectedIsDeity && selectedDeityAtmosphere ? (
+              <div
+                className={`relative overflow-hidden border-b border-stone-800/90 p-4 ${selectedDeityAtmosphere.palette.fallbackBgClass}`}
+              >
+                <DeityBackdropLayer
+                  key={selectedEntry.id}
+                  atmosphere={selectedDeityAtmosphere}
+                  variant="profile"
+                />
+                <div className="relative z-10 flex items-center justify-between gap-2 mb-3">
+                  {previousNode ? (
+                    <button
+                      type="button"
+                      onClick={stepBackHistory}
+                      className="inline-flex items-center gap-1 text-[11px] text-stone-200 hover:text-amber-200 bg-[#0b0908]/75 border border-stone-700/70 rounded-xs px-2 py-0.5 transition-colors cursor-pointer max-w-[14rem]"
+                      title={`Back to ${previousNode.title}`}
+                    >
+                      <ChevronLeft className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{previousNode.title}</span>
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-sans text-amber-200/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+                      {selectedEntry.campaign_id
+                        ? getCampaignDisplayName(selectedEntry.campaign_id)
+                        : 'Pantheon'}
+                      {selectedEntry.pantheon ? ` · ${selectedEntry.pantheon}` : ''}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      selectNodeWithHistory(null, false);
+                      setGraphMode('global');
+                    }}
+                    className="p-1 rounded-xs bg-[#0b0908]/65 hover:bg-stone-800 text-stone-300 hover:text-stone-50 transition-colors cursor-pointer shrink-0"
+                    aria-label="Close inspector"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="relative z-10 flex items-center gap-3.5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.92)]">
+                  <div className="relative flex items-center justify-center shrink-0 w-14 h-14">
+                    <EngravedMotifSvg
+                      motif={selectedDeityAtmosphere.motif}
+                      accent={selectedDeityAtmosphere.palette.accentHex}
+                      secondary={selectedDeityAtmosphere.palette.secondaryHex}
+                      className="pointer-events-none absolute w-20 h-20 opacity-65"
+                    />
+                    <div
+                      className={`relative z-10 p-0.5 rounded-full bg-[#0d0b09]/92 ring-1 ${selectedDeityAtmosphere.palette.collarRingClass}`}
+                    >
+                      <DeitySymbolCrest deity={selectedEntry} size="sm" decorative />
+                    </div>
                   </div>
-                  <h3 className="font-fantasy text-lg font-bold text-stone-100 leading-tight mt-0.5 truncate">
-                    {selectedEntry.title}
-                  </h3>
+                  <div className="min-w-0">
+                    <h3
+                      className={`font-fantasy text-lg font-medium leading-tight truncate ${
+                        selectedEntry.worship_forbidden ? 'text-rose-100' : 'text-stone-50'
+                      }`}
+                    >
+                      {selectedEntry.title}
+                    </h3>
+                    {selectedEntry.primary_title && (
+                      <p className="font-serif italic text-xs text-amber-200/90 line-clamp-1 mt-0.5">
+                        {selectedEntry.primary_title}
+                      </p>
+                    )}
+                    {selectedEntry.alignment && (
+                      <div className="text-[11px] font-mono text-stone-300/90 mt-0.5">
+                        {selectedEntry.alignment}
+                        {selectedEntry.divine_rank ? ` · ${selectedEntry.divine_rank}` : ''}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-              <button
-                onClick={() => {
-                  setSelectedNodeId(null);
-                  setGraphMode('global');
-                }}
-                className="p-1 rounded-md hover:bg-stone-800 text-stone-400 hover:text-stone-200 transition-colors shrink-0 cursor-pointer"
-                aria-label="Close inspector"
+            ) : (
+              <div
+                className={`relative overflow-hidden border-b border-stone-800/90 p-4 ${
+                  selectedEntryAtmosphere?.fallbackBgClass || 'bg-[#14110e]'
+                }`}
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                {selectedEntryAtmosphere && (
+                  <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+                    <div className={`w-full h-full ${selectedEntryAtmosphere.flipped ? '-scale-x-100' : ''}`}>
+                      <img
+                        key={selectedEntryAtmosphere.plate.src}
+                        src={selectedEntryAtmosphere.plate.src}
+                        alt={selectedEntryAtmosphere.plate.alt}
+                        referrerPolicy="no-referrer"
+                        className={`w-full h-full object-cover opacity-55 ${selectedEntryAtmosphere.objectPos}`}
+                      />
+                    </div>
+                    <div className={`absolute inset-0 ${selectedEntryAtmosphere.washClass}`} />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0e0c0a] via-[#0e0c0a]/62 to-[#0e0c0a]/30" />
+                  </div>
+                )}
 
-            {/* Scope Action Strip */}
-            <div className="px-3.5 py-2 border-b border-stone-800/80 bg-stone-950/40 flex items-center justify-between gap-2 text-xs">
+                <div className="relative z-10 flex items-center justify-between gap-2 mb-2.5">
+                  {previousNode ? (
+                    <button
+                      type="button"
+                      onClick={stepBackHistory}
+                      className="inline-flex items-center gap-1 text-[11px] text-stone-200 hover:text-amber-200 bg-[#0b0908]/75 border border-stone-700/70 rounded-xs px-2 py-0.5 transition-colors cursor-pointer max-w-[14rem]"
+                      title={`Back to ${previousNode.title}`}
+                    >
+                      <ChevronLeft className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{previousNode.title}</span>
+                    </button>
+                  ) : (
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-sans truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] ${selectedCatStyle.textClass}`}>
+                      <CategoryGlyph style={selectedCatStyle} />
+                      <span className="truncate">
+                        {selectedCatStyle.label}
+                        {selectedEntry.parentClass ? ` · ${selectedEntry.parentClass}` : ''}
+                      </span>
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      selectNodeWithHistory(null, false);
+                      setGraphMode('global');
+                    }}
+                    className="p-1 rounded-xs bg-[#0b0908]/65 hover:bg-stone-800 text-stone-300 hover:text-stone-50 transition-colors cursor-pointer shrink-0"
+                    aria-label="Close inspector"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="relative z-10 drop-shadow-[0_2px_8px_rgba(0,0,0,0.92)]">
+                  {previousNode && (
+                    <div className={`inline-flex items-center gap-1.5 text-[11px] font-sans mb-0.5 ${selectedCatStyle.textClass}`}>
+                      <CategoryGlyph style={selectedCatStyle} />
+                      <span>
+                        {selectedCatStyle.label}
+                        {selectedEntry.parentClass ? ` · ${selectedEntry.parentClass}` : ''}
+                      </span>
+                    </div>
+                  )}
+                  <h3 className="font-fantasy text-[1.18rem] font-medium text-stone-50 leading-snug text-balance">
+                    {selectedEntry.title}
+                  </h3>
+                  {selectedEntryAtmosphere?.disciplineLabel && (
+                    <p className="font-serif italic text-xs text-stone-300/90 mt-0.5">
+                      {selectedEntryAtmosphere.disciplineLabel}
+                      {selectedEntry.campaign_id ? ` · ${getCampaignDisplayName(selectedEntry.campaign_id)}` : ''}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Unified Hairline Action Bar */}
+            <div className="grid grid-cols-3 gap-px bg-stone-800/80 border-b border-stone-800/90 text-[11px] font-sans">
               <button
+                type="button"
                 onClick={() => {
                   if (graphMode === 'local') {
                     setGraphMode('global');
@@ -1948,165 +3236,382 @@ export const KnowledgeGraph: React.FC<KnowledgeGraphProps> = ({ onSelectEntry, i
                     setLayers(prev => ({ ...prev, spells: true }));
                   }
                 }}
-                className="px-2.5 py-1 rounded-md border border-stone-700 hover:border-amber-500/60 bg-stone-900 text-stone-200 hover:text-amber-300 flex items-center gap-1.5 font-medium transition-colors cursor-pointer"
+                className={`py-2 px-2 flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  graphMode === 'local'
+                    ? 'bg-amber-950/60 text-amber-200 font-medium'
+                    : 'bg-[#0b0908] text-stone-300 hover:bg-stone-900 hover:text-amber-200'
+                }`}
               >
-                <GitBranch className="w-3.5 h-3.5" />
-                <span>{graphMode === 'local' ? 'Back to Global Graph' : 'Focus Local Graph'}</span>
+                <GitBranch className="w-3 h-3 shrink-0" />
+                <span>{graphMode === 'local' ? 'Global' : 'Local orbit'}</span>
               </button>
-
               <button
-                onClick={() => centerOnNode(selectedEntry.id, Math.max(1.15, zoomRef.current))}
-                className="px-2 py-1 rounded-md text-stone-400 hover:text-stone-200 hover:bg-stone-800 flex items-center gap-1 transition-colors cursor-pointer"
-                title="Center viewport on node"
+                type="button"
+                onClick={() => setShowPathPanel(v => !v)}
+                className={`py-2 px-2 flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                  showPathPanel || pathTargetId
+                    ? 'bg-amber-950/60 text-amber-200 font-medium'
+                    : 'bg-[#0b0908] text-stone-300 hover:bg-stone-900 hover:text-amber-200'
+                }`}
               >
-                <Crosshair className="w-3.5 h-3.5" />
+                <Route className="w-3 h-3 shrink-0" />
+                <span>Trace path</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => centerOnNode(selectedEntry.id, Math.max(1.15, zoomRef.current))}
+                className="py-2 px-2 bg-[#0b0908] text-stone-300 hover:bg-stone-900 hover:text-stone-50 flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                title="Center viewport on this node"
+              >
+                <Crosshair className="w-3 h-3 shrink-0" />
                 <span>Center</span>
               </button>
             </div>
 
-            {/* Scrollable Body */}
-            <div className="p-3.5 space-y-4 overflow-y-auto flex-1 text-xs">
-              {selectedEntry.flavor ? (
-                <div className="font-serif italic text-stone-300 leading-relaxed rounded-lg border border-stone-800 bg-stone-950/60 px-3 py-2">
-                  <InlineContent text={cleanFlavorText(selectedEntry.flavor)} onNavigate={onSelectEntry} />
-                </div>
-              ) : selectedEntry.summary ? (
-                <div className="text-stone-300 leading-relaxed">
-                  <InlineContent text={cleanFlavorText(selectedEntry.summary)} onNavigate={onSelectEntry} />
-                </div>
-              ) : null}
-
-              {/* Crisp Typographic Metadata (Zero Pills) */}
-              {(selectedEntry.source || selectedEntry.hit_die || (selectedEntry.level !== null && selectedEntry.level !== undefined)) && (
-                <div className="text-[11px] font-mono text-stone-400 flex flex-wrap gap-x-3 gap-y-1 border-t border-stone-800/80 pt-2.5">
-                  {selectedEntry.source && <span>Source: <strong className="text-stone-200 font-medium">{selectedEntry.source}</strong></span>}
-                  {selectedEntry.hit_die && <span>Hit Die: <strong className="text-stone-200 font-medium">{selectedEntry.hit_die}</strong></span>}
-                  {selectedEntry.level !== null && selectedEntry.level !== undefined && (
-                    <span>Level: <strong className="text-stone-200 font-medium">{selectedEntry.level === 0 ? 'Cantrip' : selectedEntry.level}</strong></span>
+            {/* Inline Shortest-Path Finder */}
+            {showPathPanel && (
+              <div className="px-3.5 py-2.5 border-b border-stone-800/90 bg-[#13100c] space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-serif italic text-stone-300">
+                    Shortest path to another entry
+                  </span>
+                  {pathTargetId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPathTargetId(null);
+                        setPathQuery('');
+                      }}
+                      className="text-[11px] text-amber-300 hover:text-amber-100 cursor-pointer"
+                    >
+                      Clear
+                    </button>
                   )}
                 </div>
+                <div className="relative">
+                  <Search className="w-3 h-3 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={pathQuery}
+                    onChange={e => setPathQuery(e.target.value)}
+                    placeholder="Type target entry name…"
+                    className="w-full bg-[#090807] border border-stone-800 rounded-xs pl-7 pr-6 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:border-amber-500/70 focus:outline-none"
+                  />
+                  {pathQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setPathQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-200 cursor-pointer"
+                      aria-label="Clear target query"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {pathCandidateNodes.length > 0 && (
+                  <div className="border border-stone-800 rounded-xs bg-[#0b0908] divide-y divide-stone-800/75 max-h-40 overflow-y-auto">
+                    {pathCandidateNodes.map(cand => {
+                      const cs = getCatStyle(cand.category);
+                      return (
+                        <button
+                          key={cand.id}
+                          type="button"
+                          onClick={() => {
+                            setPathTargetId(cand.id);
+                            setPathQuery(cand.title);
+                          }}
+                          className="w-full text-left px-2.5 py-1.5 hover:bg-stone-800/80 flex items-center justify-between gap-2 text-[11px] cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <CategoryGlyph style={cs} />
+                            <span className="truncate text-stone-100">{cand.title}</span>
+                          </span>
+                          <span className="text-stone-500 shrink-0">{cs.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {pathTargetId && !tracedPath && (
+                  <p className="text-[11px] font-serif italic text-rose-300/90">
+                    No recorded link chain connects these two entries.
+                  </p>
+                )}
+
+                {tracedPath && (
+                  <div className="pt-1 space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-amber-200 font-mono tabular-nums">
+                      <span>
+                        {tracedPath.hops.length - 1}{' '}
+                        {tracedPath.hops.length - 1 === 1 ? 'step' : 'steps'} found
+                      </span>
+                      <button
+                        type="button"
+                        onClick={fitPathToViewport}
+                        className="font-sans text-amber-300 hover:text-amber-100 underline underline-offset-2 cursor-pointer"
+                      >
+                        Fit on canvas
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Scrollable Editorial Body */}
+            <div className="p-4 space-y-4 overflow-y-auto flex-1 text-xs">
+              {selectedEntry.flavor ? (
+                <blockquote className="font-serif italic text-[0.9rem] text-stone-200/95 leading-relaxed border-y border-stone-800/85 py-2.5">
+                  <InlineContent text={cleanFlavorText(selectedEntry.flavor)} onNavigate={onSelectEntry} />
+                </blockquote>
+              ) : selectedEntry.summary ? (
+                <p className="font-serif text-[0.9rem] text-stone-300 leading-relaxed">
+                  <InlineContent text={cleanFlavorText(selectedEntry.summary)} onNavigate={onSelectEntry} />
+                </p>
+              ) : null}
+
+              {/* Unboxed Accession Metadata */}
+              {(selectedEntry.source ||
+                selectedEntry.hit_die ||
+                selectedEntry.rarity ||
+                selectedEntry.cr !== null && selectedEntry.cr !== undefined ||
+                (selectedEntry.domains && selectedEntry.domains.length > 0) ||
+                (selectedEntry.level !== null && selectedEntry.level !== undefined)) && (
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-[11px] border-b border-stone-800/80 pb-3">
+                  {selectedEntry.source && (
+                    <div>
+                      <dt className="text-stone-500 font-sans">Source</dt>
+                      <dd className="text-stone-200 font-medium truncate">{selectedEntry.source}</dd>
+                    </div>
+                  )}
+                  {selectedEntry.hit_die && (
+                    <div>
+                      <dt className="text-stone-500 font-sans">Hit Die</dt>
+                      <dd className="text-amber-200 font-mono tabular-nums">{selectedEntry.hit_die}</dd>
+                    </div>
+                  )}
+                  {selectedEntry.level !== null && selectedEntry.level !== undefined && (
+                    <div>
+                      <dt className="text-stone-500 font-sans">Circle</dt>
+                      <dd className="text-violet-200 font-serif italic">
+                        {selectedEntry.level === 0
+                          ? `${selectedEntry.school || ''} Cantrip`.trim()
+                          : `${getSpellLevelLabel(selectedEntry.level)} ${selectedEntry.school || ''}`.trim()}
+                      </dd>
+                    </div>
+                  )}
+                  {selectedEntry.rarity && (
+                    <div>
+                      <dt className="text-stone-500 font-sans">Rarity</dt>
+                      <dd className="text-cyan-200 capitalize">{selectedEntry.rarity}</dd>
+                    </div>
+                  )}
+                  {selectedEntry.cr !== null && selectedEntry.cr !== undefined && (
+                    <div>
+                      <dt className="text-stone-500 font-sans">Challenge</dt>
+                      <dd className="text-rose-200 font-mono tabular-nums">CR {selectedEntry.cr}</dd>
+                    </div>
+                  )}
+                  {selectedEntry.domains && selectedEntry.domains.length > 0 && (
+                    <div className="col-span-2">
+                      <dt className="text-stone-500 font-sans">Domains</dt>
+                      <dd className="text-stone-200 font-serif italic">
+                        {selectedEntry.domains.join(' · ')}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
               )}
 
               {/* Hidden Spell List Notice */}
               {selectedConnections.hiddenSpellCount > 0 && (
-                <div className="flex items-center justify-between gap-2 border border-violet-500/30 bg-violet-950/20 rounded-lg px-2.5 py-2 text-[11px] text-violet-200">
-                  <span className="font-mono tabular-nums">{selectedConnections.hiddenSpellCount} spell-list links hidden</span>
+                <div className="flex items-center justify-between gap-2 border border-violet-500/35 bg-[#15121d] rounded-xs px-3 py-2 text-[11px] text-violet-200">
+                  <span className="font-mono tabular-nums">
+                    {selectedConnections.hiddenSpellCount} spell-list links hidden
+                  </span>
                   <button
+                    type="button"
                     onClick={() => setLayers(prev => ({ ...prev, spells: true }))}
-                    className="text-violet-300 hover:text-white font-semibold underline underline-offset-2 cursor-pointer"
+                    className="text-violet-200 hover:text-white font-medium underline underline-offset-2 cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    Show Spells
+                    Reveal
                   </button>
                 </div>
               )}
 
-              {/* Grouped Obsidian Connections */}
-              <div className="space-y-3 pt-1 border-t border-stone-800">
-                {selectedConnections.structural.length > 0 && (
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-stone-400">
-                      Structural Relationships ({selectedConnections.structural.length})
+              {/* Inline filter when inspecting a high-degree hub */}
+              {selectedConnections.totalCount > 10 && (
+                <div className="relative">
+                  <Search className="w-3 h-3 text-stone-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={connectionFilter}
+                    onChange={e => setConnectionFilter(e.target.value)}
+                    placeholder={`Filter ${selectedConnections.totalCount} connections…`}
+                    className="w-full bg-[#090807] border border-stone-800/90 rounded-xs pl-7 pr-6 py-1.5 text-[11px] text-stone-200 placeholder-stone-500 focus:border-amber-500/70 focus:outline-none"
+                  />
+                  {connectionFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setConnectionFilter('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-200 cursor-pointer"
+                      aria-label="Clear connection filter"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Hairline Grouped Connection Ledgers */}
+              <div className="space-y-4">
+                {filteredConnections.structural.length > 0 && (
+                  <div>
+                    <div className="flex items-baseline justify-between pb-1.5 border-b border-stone-800">
+                      <span className="font-fantasy text-[11px] font-medium text-stone-300 tracking-wide">
+                        Structural
+                      </span>
+                      <span className="font-mono tabular-nums text-[10px] text-stone-500">
+                        {filteredConnections.structural.length}
+                      </span>
                     </div>
-                    <div className="space-y-1 max-h-44 overflow-y-auto pr-1">
-                      {selectedConnections.structural.map((conn, idx) => (
-                        <button
-                          key={`${conn.node.id}-${idx}`}
-                          onClick={() => setSelectedNodeId(conn.node.id)}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-stone-950/70 hover:bg-stone-800 border border-stone-800/90 hover:border-amber-500/40 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-medium text-stone-200 group-hover:text-amber-300 truncate">
-                              {conn.node.title}
+                    <div className="divide-y divide-stone-800/65 max-h-48 overflow-y-auto">
+                      {filteredConnections.structural.map((conn, idx) => {
+                        const cs = getCatStyle(conn.node.category);
+                        const em = EDGE_TYPE_META[conn.edgeType] || EDGE_TYPE_META.mention;
+                        return (
+                          <button
+                            key={`${conn.node.id}-${idx}`}
+                            type="button"
+                            onClick={() => selectNodeWithHistory(conn.node.id, true)}
+                            className="w-full text-left py-2 px-1 hover:bg-stone-800/45 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <CategoryGlyph style={cs} />
+                                <span className="font-medium text-stone-200 group-hover:text-amber-200 truncate">
+                                  {conn.node.title}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-stone-500 pl-4 mt-0.5 truncate">
+                                <span className={em.textClass}>{conn.label}</span>
+                                <span aria-hidden="true" className="mx-1">·</span>
+                                <span>{cs.label}</span>
+                              </div>
                             </div>
-                            <div className="text-[10px] text-stone-400 flex items-center gap-1.5">
-                              <span style={{ color: EDGE_TYPE_META[conn.edgeType]?.color }}>{conn.label}</span>
-                              <span>·</span>
-                              <span className="capitalize">{conn.node.category.replace('-', ' ')}</span>
-                            </div>
-                          </div>
-                          <ArrowRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 shrink-0" />
-                        </button>
-                      ))}
+                            <ArrowRight className="w-3 h-3 text-stone-600 group-hover:text-amber-300 shrink-0 transition-colors" />
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
 
-                {selectedConnections.outgoing.length > 0 && (
-                  <div className="space-y-1">
-                    <div className="text-[11px] font-sans font-semibold text-stone-300">
-                      Outgoing Links ({selectedConnections.outgoing.length})
+                {filteredConnections.outgoing.length > 0 && (
+                  <div>
+                    <div className="flex items-baseline justify-between pb-1.5 border-b border-stone-800">
+                      <span className="font-fantasy text-[11px] font-medium text-stone-300 tracking-wide">
+                        Outgoing Links
+                      </span>
+                      <span className="font-mono tabular-nums text-[10px] text-stone-500">
+                        {filteredConnections.outgoing.length}
+                      </span>
                     </div>
-                    <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
-                      {selectedConnections.outgoing.map(conn => (
-                        <button
-                          key={conn.node.id}
-                          onClick={() => setSelectedNodeId(conn.node.id)}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-stone-950/70 hover:bg-stone-800 border border-stone-800/90 hover:border-sky-500/40 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-medium text-stone-200 group-hover:text-sky-300 truncate">
-                              {conn.node.title}
+                    <div className="divide-y divide-stone-800/65 max-h-40 overflow-y-auto">
+                      {filteredConnections.outgoing.map(conn => {
+                        const cs = getCatStyle(conn.node.category);
+                        return (
+                          <button
+                            key={conn.node.id}
+                            type="button"
+                            onClick={() => selectNodeWithHistory(conn.node.id, true)}
+                            className="w-full text-left py-1.5 px-1 hover:bg-stone-800/45 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <CategoryGlyph style={cs} />
+                                <span className="font-medium text-stone-200 group-hover:text-cyan-200 truncate">
+                                  {conn.node.title}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-stone-500 pl-4 mt-0.5 truncate">
+                                {conn.mutual ? 'Mutual link · ' : ''}
+                                {cs.label}
+                              </div>
                             </div>
-                            <div className="text-[10px] text-stone-400 capitalize">
-                              {conn.mutual ? 'Mutual link · ' : ''}
-                              {conn.node.category.replace('-', ' ')}
-                            </div>
-                          </div>
-                          <ArrowRight className="w-3.5 h-3.5 text-stone-400 group-hover:text-sky-300 shrink-0" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {selectedConnections.incoming.length > 0 && (
-                  <div className="space-y-1">
-                    <div className="text-[11px] font-sans font-semibold text-stone-300">
-                      Linked Backlinks ({selectedConnections.incoming.length})
-                    </div>
-                    <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
-                      {selectedConnections.incoming.map(conn => (
-                        <button
-                          key={conn.node.id}
-                          onClick={() => setSelectedNodeId(conn.node.id)}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-stone-950/70 hover:bg-stone-800 border border-stone-800/90 hover:border-amber-500/40 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-medium text-stone-200 group-hover:text-amber-300 truncate">
-                              {conn.node.title}
-                            </div>
-                            <div className="text-[10px] text-stone-400 capitalize">
-                              {conn.node.category.replace('-', ' ')}
-                            </div>
-                          </div>
-                          <ArrowLeft className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 shrink-0" />
-                        </button>
-                      ))}
+                            <ArrowRight className="w-3 h-3 text-stone-600 group-hover:text-cyan-300 shrink-0 transition-colors" />
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
 
-                {selectedConnections.structural.length === 0 &&
-                  selectedConnections.outgoing.length === 0 &&
-                  selectedConnections.incoming.length === 0 && (
-                    <div className="text-stone-400 italic text-[11px]">
-                      No direct cross-references recorded for this entry.
+                {filteredConnections.incoming.length > 0 && (
+                  <div>
+                    <div className="flex items-baseline justify-between pb-1.5 border-b border-stone-800">
+                      <span className="font-fantasy text-[11px] font-medium text-stone-300 tracking-wide">
+                        Linked Backlinks
+                      </span>
+                      <span className="font-mono tabular-nums text-[10px] text-stone-500">
+                        {filteredConnections.incoming.length}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-stone-800/65 max-h-40 overflow-y-auto">
+                      {filteredConnections.incoming.map(conn => {
+                        const cs = getCatStyle(conn.node.category);
+                        return (
+                          <button
+                            key={conn.node.id}
+                            type="button"
+                            onClick={() => selectNodeWithHistory(conn.node.id, true)}
+                            className="w-full text-left py-1.5 px-1 hover:bg-stone-800/45 transition-colors flex items-center justify-between gap-2 group cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <CategoryGlyph style={cs} />
+                                <span className="font-medium text-stone-200 group-hover:text-amber-200 truncate">
+                                  {conn.node.title}
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-stone-500 pl-4 mt-0.5 truncate">
+                                {cs.label}
+                              </div>
+                            </div>
+                            <ArrowLeft className="w-3 h-3 text-stone-600 group-hover:text-amber-300 shrink-0 transition-colors" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {filteredConnections.structural.length === 0 &&
+                  filteredConnections.outgoing.length === 0 &&
+                  filteredConnections.incoming.length === 0 && (
+                    <div className="text-stone-400 font-serif italic text-xs py-2">
+                      {connectionFilter
+                        ? 'No connections match that filter.'
+                        : 'No direct cross-references recorded for this entry.'}
                     </div>
                   )}
               </div>
             </div>
 
-            {/* Footer Action */}
-            <div className="p-3 border-t border-stone-800 bg-stone-950/80">
+            {/* Footer Primary Action */}
+            <div className="p-3 border-t border-stone-800/90 bg-[#0b0908]">
               <button
+                type="button"
                 onClick={() => onSelectEntry(selectedEntry.id)}
-                className="w-full py-2 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full py-2 px-4 rounded-sm bg-amber-950/75 hover:bg-amber-900/70 border border-amber-500/55 text-amber-100 font-medium text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Open Compendium Entry</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             </div>
-          </div>
+          </aside>
         )}
       </div>
     </div>

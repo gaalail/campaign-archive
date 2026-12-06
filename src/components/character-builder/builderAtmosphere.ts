@@ -1133,6 +1133,101 @@ export function resolveEntryAtmosphere(entry?: ArchiveEntry | null): CardAtmosph
       disciplineLabel: 'Armory Relic'
     });
   }
+  if (entry.category === 'campaigns') {
+    const cid = `${entry.campaign_id || ''} ${entry.id}`.toLowerCase();
+    if (cid.includes('strahd') || cid.includes('barovia')) {
+      return hydrate({
+        plateKey: 'barovia',
+        objectPos: 'object-[64%_38%]',
+        heroPos: 'object-[64%_38%]',
+        flipped: false,
+        washClass: 'bg-gradient-to-br from-rose-950/32 via-stone-950/20 to-transparent',
+        selectedRingClass: 'ring-rose-400/65',
+        accentTextClass: 'text-rose-200',
+        fallbackBgClass: 'bg-gradient-to-br from-[#221216] via-[#130d0f] to-[#0b0909]',
+        disciplineLabel: 'Barovian Dossier'
+      });
+    }
+    if (cid.includes('ra-golvek') || cid.includes('golvek')) {
+      return hydrate({
+        plateKey: 'raGolvek',
+        objectPos: 'object-[64%_42%]',
+        heroPos: 'object-[64%_42%]',
+        flipped: false,
+        washClass: 'bg-gradient-to-br from-amber-900/24 via-violet-950/18 to-transparent',
+        selectedRingClass: 'ring-amber-400/65',
+        accentTextClass: 'text-amber-200',
+        fallbackBgClass: 'bg-gradient-to-br from-[#211a14] via-[#14110f] to-[#0b0908]',
+        disciplineLabel: 'Ra Gol’vek Atlas'
+      });
+    }
+    if (cid.includes('vyrun')) {
+      return hydrate({
+        plateKey: 'vyrun',
+        objectPos: 'object-[62%_42%]',
+        heroPos: 'object-[62%_42%]',
+        flipped: false,
+        washClass: 'bg-gradient-to-br from-cyan-950/24 via-amber-950/16 to-transparent',
+        selectedRingClass: 'ring-cyan-400/60',
+        accentTextClass: 'text-cyan-200',
+        fallbackBgClass: 'bg-gradient-to-br from-[#161e1c] via-[#101413] to-[#0a0c0b]',
+        disciplineLabel: 'Vyrun Frontier'
+      });
+    }
+    return hydrate({
+      plateKey: 'graphAtlas',
+      objectPos: 'object-[76%_50%]',
+      heroPos: 'object-[76%_50%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-rose-950/24 via-amber-950/16 to-transparent',
+      selectedRingClass: 'ring-rose-400/60',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#1e1513] via-[#120e0c] to-[#0a0807]',
+      disciplineLabel: 'Campaign Chronicle'
+    });
+  }
+  if (entry.category === 'monsters') {
+    const text = `${entry.title} ${entry.summary || ''}`.toLowerCase();
+    const isUnderdark = /cavern|ooze|fung|mycel|deep|crypt|tomb|spider|aboleth/.test(text);
+    const isVampOrNight = /strahd|vampir|night|wolf|were|ghost|specter|shadow|wraith|hag/.test(text);
+    return hydrate({
+      plateKey: isUnderdark ? 'lineageCavern' : isVampOrNight ? 'classShadow' : 'deityAbyssal',
+      objectPos: isUnderdark ? 'object-[64%_50%]' : isVampOrNight ? 'object-[56%_40%]' : 'object-[54%_34%]',
+      heroPos: isUnderdark ? 'object-[64%_50%]' : isVampOrNight ? 'object-[56%_40%]' : 'object-[54%_34%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-rose-950/34 via-stone-950/22 to-transparent',
+      selectedRingClass: 'ring-rose-400/70',
+      accentTextClass: 'text-rose-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#231214] via-[#130c0d] to-[#0a0808]',
+      disciplineLabel: 'Bestiary Specimen'
+    });
+  }
+  if (entry.category === 'pantheons') {
+    return hydrate({
+      plateKey: 'pantheonSanctuary',
+      objectPos: 'object-[72%_44%]',
+      heroPos: 'object-[72%_44%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-amber-800/22 via-stone-950/20 to-transparent',
+      selectedRingClass: 'ring-amber-300/70',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#221b12] via-[#14100b] to-[#0b0907]',
+      disciplineLabel: 'Pantheon Index'
+    });
+  }
+  if (entry.category === 'rules' || entry.category === 'guide' || entry.category === 'templates' || entry.category === 'builder') {
+    return hydrate({
+      plateKey: entry.category === 'rules' ? 'graphAtlas' : entry.category === 'builder' ? 'builderDossier' : 'heroCodex',
+      objectPos: entry.category === 'rules' ? 'object-[78%_52%]' : 'object-[66%_46%]',
+      heroPos: entry.category === 'rules' ? 'object-[78%_52%]' : 'object-[66%_46%]',
+      flipped: false,
+      washClass: 'bg-gradient-to-br from-cyan-950/20 via-amber-950/16 to-transparent',
+      selectedRingClass: 'ring-cyan-400/60',
+      accentTextClass: 'text-amber-200',
+      fallbackBgClass: 'bg-gradient-to-br from-[#1b1815] via-[#110f0d] to-[#0a0908]',
+      disciplineLabel: entry.category === 'rules' ? 'Codex Rule' : 'Archival Reference'
+    });
+  }
   return DEFAULT_ATMOSPHERE;
 }
 

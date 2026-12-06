@@ -15,6 +15,7 @@ import classBgArcane from '../assets/images/class_bg_arcane_1796546946297.jpg';
 import classBgShadow from '../assets/images/class_bg_shadow_1796546946733.jpg';
 import lineageCavernVault from '../assets/images/lineage_cavern_vault_1796547819433.jpg';
 import backgroundHearthHall from '../assets/images/background_hearth_hall_1796547820093.jpg';
+import graphCelestialAtlas from '../assets/images/graph_celestial_atlas_1796549601110.jpg';
 
 export const ARCHIVAL_PLATES = {
   heroCodex: {
@@ -101,6 +102,11 @@ export const ARCHIVAL_PLATES = {
     src: backgroundHearthHall,
     alt: 'Chiaroscuro oil painting of a candlelit oak-paneled manor study with a glowing limestone hearth, dried herbs, amber apothecary phials, pewter goblet, and rolled ledger.',
     caption: 'Plate XVII — The Guildhouse Hearth'
+  },
+  graphAtlas: {
+    src: graphCelestialAtlas,
+    alt: 'Chiaroscuro oil painting of a candlelit dark walnut and basalt cartographer table inlaid with antique brass armillary rings, golden constellation meridians, brass dividers, and a crystal prism.',
+    caption: 'Plate XVIII — The Cartographer’s Table'
   }
 } as const;
 
