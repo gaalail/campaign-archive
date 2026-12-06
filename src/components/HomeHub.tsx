@@ -373,7 +373,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({ entry, onNavigate, onOpenSearc
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('character-builder')}
+            onClick={() => onNavigate('guide/character-builder')}
             className="text-xs font-sans text-amber-300/90 hover:text-amber-200 underline underline-offset-4 decoration-amber-500/40 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto"
           >
             New player guide

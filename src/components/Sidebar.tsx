@@ -102,11 +102,15 @@ const CAMPAIGN_REALMS = [
   }
 ];
 
-const GUIDE_LINKS = [
-  { id: 'getting-started', label: 'Getting Started Guide' },
-  { id: 'character-builder', label: 'How to Build a Character' },
-  { id: 'discovery-features', label: 'Discovery & Cross-Linking' },
-  { id: 'rules/licensing', label: 'Open Game License & Attribution' }
+const GUIDE_LINKS: ReadonlyArray<{ id: string; route: string; label: string }> = [
+  { id: 'getting-started', route: 'getting-started', label: 'Getting Started Guide' },
+  { id: 'character-builder', route: 'guide/character-builder', label: 'How to Build a Character' },
+  { id: 'discovery-features', route: 'discovery-features', label: 'Discovery & Cross-Linking' },
+  { id: 'rules/combat', route: 'rules/combat', label: 'Combat Rules' },
+  { id: 'rules/resting', route: 'rules/resting', label: 'Resting & Recovery' },
+  { id: 'rules/attunement', route: 'rules/attunement', label: 'Magic Item Attunement' },
+  { id: 'character-options/templates/index', route: 'character-options/templates/index', label: 'Character Templates' },
+  { id: 'rules/licensing', route: 'rules/licensing', label: 'Open Game License & Attribution' }
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -261,7 +265,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       currentEntryId.includes('fighting-styles')
     ) {
       setOpenSections(s => (s.featsStyles ? s : { ...s, featsStyles: true }));
-    } else if (GUIDE_LINKS.some(g => g.id === currentEntryId)) {
+    } else if (GUIDE_LINKS.some(g => g.id === currentEntryId) || currentEntryId.startsWith('character-options/templates/')) {
       setOpenSections(s => (s.guides ? s : { ...s, guides: true }));
     }
   }, [currentView, currentEntryId, currentEntry, activeClassId]);
@@ -1341,12 +1345,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="ml-2.5 pl-2.5 mt-0.5 space-y-0.5 border-l border-stone-800/75">
                     {filteredGuides.map(guide => {
                       const isActive =
-                        currentView === 'reader' && currentEntryId === guide.id;
+                        currentView === 'reader' &&
+                        (currentEntryId === guide.id ||
+                          (guide.id === 'character-options/templates/index' &&
+                            Boolean(currentEntryId?.startsWith('character-options/templates/'))));
                       return (
                         <button
                           key={guide.id}
                           type="button"
-                          onClick={() => handleGo(guide.id)}
+                          onClick={() => handleGo(guide.route)}
                           className={`w-full text-left px-2 py-1 rounded-xs text-[11.5px] transition-colors truncate cursor-pointer ${
                             isActive
                               ? 'bg-stone-900/95 text-amber-100 font-medium ring-1 ring-inset ring-amber-500/25'

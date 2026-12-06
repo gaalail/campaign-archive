@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import { X, CheckCircle2, Search, Network, List } from 'lucide-react';
 import {
   WaxSeal,
@@ -31,26 +31,35 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
     };
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Codex Chronicles and What's New"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-stone-800 bg-stone-900 shadow-2xl overflow-hidden font-sans"
+        className="relative w-full max-w-3xl max-h-[90vh] flex flex-col rounded-sm border border-stone-800 bg-[#0f0d0b] shadow-2xl overflow-hidden font-sans"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-5 sm:p-6 border-b border-stone-800 flex items-center justify-between gap-4 shrink-0 bg-stone-950/80">
+        <div className="p-5 sm:p-6 border-b border-stone-800 flex items-center justify-between gap-4 shrink-0 bg-[#0b0908]">
           <div className="flex items-center gap-3 min-w-0">
             <WaxSeal label="5e" className="w-6 h-6 text-[10px] shrink-0" />
             <div className="min-w-0">
-              <h2 className="font-fantasy text-xl sm:text-2xl font-bold text-amber-200 tracking-wide truncate">
+              <h2 className="font-fantasy text-xl sm:text-2xl font-medium text-amber-100 tracking-wide truncate">
                 Codex Chronicles &amp; What&apos;s New
               </h2>
               <p className="text-xs text-stone-400 font-sans mt-0.5">
@@ -62,26 +71,27 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close changelog"
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-200 hover:bg-stone-800 transition-colors cursor-pointer shrink-0"
+            className="p-1.5 rounded-xs text-stone-400 hover:text-stone-100 hover:bg-stone-800/80 transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable Changelog Content */}
-        <div className="p-5 sm:p-6 space-y-5 overflow-y-auto text-stone-300 text-sm leading-relaxed">
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto text-stone-300 text-sm leading-relaxed">
           {/* Latest Release: Interactive Statblocks, Search & Navigation */}
-          <div className="space-y-3 rounded-xl border border-amber-500/50 bg-stone-950/90 p-5">
+          <div className="space-y-3 rounded-sm border border-amber-600/45 bg-[#13100d] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
               <div className="flex items-center gap-2">
-                <D20GothicIcon className="w-5 h-5 text-amber-400 shrink-0" />
-                <h3 className="font-fantasy text-lg font-bold text-amber-200">
-                  Interactive Statblocks, Deep Search &amp; Reading Ergonomics
+                <D20GothicIcon className="w-4 h-4 text-amber-400 shrink-0" />
+                <h3 className="font-fantasy text-base sm:text-lg font-medium text-amber-100">
+                  Monograph Atlas, Page Guide &amp; Codex Index
                 </h3>
               </div>
-              <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 font-semibold">
+              <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-xs bg-amber-500/12 text-amber-300 border border-amber-500/35">
                 Latest Update
               </span>
             </div>
@@ -110,9 +120,9 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
               <li className="flex items-start gap-2.5">
                 <List className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-amber-300">Long-Document Section Outlines &amp; Heading Anchors: </strong>
+                  <strong className="text-amber-200 font-medium">Page Guide &amp; Heading Anchors: </strong>
                   <span>
-                    Multi-section pages now feature a sticky desktop <em>On This Page</em> outline, a collapsible mobile <em>Jump to Section</em> bar, and click-to-copy <code className="font-mono text-amber-300">#</code> anchors.
+                    Multi-section folios now feature a numbered margin <em>Page Guide</em> with auto-compacting subsections, reading progress, a collapsible mobile section bar, and click-to-copy <code className="font-mono text-amber-300">#</code> anchors.
                   </span>
                 </div>
               </li>
@@ -129,15 +139,15 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
           </div>
 
           {/* Release: Pantheons Showcase & Sacred Iconography */}
-          <div className="space-y-3 rounded-xl border border-stone-800 bg-stone-950/70 p-5">
+          <div className="space-y-3 rounded-sm border border-stone-800/90 bg-[#120f0c] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
               <div className="flex items-center gap-2">
                 <PantheonCrest className="w-4 h-4 text-amber-400 shrink-0" />
-                <h3 className="font-fantasy text-lg font-bold text-amber-300">
+                <h3 className="font-fantasy text-base sm:text-lg font-medium text-amber-200">
                   Pantheons Showcase &amp; Sacred Iconography
                 </h3>
               </div>
-              <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-stone-900 text-amber-300 border border-stone-700">
+              <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-xs bg-stone-900 text-amber-300 border border-stone-700/80">
                 {stats.pantheons} Deities
               </span>
             </div>
@@ -172,15 +182,15 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
           </div>
 
           {/* Release: Interactive Tabletop & Classes */}
-          <div className="space-y-3 rounded-xl border border-stone-800 bg-stone-950/70 p-5">
+          <div className="space-y-3 rounded-sm border border-stone-800/90 bg-[#120f0c] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
               <div className="flex items-center gap-2">
                 <CrossedSwords className="w-4 h-4 text-amber-400 shrink-0" />
-                <h3 className="font-fantasy text-lg font-bold text-amber-300">
+                <h3 className="font-fantasy text-base sm:text-lg font-medium text-amber-200">
                   Classes, Class Hubs &amp; Universal Dice Engine
                 </h3>
               </div>
-              <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-stone-900 text-stone-300 border border-stone-700">
+              <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-xs bg-stone-900 text-stone-300 border border-stone-700/80">
                 {stats.spells} Spells
               </span>
             </div>
@@ -209,8 +219,9 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
                     Primal,
                   </button>
                   <button
-                    onClick={() => { onNavigate('character-options/classes/Spirit Knight'); onClose(); }}
-                    className="font-semibold text-amber-300 hover:underline mr-1 cursor-pointer"
+                    type="button"
+                    onClick={() => { onNavigate('character-options/subclasses/Fighter/Spirit Knight'); onClose(); }}
+                    className="font-medium text-amber-300 hover:underline mr-1 cursor-pointer"
                   >
                     Spirit Knight
                   </button>
@@ -221,15 +232,15 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
           </div>
 
           {/* Release: 5e Bestiary & Gothic Horror */}
-          <div className="space-y-3 rounded-xl border border-rose-900/60 bg-stone-950/70 p-5">
+          <div className="space-y-3 rounded-sm border border-rose-900/55 bg-[#120f0c] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-800 pb-2.5">
               <div className="flex items-center gap-2">
                 <GothicBat className="w-4 h-4 text-rose-400 shrink-0" />
-                <h3 className="font-fantasy text-lg font-bold text-rose-200">
+                <h3 className="font-fantasy text-base sm:text-lg font-medium text-rose-200">
                   5e Bestiary &amp; Barovian Chronicles
                 </h3>
               </div>
-              <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded bg-rose-950/70 text-rose-200 border border-rose-900/60">
+              <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-xs bg-rose-950/70 text-rose-200 border border-rose-900/60">
                 {stats.monsters} Statblocks
               </span>
             </div>
@@ -264,11 +275,12 @@ export const ChangelogModal: React.FC<ChangelogModalProps> = ({ isOpen, onClose,
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-stone-800 bg-stone-950/90 flex items-center justify-between gap-3 text-xs text-stone-400">
-          <span>Campaign Archive · 5e Codex &amp; Grimoire</span>
+        <div className="px-5 py-3.5 border-t border-stone-800 bg-[#0b0908] flex items-center justify-between gap-3 text-xs text-stone-400">
+          <span className="font-serif italic">Campaign Archive · Fifth Edition Codex</span>
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-sans font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="px-4 py-1.5 rounded-xs bg-amber-500 hover:bg-amber-400 text-stone-950 font-sans font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Close
           </button>

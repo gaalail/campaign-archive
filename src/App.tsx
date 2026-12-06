@@ -94,6 +94,12 @@ function parseHashRoute(hashStr: string): ParsedRoute {
   if (baseRoute === 'pantheons' || baseRoute === 'pantheons/index' || baseRoute === 'deities') {
     return { view: 'pantheons', entryId: 'pantheons', anchor: null, params };
   }
+  if (baseRoute === 'guide/character-builder' || (baseRoute === 'character-builder' && params.mode === 'guide')) {
+    return { view: 'reader', entryId: 'character-builder', anchor, params };
+  }
+  if (baseRoute === 'rules') {
+    return { view: 'reader', entryId: 'rules/index', anchor, params };
+  }
   if (baseRoute === 'builder' || baseRoute === 'character-builder') {
     return { view: 'builder', entryId: 'character-builder', anchor: null, params };
   }
@@ -138,6 +144,32 @@ export default function App() {
   useEffect(() => {
     if (view === 'reader' && entry?.id && entry.id !== 'index') {
       recordRecentEntryId(entry.id);
+    }
+  }, [view, entry]);
+
+  useEffect(() => {
+    const base = 'Campaign Archive';
+    if (view === 'reader') {
+      document.title =
+        entry && entry.id !== 'index'
+          ? `${entry.title} — ${base}`
+          : `${base} — 5e D&D Codex & Character Hub`;
+    } else if (view === 'spells') {
+      document.title = `The Grimoire — ${base}`;
+    } else if (view === 'monsters') {
+      document.title = `Bestiary — ${base}`;
+    } else if (view === 'companions') {
+      document.title = `Companions — ${base}`;
+    } else if (view === 'items') {
+      document.title = `Armory & Relics — ${base}`;
+    } else if (view === 'pantheons') {
+      document.title = `Pantheons & Deities — ${base}`;
+    } else if (view === 'campaigns') {
+      document.title = `Campaigns — ${base}`;
+    } else if (view === 'builder') {
+      document.title = `Character Builder — ${base}`;
+    } else if (view === 'graph') {
+      document.title = `Knowledge Graph — ${base}`;
     }
   }, [view, entry]);
 

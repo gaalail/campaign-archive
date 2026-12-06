@@ -352,7 +352,7 @@ const HeadingAnchorButton: React.FC<{ slug: string; entryId?: string; label: str
       aria-label={`Copy direct link to section ${label}`}
       className="opacity-40 sm:opacity-0 group-hover/heading:opacity-100 focus-visible:opacity-100 p-1 rounded text-stone-400 hover:text-amber-300 hover:bg-stone-800/80 transition-opacity cursor-pointer shrink-0"
     >
-      {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Hash className="w-3.5 h-3.5" />}
+      {copied ? <Check className="w-3.5 h-3.5 text-amber-300" /> : <Hash className="w-3.5 h-3.5" />}
     </button>
   );
 };
@@ -474,10 +474,10 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
   if (block.type === 'blockquote') {
     const isStrahd = currentEntryId?.includes('curse-of-strahd');
     return (
-      <blockquote className={`my-4 rounded-xl border py-3.5 px-4 font-serif italic space-y-2 ${
+      <blockquote className={`my-4 rounded-sm border py-3.5 px-4 font-serif italic space-y-2 ${
         isStrahd
           ? 'border-rose-800/50 bg-rose-950/20 text-rose-100'
-          : 'border-amber-800/40 bg-stone-950/75 text-amber-100/90'
+          : 'border-amber-800/40 bg-[#100d0b] text-amber-100/90'
       }`}>
         <TaperedRule variant={isStrahd ? 'crimson' : 'amber'} className="opacity-70" />
         <MarkdownView content={block.rawText || ''} currentEntryId={currentEntryId} onNavigate={onNavigate} />
@@ -488,30 +488,30 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
 
   if (block.type === 'callout') {
     const type = block.calloutType || 'info';
-    let icon = <Info className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />;
-    let border = 'border-blue-500/40 bg-blue-950/20';
-    let headerText = 'text-blue-300';
+    let icon = <Info className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />;
+    let border = 'border-cyan-700/45 bg-cyan-950/20';
+    let headerText = 'text-cyan-200';
 
     if (type === 'tenets' || type === 'vow' || type === 'oath') {
-      icon = <CrossedSwords className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />;
-      border = 'border-amber-600/60 bg-stone-950/90';
-      headerText = 'text-amber-200 font-fantasy text-sm md:text-base font-bold tracking-wide uppercase';
+      icon = <CrossedSwords className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />;
+      border = 'border-amber-600/55 bg-[#100d0b]';
+      headerText = 'text-amber-200 font-fantasy text-sm md:text-base font-medium tracking-wide';
     } else if (type === 'warning' || type === 'caution') {
-      icon = <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />;
-      border = 'border-amber-500/40 bg-amber-950/20';
-      headerText = 'text-amber-300';
+      icon = <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />;
+      border = 'border-amber-600/45 bg-amber-950/20';
+      headerText = 'text-amber-200';
     } else if (type === 'danger' || type === 'error') {
-      icon = <ShieldAlert className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />;
-      border = 'border-rose-500/40 bg-rose-950/20';
-      headerText = 'text-rose-300';
+      icon = <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />;
+      border = 'border-rose-700/45 bg-rose-950/20';
+      headerText = 'text-rose-200';
     } else if (type === 'tip' || type === 'success') {
-      icon = <Lightbulb className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />;
-      border = 'border-emerald-500/40 bg-emerald-950/20';
-      headerText = 'text-emerald-300';
+      icon = <Lightbulb className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />;
+      border = 'border-amber-700/40 bg-[#14110c]';
+      headerText = 'text-amber-200';
     }
 
     return (
-      <div className={`rounded-xl border ${border} p-3.5 my-3 transition-colors`}>
+      <div className={`rounded-sm border ${border} p-3.5 my-3 transition-colors`}>
         <div
           onClick={() => setIsOpen(!isOpen)}
           className="flex items-center justify-between cursor-pointer select-none"
@@ -520,7 +520,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
             {icon}
             <span className={headerText}>{block.title}</span>
             {(type === 'tenets' || type === 'vow' || type === 'oath') && (
-              <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-amber-400 px-1.5 py-0.5 rounded border border-amber-700/40 bg-amber-950/60 ml-1.5">
+              <span className="text-[10px] font-serif italic text-amber-300 px-1.5 py-0.5 rounded-xs border border-amber-700/40 bg-amber-950/50 ml-1.5">
                 Sacred Vows
               </span>
             )}
@@ -545,9 +545,9 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
 
   if (block.type === 'table' && block.headers) {
     return (
-      <div className="my-4 overflow-x-auto rounded-xl border border-stone-800 bg-stone-900/60 shadow-inner">
+      <div className="my-4 overflow-x-auto rounded-sm border border-stone-800/90 bg-[#100e0c]">
         <table className="w-full text-left text-sm">
-          <thead className="bg-stone-800/80 text-amber-200 border-b border-stone-700/80 font-sans font-semibold text-xs uppercase tracking-wider">
+          <thead className="bg-[#161310] text-amber-200 border-b border-stone-800 font-sans font-medium text-xs tracking-wide">
             <tr>
               {block.headers.map((h, i) => (
                 <th key={i} className="px-3.5 py-2.5 whitespace-nowrap">
@@ -605,7 +605,7 @@ const BlockRenderer: React.FC<{ block: Block; currentEntryId?: string; onNavigat
       return <StatblockRenderer rawYaml={block.rawText || ''} />;
     }
     return (
-      <pre className="p-3.5 my-3 rounded-lg bg-stone-900 border border-stone-800 font-mono text-xs md:text-sm text-amber-200 overflow-x-auto">
+      <pre className="p-3.5 my-3 rounded-sm bg-[#100e0c] border border-stone-800 font-mono text-xs md:text-sm text-amber-200 overflow-x-auto">
         <code>{block.rawText}</code>
       </pre>
     );
@@ -1026,10 +1026,10 @@ const StatblockRenderer: React.FC<{ rawYaml: string }> = ({ rawYaml }) => {
   const statLabels = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
 
   return (
-    <div className="my-6 rounded-xl border border-stone-800 bg-stone-950/90 p-5 space-y-3.5 max-w-2xl not-prose font-sans">
+    <div className="my-6 rounded-sm border border-stone-800/90 bg-[#100e0c] p-5 space-y-3.5 max-w-2xl not-prose font-sans">
       {/* Title & Type */}
       <div className="pb-1">
-        <h3 className="font-fantasy text-2xl font-bold text-amber-300 tracking-wider uppercase">{name}</h3>
+        <h3 className="font-fantasy text-2xl font-medium text-amber-200 tracking-wide">{name}</h3>
         {sizeType && <div className="text-xs text-stone-400 italic capitalize font-serif">{sizeType}</div>}
       </div>
 
@@ -1039,20 +1039,20 @@ const StatblockRenderer: React.FC<{ rawYaml: string }> = ({ rawYaml }) => {
       {/* AC, HP, Speed Bar */}
       <div className="space-y-1 text-xs pb-1">
         {parsed.ac && (
-          <div><strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Armor Class:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.ac}</span></div>
+          <div><strong className="text-amber-300 font-sans font-medium text-[11px]">Armor Class:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.ac}</span></div>
         )}
         {parsed.hp && (
-          <div><strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Hit Points:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.hp}</span></div>
+          <div><strong className="text-amber-300 font-sans font-medium text-[11px]">Hit Points:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.hp}</span></div>
         )}
         {parsed.speed && (
-          <div><strong className="text-amber-400 font-sans font-bold uppercase tracking-wider text-[11px]">Speed:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.speed}</span></div>
+          <div><strong className="text-amber-300 font-sans font-medium text-[11px]">Speed:</strong> <span className="text-stone-200 font-sans ml-1">{parsed.speed}</span></div>
         )}
       </div>
 
       <TaperedRule variant="amber" className="opacity-70" />
 
       {/* Ability Scores Table */}
-      <div className="grid grid-cols-6 gap-2 text-center bg-stone-900/70 p-2.5 rounded-lg border border-stone-800">
+      <div className="grid grid-cols-6 gap-2 text-center bg-[#15120f] p-2.5 rounded-xs border border-stone-800">
         {statLabels.map((lbl, idx) => {
           const val = stats[idx] || 10;
           return (

@@ -402,62 +402,62 @@ export function getSourceBadgeInfo(sourceType?: SourceType, sourceName?: string)
   if (normalized.includes('srd')) {
     return {
       label: name || 'SRD 5.1',
-      bg: 'bg-blue-950/70',
-      text: 'text-blue-300',
-      border: 'border-blue-500/40'
+      bg: 'bg-stone-900/85',
+      text: 'text-stone-300',
+      border: 'border-stone-700/75'
     };
   }
 
   if (normalized.includes('homebrew') || normalized.includes('campaign-original')) {
     return {
       label: name || 'Homebrew',
-      bg: 'bg-amber-950/70',
+      bg: 'bg-amber-950/65',
       text: 'text-amber-300',
-      border: 'border-amber-500/40'
+      border: 'border-amber-600/45'
     };
   }
 
   if (normalized.includes('third-party') || name.toLowerCase().includes('angelus')) {
     return {
       label: name || 'Third-Party',
-      bg: 'bg-purple-950/70',
-      text: 'text-purple-300',
-      border: 'border-purple-500/40'
+      bg: 'bg-violet-950/65',
+      text: 'text-violet-300',
+      border: 'border-violet-500/45'
     };
   }
 
   return {
     label: name || 'Official Supplement',
-    bg: 'bg-emerald-950/70',
-    text: 'text-emerald-300',
-    border: 'border-emerald-500/40'
+    bg: 'bg-cyan-950/60',
+    text: 'text-cyan-300',
+    border: 'border-cyan-600/40'
   };
 }
 
 export function getRarityColor(rarity?: string | null): { bg: string; text: string; border: string } {
   const r = (rarity || '').toLowerCase();
   if (r.includes('common') && !r.includes('uncommon')) {
-    return { bg: 'bg-stone-800', text: 'text-stone-300', border: 'border-stone-600' };
+    return { bg: 'bg-stone-900/80', text: 'text-stone-300', border: 'border-stone-700/80' };
   }
   if (r.includes('uncommon')) {
-    return { bg: 'bg-emerald-950/60', text: 'text-emerald-400', border: 'border-emerald-500/50' };
+    return { bg: 'bg-stone-900/80', text: 'text-cyan-200', border: 'border-cyan-700/50' };
   }
   if (r.includes('rare') && !r.includes('very')) {
-    return { bg: 'bg-blue-950/60', text: 'text-blue-400', border: 'border-blue-500/50' };
+    return { bg: 'bg-cyan-950/55', text: 'text-cyan-300', border: 'border-cyan-500/45' };
   }
   if (r.includes('very rare')) {
-    return { bg: 'bg-purple-950/60', text: 'text-purple-400', border: 'border-purple-500/50' };
+    return { bg: 'bg-violet-950/60', text: 'text-violet-300', border: 'border-violet-500/45' };
   }
   if (r.includes('artifact')) {
     return { bg: 'bg-rose-950/60', text: 'text-rose-300', border: 'border-rose-500/50' };
   }
   if (r.includes('legendary')) {
-    return { bg: 'bg-amber-950/60', text: 'text-amber-400', border: 'border-amber-500/50' };
+    return { bg: 'bg-amber-950/60', text: 'text-amber-300', border: 'border-amber-500/50' };
   }
   if (r.includes('varies')) {
-    return { bg: 'bg-cyan-950/60', text: 'text-cyan-300', border: 'border-cyan-500/50' };
+    return { bg: 'bg-stone-900/80', text: 'text-amber-200', border: 'border-stone-600/70' };
   }
-  return { bg: 'bg-stone-800', text: 'text-stone-400', border: 'border-stone-700' };
+  return { bg: 'bg-stone-900/80', text: 'text-stone-400', border: 'border-stone-700/80' };
 }
 
 export function calculateModifier(score: number): number {

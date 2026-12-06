@@ -240,7 +240,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
 
   if (entries.length === 0) {
     return (
-      <div className="my-6 not-prose rounded-xl border border-stone-800 bg-stone-900/50 p-5 text-center space-y-1">
+      <div className="my-6 not-prose rounded-sm border border-stone-800 bg-stone-900/50 p-5 text-center space-y-1">
         <h3 className="font-fantasy text-base font-bold text-stone-300">{title}</h3>
         <p className="text-xs text-stone-400">No entries have been added to this compendium section yet.</p>
       </div>
@@ -248,7 +248,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
   }
 
   return (
-    <div className="my-6 not-prose rounded-xl border border-stone-800 bg-stone-900/70 p-4 md:p-5 shadow-inner space-y-4">
+    <div className="my-6 not-prose rounded-sm border border-stone-800 bg-stone-900/70 p-4 md:p-5 shadow-inner space-y-4">
       {/* Header & Filter Controls */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -266,7 +266,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
               <button
                 type="button"
                 onClick={() => setSortBy(prev => (prev === 'level' ? 'alpha' : 'level'))}
-                className="inline-flex items-center gap-1.5 bg-stone-950 border border-stone-800 hover:border-amber-500/50 text-xs text-stone-200 hover:text-amber-300 rounded-lg px-2.5 py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 bg-stone-950 border border-stone-800 hover:border-amber-500/50 text-xs text-stone-200 hover:text-amber-300 rounded-xs px-2.5 py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 title="Toggle sort order between Minimum Level and Alphabetical"
               >
                 <ArrowUpDown className="w-3.5 h-3.5 text-amber-400" />
@@ -279,7 +279,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                 value={maxLevel}
                 onChange={(e) => setMaxLevel(e.target.value)}
                 aria-label="Filter by character level"
-                className="bg-stone-950 border border-stone-800 text-xs text-stone-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none cursor-pointer"
+                className="bg-stone-950 border border-stone-800 text-xs text-stone-300 rounded-xs px-2.5 py-1.5 focus:border-amber-500 focus:outline-none cursor-pointer"
               >
                 <option value="all">All Levels</option>
                 {availableLevels.map(lvl => (
@@ -295,7 +295,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                 value={selectedSubtype}
                 onChange={(e) => setSelectedSubtype(e.target.value)}
                 aria-label="Filter by type"
-                className="bg-stone-950 border border-stone-800 text-xs text-stone-300 rounded-lg px-2.5 py-1.5 focus:border-amber-500 focus:outline-none cursor-pointer"
+                className="bg-stone-950 border border-stone-800 text-xs text-stone-300 rounded-xs px-2.5 py-1.5 focus:border-amber-500 focus:outline-none cursor-pointer"
               >
                 <option value="all">All Types</option>
                 {subcategories.map(s => (
@@ -311,7 +311,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
                 placeholder="Search..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="bg-stone-950 border border-stone-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:border-amber-500 focus:outline-none w-36 sm:w-48"
+                className="bg-stone-950 border border-stone-800 rounded-xs pl-8 pr-3 py-1.5 text-xs text-stone-200 placeholder-stone-500 focus:border-amber-500 focus:outline-none w-36 sm:w-48"
               />
             </div>
           </div>
@@ -325,7 +325,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
           <button
             type="button"
             onClick={() => setSelectedSubtype('all')}
-            className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1 rounded-xs text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               selectedSubtype === 'all'
                 ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
                 : 'bg-stone-950 border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
@@ -338,7 +338,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
               key={s}
               type="button"
               onClick={() => setSelectedSubtype(s)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-2.5 py-1 rounded-xs text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 selectedSubtype === s
                   ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
                   : 'bg-stone-950 border-stone-800 text-stone-400 hover:text-stone-200 hover:border-stone-700'
@@ -365,7 +365,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
               return (
                 <div
                   key={entry.id}
-                  className="rounded-xl border border-stone-800 bg-stone-950/80 p-4 text-left hover:border-amber-500/50 hover:bg-stone-900/60 transition-all flex flex-col justify-between group space-y-3"
+                  className="rounded-sm border border-stone-800 bg-stone-950/80 p-4 text-left hover:border-amber-500/50 hover:bg-stone-900/60 transition-all flex flex-col justify-between group space-y-3"
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-start justify-between gap-2 border-b border-stone-800/80 pb-2">
@@ -447,7 +447,7 @@ export const CompendiumEmbed: React.FC<CompendiumEmbedProps> = ({ target, curren
               <button
                 key={entry.id}
                 onClick={() => onNavigate(entry.id)}
-                className="rounded-lg border border-stone-800/90 bg-stone-950/70 p-3 text-left hover:border-amber-500/50 hover:bg-stone-900 transition-all flex flex-col justify-between group space-y-1.5 cursor-pointer"
+                className="rounded-xs border border-stone-800/90 bg-stone-950/70 p-3 text-left hover:border-amber-500/50 hover:bg-stone-900 transition-all flex flex-col justify-between group space-y-1.5 cursor-pointer"
               >
                 <div className="w-full">
                   <div className="flex items-baseline justify-between gap-2">

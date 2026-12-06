@@ -545,7 +545,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           </div>
 
           {/* Realm Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-stone-950 p-1 rounded-xl border border-stone-800">
+          <div className="flex flex-wrap items-center gap-1.5 bg-stone-950 p-1 rounded-sm border border-stone-800">
             {[
               { id: 'all', label: 'All Realms' },
               { id: 'curse-of-strahd', label: 'Curse of Strahd' },
@@ -556,7 +556,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setSelectedFilter(tab.id as RealmId)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-sans transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`px-3 py-1.5 rounded-xs text-xs font-sans transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedFilter === tab.id
                     ? 'bg-amber-500 text-stone-950 font-bold'
                     : 'text-stone-400 hover:text-stone-200'
@@ -573,7 +573,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           <button
             type="button"
             onClick={() => setActiveDirectoryTab('chronicles')}
-            className={`px-3.5 py-1.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-3.5 py-1.5 rounded-xs border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeDirectoryTab === 'chronicles'
                 ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
                 : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
@@ -585,7 +585,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           <button
             type="button"
             onClick={() => setActiveDirectoryTab('deities')}
-            className={`px-3.5 py-1.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-3.5 py-1.5 rounded-xs border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeDirectoryTab === 'deities'
                 ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
                 : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
@@ -597,7 +597,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
           <button
             type="button"
             onClick={() => setActiveDirectoryTab('monsters')}
-            className={`px-3.5 py-1.5 rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-3.5 py-1.5 rounded-xs border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               activeDirectoryTab === 'monsters'
                 ? 'bg-amber-500/20 border-amber-500/60 text-amber-200 font-bold'
                 : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700'
@@ -609,7 +609,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
 
         {/* Entries Grid */}
         {filteredEntries.length === 0 ? (
-          <div className="p-8 text-center rounded-xl border border-dashed border-stone-800 bg-stone-950/60 text-xs font-sans text-stone-400">
+          <div className="p-8 text-center rounded-sm border border-dashed border-stone-800 bg-stone-950/60 text-xs font-sans text-stone-400">
             No entries in this category for the selected realm.
           </div>
         ) : (
@@ -621,7 +621,7 @@ export const CampaignHub: React.FC<CampaignHubProps> = ({
                   key={entry.id}
                   type="button"
                   onClick={() => onNavigate(entry.id)}
-                  className={`p-3.5 rounded-xl border text-left transition-all space-y-1.5 group cursor-pointer ${
+                  className={`p-3.5 rounded-sm border text-left transition-all space-y-1.5 group cursor-pointer ${
                     isStrahdEntry
                       ? 'bg-stone-950/80 border-rose-950/60 hover:border-rose-600 hover:bg-rose-950/20'
                       : 'bg-stone-950/80 border-stone-800/80 hover:border-amber-500/50 hover:bg-stone-900'

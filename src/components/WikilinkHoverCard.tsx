@@ -97,7 +97,7 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
       case 'subclasses':
         return <Sword className="w-3.5 h-3.5 text-rose-400" />;
       case 'rules':
-        return <BookOpen className="w-3.5 h-3.5 text-teal-400" />;
+        return <BookOpen className="w-3.5 h-3.5 text-cyan-300" />;
       case 'campaigns':
         return <Flame className="w-3.5 h-3.5 text-amber-500" />;
       case 'pantheons':
@@ -170,7 +170,7 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
         <div className="grid grid-cols-3 gap-1.5 py-1.5 px-2 bg-stone-950/70 rounded border border-stone-800 text-[11px] font-sans">
           <div><span className="text-stone-400 block text-[10px]">ASI</span><strong className="text-amber-200 truncate block">{entry.asi || '+2 / +1'}</strong></div>
           <div><span className="text-stone-400 block text-[10px]">Size</span><strong className="text-stone-200">{entry.size || 'Medium'}</strong></div>
-          <div><span className="text-stone-400 block text-[10px]">Speed</span><strong className="text-emerald-300 tabular-nums">{entry.speed || '30 ft.'}</strong></div>
+          <div><span className="text-stone-400 block text-[10px]">Speed</span><strong className="text-cyan-200 font-mono tabular-nums">{entry.speed || '30 ft.'}</strong></div>
         </div>
       );
     }
@@ -278,7 +278,7 @@ export const WikilinkHoverCard: React.FC<WikilinkHoverCardProps> = ({ entry, chi
           }}
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
-          className="block animate-in fade-in zoom-in-95 duration-150 rounded-xl bg-stone-900 border border-amber-900/60 shadow-2xl p-3 text-left pointer-events-auto backdrop-blur-md"
+          className="block animate-in fade-in zoom-in-95 duration-150 rounded-sm bg-[#120f0c] border border-amber-800/55 shadow-2xl p-3 text-left pointer-events-auto backdrop-blur-md"
         >
           {/* Header */}
           <div className="flex items-start justify-between gap-2 border-b border-stone-800 pb-2 mb-2">

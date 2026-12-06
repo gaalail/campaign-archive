@@ -493,7 +493,12 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       }
       const entryIdx = hasDiceAction ? selectedIndex - 1 : selectedIndex;
       if (results[entryIdx]) {
-        onNavigate(results[entryIdx].id);
+        const picked = results[entryIdx];
+        onNavigate(
+          picked.id === 'character-builder' && picked.entity_type !== 'tool'
+            ? 'guide/character-builder'
+            : picked.id
+        );
         onClose();
       }
     }
@@ -527,7 +532,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       case 'class-options':
         return <Shield className="w-4 h-4 text-amber-300 shrink-0" />;
       case 'rules':
-        return <BookOpen className="w-4 h-4 text-teal-400 shrink-0" />;
+        return <BookOpen className="w-4 h-4 text-cyan-300 shrink-0" />;
       case 'campaigns':
         return <Flame className="w-4 h-4 text-amber-500 shrink-0" />;
       case 'pantheons':
@@ -547,10 +552,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         aria-modal="true"
         aria-label="Search Campaign Archive"
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-2xl bg-stone-900 border border-stone-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
+        className="w-full max-w-2xl bg-[#0f0d0b] border border-stone-800 rounded-sm shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
       >
         {/* Search Input Bar */}
-        <div className="p-3.5 bg-stone-950 border-b border-stone-800 flex items-center gap-3">
+        <div className="p-3.5 bg-[#0b0908] border-b border-stone-800 flex items-center gap-3">
           <Search className="w-5 h-5 text-amber-400 shrink-0" />
           <input
             ref={inputRef}
@@ -603,7 +608,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               key={cat.id}
               type="button"
               onClick={() => setCategoryFilter(cat.id as FilterCategory)}
-              className={`px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer font-mono tabular-nums ${
+              className={`px-2.5 py-1 rounded-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer font-mono tabular-nums ${
                 categoryFilter === cat.id
                   ? 'bg-amber-600 text-stone-950 font-bold'
                   : 'bg-stone-800/70 text-stone-300 hover:bg-stone-800 hover:text-white'
@@ -634,7 +639,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                     onNavigate(portal.id);
                     onClose();
                   }}
-                  className="p-2 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-700/60 hover:bg-stone-800/80 text-left flex items-center gap-2 text-xs font-sans text-stone-300 hover:text-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="p-2 rounded-xs bg-stone-900 border border-stone-800 hover:border-amber-700/60 hover:bg-stone-800/80 text-left flex items-center gap-2 text-xs font-sans text-stone-300 hover:text-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {portal.icon}
                   <span className="truncate">{portal.label}</span>
@@ -651,14 +656,14 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               data-result-item
               onClick={executeDiceRoll}
               onMouseEnter={() => setSelectedIndex(0)}
-              className={`p-3 rounded-xl cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+              className={`p-3 rounded-sm cursor-pointer transition-colors flex items-center justify-between gap-3 ${
                 selectedIndex === 0
                   ? 'bg-amber-600/20 border border-amber-500/60 text-white'
                   : 'bg-stone-950/70 hover:bg-stone-800/70 text-stone-200 border border-stone-800'
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="p-2 rounded-lg bg-amber-950/60 border border-amber-700/60 shrink-0">
+                <div className="p-2 rounded-xs bg-amber-950/60 border border-amber-700/60 shrink-0">
                   <D20GothicIcon className="w-4 h-4 text-amber-300" />
                 </div>
                 <div className="min-w-0">
@@ -749,14 +754,18 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                   <div
                     data-result-item
                     onClick={() => {
-                      onNavigate(entry.id);
+                      onNavigate(
+                        entry.id === 'character-builder' && entry.entity_type !== 'tool'
+                          ? 'guide/character-builder'
+                          : entry.id
+                      );
                       onClose();
                     }}
                     onMouseEnter={() => setSelectedIndex(navIdx)}
-                    className={`p-2.5 rounded-xl cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+                    className={`p-2.5 rounded-xs cursor-pointer transition-colors flex items-center justify-between gap-3 ${
                       isSelected
-                        ? 'bg-amber-600/20 border border-amber-500/50 text-white'
-                        : 'hover:bg-stone-800/50 text-stone-300 border border-transparent'
+                        ? 'bg-[#1d1711] border border-amber-500/45 text-white'
+                        : 'hover:bg-stone-900/70 text-stone-300 border border-transparent'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -765,7 +774,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                       entry.entity_type !== 'catalogue' ? (
                         <DeitySymbolCrest deity={entry} size="xs" decorative />
                       ) : (
-                        <div className="p-1.5 rounded-lg bg-stone-950 border border-stone-800 shrink-0">
+                        <div className="p-1.5 rounded-xs bg-stone-950 border border-stone-800 shrink-0">
                           {getCategoryIcon(entry.category)}
                         </div>
                       )}

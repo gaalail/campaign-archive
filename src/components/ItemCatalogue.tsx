@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { DragonShield, ArcaneSigil, TaperedRule } from './GothicIcons';
 import { PinToggleButton } from './PinToggleButton';
+import { ARCHIVAL_PLATES } from '../utils/archivalPlates';
 
 interface ItemCatalogueProps {
   onSelectItem: (id: string) => void;
@@ -84,7 +85,7 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
 
   return (
     <div
-      className={`rounded-xl border border-stone-800 bg-stone-950/95 p-5 sm:p-6 space-y-4 ${
+      className={`rounded-sm border border-stone-800/90 bg-[#100e0c] p-5 sm:p-6 space-y-4 ${
         isModal ? 'shadow-2xl max-h-[85vh] overflow-y-auto' : ''
       }`}
     >
@@ -100,7 +101,7 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
           {item.attunement && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-purple-300 font-medium">Attunement</span>
+              <span className="text-violet-300 font-medium">Attunement</span>
             </>
           )}
         </div>
@@ -141,7 +142,7 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close item details"
-              className="p-1.5 rounded-lg text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="p-1.5 rounded-xs text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
             >
               <X className="w-4 h-4" />
             </button>
@@ -152,15 +153,15 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
       {/* Title & Summary */}
       <div className="space-y-1.5">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="font-fantasy text-2xl font-bold text-amber-100 leading-tight text-balance">
+          <h2 className="font-fantasy text-2xl font-medium text-amber-100 leading-tight text-balance">
             {item.title}
           </h2>
           {rarity ? (
-            <span className={`text-[11px] font-sans px-2 py-0.5 rounded border font-semibold shrink-0 ${rarity.bg} ${rarity.text} ${rarity.border}`}>
+            <span className={`text-[10.5px] font-sans px-2 py-0.5 rounded-xs border font-medium shrink-0 ${rarity.bg} ${rarity.text} ${rarity.border}`}>
               {item.rarity}
             </span>
           ) : (
-            <span className="text-[11px] font-sans px-2 py-0.5 rounded border bg-stone-900 text-stone-300 border-stone-700 shrink-0">
+            <span className="text-[10.5px] font-sans px-2 py-0.5 rounded-xs border bg-stone-900 text-stone-300 border-stone-700 shrink-0">
               Standard
             </span>
           )}
@@ -188,7 +189,7 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
         </div>
         <div className="py-2 flex items-baseline justify-between gap-4">
           <dt className="text-stone-400 font-medium">Attunement</dt>
-          <dd className={`text-right ${item.attunement ? 'text-purple-300 font-medium' : 'text-stone-300'}`}>
+          <dd className={`text-right ${item.attunement ? 'text-violet-300 font-medium' : 'text-stone-300'}`}>
             {item.attunement ? 'Required' : 'Not required'}
           </dd>
         </div>
@@ -229,7 +230,7 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
           <button
             type="button"
             onClick={() => onSelectItem(item.id)}
-            className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-sans font-bold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="px-4 py-2 rounded-xs bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-sans font-medium transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>Open Full Relic Entry</span>
@@ -239,7 +240,7 @@ const ItemInspector: React.FC<ItemInspectorProps> = ({
             <button
               type="button"
               onClick={() => onEquipInBuilder(item.id)}
-              className="px-3.5 py-2 rounded-lg bg-stone-900 hover:bg-amber-500/20 border border-stone-700 hover:border-amber-500/60 text-amber-300 hover:text-amber-200 text-xs font-sans font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-2 rounded-xs bg-[#15120f] hover:bg-amber-500/15 border border-stone-700/90 hover:border-amber-500/60 text-amber-200 text-xs font-sans font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArcaneSigil className="w-3.5 h-3.5 text-amber-400" />
               <span>Equip in Builder</span>
@@ -576,79 +577,113 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
     setAttunementOnly(false);
   };
 
-  return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-      {/* Header & Operational Filter Strip */}
-      <section className="rounded-xl border border-stone-800 bg-stone-900/85 p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="text-xs font-sans tracking-wide text-amber-400 flex items-center gap-2">
-              <DragonShield className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="font-mono tabular-nums">
-                5e Armory & Vault · {filteredItems.length} of {allItems.length} Relics
-              </span>
-            </div>
-            <h1 className="font-fantasy text-3xl sm:text-4xl font-bold tracking-tight text-amber-100 text-balance">
-              Magic Items Compendium
-            </h1>
-            <p className="text-sm font-serif text-stone-300 leading-relaxed">
-              Inspect enchanted weapons, armors, rings, scrolls, potions, and artifacts side by side—or open full lore entries.
-            </p>
-          </div>
+  const activeHeroPlate =
+    attunementOnly ||
+    selectedRarity === 'Artifact' ||
+    selectedRarity === 'Legendary' ||
+    selectedRarity === 'Very Rare'
+      ? ARCHIVAL_PLATES.grimoireReliquary
+      : ARCHIVAL_PLATES.classArmory;
 
-          {/* View Mode Switch */}
+  return (
+    <div className="max-w-7xl mx-auto space-y-6 pb-12 folio-enter">
+      {/* Painted Chiaroscuro Frontispiece & Operational Filter Strip */}
+      <section className="rounded-sm border border-stone-800/90 bg-[#100e0c] overflow-hidden">
+        <div className="relative overflow-hidden px-5 py-7 sm:px-7 sm:py-8">
+          <img
+            src={activeHeroPlate.src}
+            alt={activeHeroPlate.alt}
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.34] pointer-events-none select-none transition-opacity duration-500"
+          />
           <div
-            className="flex items-center gap-1 p-1 rounded-lg bg-stone-950 border border-stone-800 self-start lg:self-auto"
-            role="group"
-            aria-label="View layout"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode('directory');
-                setMobileInspectorOpen(false);
-              }}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-sans flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                viewMode === 'directory'
-                  ? 'bg-stone-800 text-amber-200 font-semibold'
-                  : 'text-stone-400 hover:text-stone-200'
-              }`}
-            >
-              <LayoutList className="w-3.5 h-3.5" />
-              <span>Directory</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode('table');
-                setMobileInspectorOpen(false);
-              }}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-sans flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                viewMode === 'table'
-                  ? 'bg-stone-800 text-amber-200 font-semibold'
-                  : 'text-stone-400 hover:text-stone-200'
-              }`}
-            >
-              <Table2 className="w-3.5 h-3.5" />
-              <span>Table</span>
-            </button>
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-r from-[#0c0a08]/95 via-[#0f0c0a]/82 to-[#0c0a08]/45 pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#100e0c] via-transparent to-[#0c0a08]/55 pointer-events-none"
+          />
+
+          <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+            <div className="space-y-2 max-w-2xl">
+              <div className="text-xs font-sans text-amber-300/90 flex flex-wrap items-center gap-2">
+                <DragonShield className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="font-serif italic text-[13px] text-stone-300">
+                  Fifth Edition Armory &amp; Vault
+                </span>
+                <span aria-hidden="true" className="text-stone-600">·</span>
+                <span className="font-mono tabular-nums text-[11px] text-amber-300">
+                  {filteredItems.length} of {allItems.length} relics
+                </span>
+              </div>
+              <h1 className="font-fantasy text-3xl sm:text-4xl font-medium tracking-tight text-amber-50 text-balance">
+                Armory &amp; Relics
+              </h1>
+              <p className="text-sm sm:text-[15px] font-serif text-stone-300 leading-relaxed max-w-xl">
+                Inspect enchanted arms, warded plate, rings, potions, and storied artifacts side by side, or open their complete folio entries.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-2.5 shrink-0">
+              <span className="font-serif italic text-[11px] text-stone-400/90">
+                {activeHeroPlate.caption}
+              </span>
+              {/* View Mode Switch */}
+              <div
+                className="flex items-center gap-px bg-stone-800/75 border border-stone-700/80 rounded-xs overflow-hidden"
+                role="group"
+                aria-label="View layout"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('directory');
+                    setMobileInspectorOpen(false);
+                  }}
+                  className={`px-3 py-1.5 text-xs font-sans flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                    viewMode === 'directory'
+                      ? 'bg-[#1c1610] text-amber-200 font-medium'
+                      : 'bg-[#0e0c0a] text-stone-400 hover:text-stone-100'
+                  }`}
+                >
+                  <LayoutList className="w-3.5 h-3.5" />
+                  <span>Directory</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('table');
+                    setMobileInspectorOpen(false);
+                  }}
+                  className={`px-3 py-1.5 text-xs font-sans flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                    viewMode === 'table'
+                      ? 'bg-[#1c1610] text-amber-200 font-medium'
+                      : 'bg-[#0e0c0a] text-stone-400 hover:text-stone-100'
+                  }`}
+                >
+                  <Table2 className="w-3.5 h-3.5" />
+                  <span>Ledger</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <TaperedRule variant="amber" />
-
-        {/* Rarity Quick-Distribution Strip */}
-        <div className="flex flex-wrap items-center gap-1.5 font-sans">
+        {/* Rarity Thumb-Index Ribbon (hairline gap-px grid) */}
+        <div className="border-t border-stone-800/85 bg-stone-800/65 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-px font-sans">
           <button
             type="button"
             onClick={() => setSelectedRarity('all')}
-            className={`px-2.5 py-1 rounded-md text-xs border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3 py-2 text-xs transition-colors flex items-baseline justify-between gap-2 whitespace-nowrap cursor-pointer ${
               selectedRarity === 'all'
-                ? 'bg-amber-500 border-amber-500 text-stone-950 font-bold'
-                : 'bg-stone-950 border-stone-800 text-stone-300 hover:text-stone-100'
+                ? 'bg-[#1d1711] text-amber-200 font-medium'
+                : 'bg-[#0e0c0a] text-stone-300 hover:bg-[#161310] hover:text-stone-100'
             }`}
           >
-            All Rarities <span className="font-mono tabular-nums ml-1 opacity-80">{allItems.length}</span>
+            <span>All</span>
+            <span className={`font-mono tabular-nums text-[10.5px] ${selectedRarity === 'all' ? 'text-amber-300' : 'text-stone-500'}`}>
+              {allItems.length}
+            </span>
           </button>
           {RARITY_ORDER.map(r => {
             const isSelected = selectedRarity === r;
@@ -658,30 +693,32 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
                 key={r}
                 type="button"
                 onClick={() => setSelectedRarity(isSelected ? 'all' : r)}
-                className={`px-2.5 py-1 rounded-md text-xs border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`px-3 py-2 text-xs transition-colors flex items-baseline justify-between gap-2 whitespace-nowrap cursor-pointer ${
                   isSelected
-                    ? `${rc.bg} ${rc.border} ${rc.text} font-semibold`
-                    : 'bg-stone-950 border-stone-800 text-stone-300 hover:border-stone-700 hover:text-stone-100'
+                    ? `bg-[#1d1711] ${rc.text} font-medium`
+                    : 'bg-[#0e0c0a] text-stone-400 hover:bg-[#161310] hover:text-stone-100'
                 }`}
               >
-                <span>{r}</span>
-                <span className="font-mono tabular-nums ml-1.5 text-stone-400">{rarityCounts[r] || 0}</span>
+                <span className="truncate">{r}</span>
+                <span className={`font-mono tabular-nums text-[10.5px] ${isSelected ? rc.text : 'text-stone-500'}`}>
+                  {rarityCounts[r] || 0}
+                </span>
               </button>
             );
           })}
         </div>
 
         {/* Filter Controls Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center font-sans">
+        <div className="p-4 sm:px-6 border-t border-stone-800/85 bg-[#0d0b09] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center font-sans">
           <div className="sm:col-span-4 relative">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Search items, properties, effects..."
+              placeholder="Search items, properties, effects…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Search magic items"
-              className="w-full bg-stone-950 border border-stone-800 rounded-lg pl-9 pr-3 py-2 text-xs text-stone-100 placeholder-stone-500 focus:border-amber-500 focus:outline-none focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="w-full bg-[#14110e] border border-stone-800/90 rounded-xs pl-9 pr-3 py-2 text-xs text-stone-100 placeholder-stone-500 focus:border-amber-500/60 focus:outline-none"
             />
           </div>
 
@@ -690,7 +727,7 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               aria-label="Filter by item category"
-              className="w-full bg-stone-950 border border-stone-800 rounded-lg px-3 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none cursor-pointer"
+              className="w-full bg-[#14110e] border border-stone-800/90 rounded-xs px-3 py-2 text-xs text-stone-200 focus:border-amber-500/60 focus:outline-none cursor-pointer"
             >
               <option value="all">All Categories ({allItems.length})</option>
               {categories.map(c => (
@@ -706,7 +743,7 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
               value={selectedSource}
               onChange={(e) => setSelectedSource(e.target.value)}
               aria-label="Filter by source"
-              className="w-full bg-stone-950 border border-stone-800 rounded-lg px-3 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none cursor-pointer"
+              className="w-full bg-[#14110e] border border-stone-800/90 rounded-xs px-3 py-2 text-xs text-stone-200 focus:border-amber-500/60 focus:outline-none cursor-pointer"
             >
               <option value="all">All Sources</option>
               <option value="srd">SRD 5.1</option>
@@ -721,7 +758,7 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortKey)}
                 aria-label="Sort items"
-                className="flex-1 min-w-[125px] bg-stone-950 border border-stone-800 rounded-lg px-2.5 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none cursor-pointer"
+                className="flex-1 min-w-[120px] bg-[#14110e] border border-stone-800/90 rounded-xs px-2.5 py-2 text-xs text-stone-200 focus:border-amber-500/60 focus:outline-none cursor-pointer"
               >
                 <option value="title">Sort: Name (A–Z)</option>
                 <option value="rarity_asc">Rarity: Low–High</option>
@@ -733,13 +770,13 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
             <button
               type="button"
               onClick={() => setAttunementOnly(!attunementOnly)}
-              className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-3 py-2 rounded-xs text-xs font-medium border transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                 attunementOnly
-                  ? 'bg-purple-950/80 border-purple-500/60 text-purple-200'
-                  : 'bg-stone-950 border-stone-800 text-stone-300 hover:text-stone-100'
+                  ? 'bg-violet-950/75 border-violet-500/55 text-violet-200'
+                  : 'bg-[#14110e] border-stone-800/90 text-stone-300 hover:border-stone-700 hover:text-stone-100'
               }`}
             >
-              <ArcaneSigil className="w-3.5 h-3.5 text-purple-300" />
+              <ArcaneSigil className="w-3.5 h-3.5 text-violet-300" />
               <span>Attunement</span>
             </button>
 
@@ -747,7 +784,7 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-medium text-amber-400 hover:text-amber-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer whitespace-nowrap shrink-0"
               >
                 Reset
               </button>
@@ -758,16 +795,16 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
 
       {/* Empty State */}
       {filteredItems.length === 0 ? (
-        <div className="rounded-xl border border-stone-800 bg-stone-900/60 p-12 text-center space-y-3">
-          <DragonShield className="w-9 h-9 text-stone-400 mx-auto" />
-          <h2 className="font-fantasy text-lg font-bold text-stone-200">No Matching Relics</h2>
-          <p className="text-xs font-sans text-stone-400 max-w-md mx-auto">
+        <div className="rounded-sm border border-stone-800/90 bg-[#100e0c] p-12 text-center space-y-3">
+          <DragonShield className="w-9 h-9 text-stone-500 mx-auto" />
+          <h2 className="font-fantasy text-lg font-medium text-stone-200">No Matching Relics</h2>
+          <p className="text-xs font-serif italic text-stone-400 max-w-md mx-auto">
             No magic items matched your current category, rarity, source, or search criteria.
           </p>
           <button
             type="button"
             onClick={resetFilters}
-            className="px-4 py-2 rounded-lg bg-amber-500 text-stone-950 text-xs font-sans font-bold hover:bg-amber-400 cursor-pointer whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-xs bg-amber-500 text-stone-950 text-xs font-sans font-medium hover:bg-amber-400 cursor-pointer whitespace-nowrap shrink-0"
           >
             Show All Relics
           </button>
@@ -776,12 +813,12 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
         /* DIRECTORY VIEW: Master-Detail Split */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Master Roster */}
-          <div className="lg:col-span-7 rounded-xl border border-stone-800 bg-stone-950/80 overflow-hidden">
-            <div className="px-4 py-3 border-b border-stone-800 flex items-center justify-between gap-2 text-xs font-sans">
-              <span className="font-semibold text-stone-200">
+          <div className="lg:col-span-7 rounded-sm border border-stone-800/90 bg-[#100e0c] overflow-hidden">
+            <div className="px-4 py-3 border-b border-stone-800/85 bg-[#0d0b09] flex items-center justify-between gap-2 text-xs font-sans">
+              <span className="font-serif italic text-[14px] text-stone-200">
                 Armory Roster
               </span>
-              <span className="font-mono tabular-nums text-stone-400">
+              <span className="font-mono tabular-nums text-[11px] text-stone-400">
                 {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredItems.length)} of {filteredItems.length}
               </span>
             </div>
@@ -799,20 +836,20 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
                     type="button"
                     onClick={() => handleSelectRow(item, false)}
                     className={`w-full px-4 py-3 text-left transition-colors cursor-pointer block focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                      isSelected ? 'bg-stone-800/85' : 'hover:bg-stone-900/70'
+                      isSelected ? 'bg-[#1a1510]' : 'hover:bg-stone-900/60'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                          <span className={`font-fantasy text-sm font-bold ${isSelected ? 'text-amber-200' : 'text-stone-100'}`}>
+                          <span className={`font-fantasy text-sm font-medium ${isSelected ? 'text-amber-200' : 'text-stone-100'}`}>
                             {item.title}
                           </span>
-                          <span className="text-[11px] font-sans text-stone-400 capitalize">
+                          <span className="text-[11px] font-serif italic text-stone-400 capitalize">
                             {item.subcategory || item.item_type || 'Wondrous Item'}
                           </span>
                           {item.attunement && (
-                            <span className="text-[11px] font-sans text-purple-300 font-medium">
+                            <span className="text-[11px] font-sans text-violet-300 font-medium">
                               · Attunement
                             </span>
                           )}
@@ -887,11 +924,11 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
         </div>
       ) : (
         /* TABLE VIEW (Ledger) */
-        <div className="rounded-xl border border-stone-800 bg-stone-950/85 overflow-hidden">
+        <div className="rounded-sm border border-stone-800/90 bg-[#100e0c] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs font-sans">
               <thead>
-                <tr className="border-b border-stone-800 bg-stone-900/70 text-stone-300">
+                <tr className="border-b border-stone-800 bg-[#0d0b09] text-stone-300">
                   <th className="py-2.5 px-4 font-semibold">
                     <button
                       type="button"
@@ -979,7 +1016,7 @@ export const ItemCatalogue: React.FC<ItemCatalogueProps> = ({ onSelectItem, onEq
                       </td>
                       <td className="py-2.5 px-4 align-top whitespace-nowrap">
                         {item.attunement ? (
-                          <span className="text-purple-300 font-medium">Required</span>
+                          <span className="text-violet-300 font-medium">Required</span>
                         ) : (
                           <span className="text-stone-400">—</span>
                         )}

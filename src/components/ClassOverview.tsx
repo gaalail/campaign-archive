@@ -192,7 +192,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
   return (
     <section
       aria-label={`${entry.title} Class Architecture`}
-      className="bg-stone-950/90 border border-stone-800 rounded-xl overflow-hidden shadow-lg"
+      className="bg-stone-950/90 border border-stone-800 rounded-sm overflow-hidden shadow-lg"
     >
       {/* Top Archival Header Strip */}
       <div className="px-5 py-3.5 border-b border-stone-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -210,7 +210,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate(subclassIndex.id)}
-              className="px-2.5 py-1.5 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/50 text-xs font-medium text-amber-300 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 rounded-xs bg-stone-900 border border-stone-800 hover:border-amber-500/50 text-xs font-medium text-amber-300 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <HeraldicBanner className="w-3.5 h-3.5 text-amber-400" />
               <span>{term.catalogueLabel}</span>
@@ -221,7 +221,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate(optionPools[0].indexId!)}
-              className="px-2.5 py-1.5 rounded-lg bg-stone-900 border border-stone-800 hover:border-amber-500/50 text-xs font-medium text-stone-200 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2.5 py-1.5 rounded-xs bg-stone-900 border border-stone-800 hover:border-amber-500/50 text-xs font-medium text-stone-200 hover:text-amber-200 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <BookOpen className="w-3.5 h-3.5 text-amber-400" />
               <span>{optionPools[0].label}</span>
@@ -287,7 +287,7 @@ export const ClassOverview: React.FC<ClassOverviewProps> = ({
           </span>
         </div>
 
-        <div className={`grid ${matrixGridCols} border border-stone-800/80 rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-stone-800/80 bg-stone-900/30`}>
+        <div className={`grid ${matrixGridCols} border border-stone-800/80 rounded-xs divide-y sm:divide-y-0 sm:divide-x divide-stone-800/80 bg-stone-900/30`}>
           {/* Axis: Subclasses */}
           {subclasses.length > 0 && (
             <button

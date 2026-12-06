@@ -433,7 +433,7 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
     detailRows.push({ label: 'Harbinger', value: deity.harbinger, accent: 'text-rose-300 font-medium' });
   }
   if (deity.element) {
-    detailRows.push({ label: 'Element', value: deity.element, accent: 'text-emerald-300 font-medium' });
+    detailRows.push({ label: 'Element', value: deity.element, accent: 'text-amber-200 font-medium' });
   }
   if (deity.dominion) {
     detailRows.push({ label: 'Dominion', value: deity.dominion });
