@@ -76,6 +76,7 @@ import { DeitySymbolCrest } from './DeitySymbolCrest';
 import { SpellUpcastBar } from './SpellUpcastBar';
 import { PinToggleButton } from './PinToggleButton';
 import { useEncounterBuilder, getCreatureDefaultHp } from '../utils/encounterUtils';
+import { ARCHIVAL_PLATES } from '../utils/archivalPlates';
 
 function stripDuplicateDivineProfile(body: string): string {
   return body
@@ -133,6 +134,32 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
   const [optionSearch, setOptionSearch] = useState<string>(initialSaved?.optionSearch || '');
   const [activeHeadingSlug, setActiveHeadingSlug] = useState<string>('');
   const [mobileOutlineOpen, setMobileOutlineOpen] = useState<boolean>(false);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const bar = progressBarRef.current;
+    if (!bar) return;
+    let rafId = 0;
+    const update = () => {
+      rafId = 0;
+      const doc = document.documentElement;
+      const scrollable = doc.scrollHeight - window.innerHeight;
+      const ratio = scrollable > 160 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+      bar.style.transform = `scaleX(${ratio})`;
+      bar.style.opacity = ratio > 0.01 ? '1' : '0';
+    };
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [entry.id]);
   const encounter = useEncounterBuilder();
   const hydratedEntryIdRef = useRef<string>(entry.id);
 
@@ -367,21 +394,43 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
     );
   }
 
+  const realmIndexPlate =
+    entry.id === 'campaigns/curse-of-strahd/index'
+      ? ARCHIVAL_PLATES.barovia
+      : entry.id === 'campaigns/ra-golvek/index'
+        ? ARCHIVAL_PLATES.raGolvek
+        : entry.id === 'campaigns/vyrun/index'
+          ? ARCHIVAL_PLATES.vyrun
+          : null;
+
   return (
-    <div className={hasOutline ? 'max-w-[78rem] mx-auto xl:flex xl:items-start xl:gap-6' : 'max-w-5xl mx-auto'}>
-      <div className="flex-1 min-w-0 max-w-5xl mx-auto space-y-6">
-      {/* Top Navigation & Breadcrumb */}
-      <div className={`flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border transition-colors ${
-        isStrahd
-          ? 'bg-stone-950/90 border-rose-950/80 text-rose-300/80'
-          : 'bg-stone-900/80 border-stone-800 text-stone-400'
-      }`}>
+    <div className={`${hasOutline ? 'max-w-[78rem] mx-auto xl:flex xl:items-start xl:gap-8' : 'max-w-5xl mx-auto'} folio-enter`}>
+      {/* Compositor-only reading depth hairline */}
+      <div
+        ref={progressBarRef}
+        aria-hidden="true"
+        className={`fixed top-0 left-0 md:left-72 right-0 h-[2px] origin-left scale-x-0 opacity-0 z-30 pointer-events-none transition-opacity duration-200 print:hidden ${
+          isStrahd ? 'bg-rose-400/80' : 'bg-amber-400/75'
+        }`}
+      />
+
+      <div className="flex-1 min-w-0 max-w-5xl mx-auto space-y-5">
+      {/* Quiet Unboxed Editorial Running-Head Breadcrumb */}
+      <nav
+        aria-label="Breadcrumb"
+        className={`flex flex-wrap items-center justify-between gap-3 pb-3 border-b transition-colors ${
+          isStrahd
+            ? 'border-rose-950/80 text-stone-400'
+            : 'border-stone-800/80 text-stone-400'
+        }`}
+      >
         <div className="flex items-center gap-2 text-xs font-sans overflow-x-auto py-0.5">
           {onBack && (
             <button
+              type="button"
               onClick={onBack}
-              className={`flex items-center gap-1 font-sans transition-colors mr-1 cursor-pointer ${
-                isStrahd ? 'text-rose-400 hover:text-rose-200' : 'text-amber-400 hover:text-amber-200'
+              className={`flex items-center gap-1 font-sans transition-colors mr-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                isStrahd ? 'text-rose-300 hover:text-rose-100' : 'text-amber-300/90 hover:text-amber-100'
               }`}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -390,8 +439,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           )}
 
           <button
+            type="button"
             onClick={() => onNavigate('index')}
-            className="hover:text-stone-200 transition-colors uppercase tracking-wider font-semibold cursor-pointer"
+            className="text-stone-400 hover:text-stone-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             Archive
           </button>
@@ -408,12 +458,12 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
 
             return (
               <React.Fragment key={idx}>
-                <span className="text-stone-400 font-sans" aria-hidden="true">❖</span>
+                <span className="text-stone-600 select-none" aria-hidden="true">/</span>
                 {resolvedNavTarget ? (
                   <button
                     type="button"
                     onClick={() => onNavigate(resolvedNavTarget)}
-                    className={`capitalize hover:underline cursor-pointer transition-colors ${
+                    className={`capitalize hover:underline underline-offset-4 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                       isStrahd ? 'text-stone-300 hover:text-rose-200' : 'text-stone-300 hover:text-amber-200'
                     }`}
                   >
@@ -421,9 +471,9 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                   </button>
                 ) : (
                   <span
-                    className={`capitalize ${
+                    className={`capitalize whitespace-nowrap shrink-0 ${
                       isLast
-                        ? (isStrahd ? 'text-rose-300 font-bold' : 'text-amber-300 font-bold')
+                        ? (isStrahd ? 'text-rose-200 font-medium' : 'text-stone-100 font-medium')
                         : 'text-stone-400'
                     }`}
                   >
@@ -435,68 +485,76 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           })}
         </div>
 
-        {/* Source Badge - Medieval Wax / Heraldic Style */}
-        <div className="flex items-center gap-2">
+        {/* Clean Unboxed Source Attribution */}
+        <div className="flex items-center gap-2.5 text-xs font-sans shrink-0">
           {isStrahd ? (
-            <div className="flex items-center gap-2">
-              <WaxSeal label="S" className="w-5 h-5 text-[9px]" />
-              <span className="font-sans tracking-wider text-[10px] uppercase font-bold text-rose-300 px-2 py-0.5 rounded border border-rose-900/60 bg-rose-950/40">
-                Ravenloft Saga
-              </span>
-            </div>
+            <span className="text-rose-300/90 font-serif italic">Ravenloft Saga</span>
           ) : (
-            <div
-              className={`px-2.5 py-0.5 rounded border text-[10px] font-sans uppercase tracking-wider font-bold flex items-center gap-1.5 ${sourceBadge.bg} ${sourceBadge.text} ${sourceBadge.border}`}
-            >
-              <span>{sourceBadge.label}</span>
-            </div>
+            <span className="text-stone-400">{sourceBadge.label}</span>
           )}
 
           {entry.content_status === 'incomplete' && (
-            <span className="px-2 py-0.5 rounded text-[10px] font-sans uppercase tracking-wider font-bold bg-amber-950/60 text-amber-400 border border-amber-500/30 flex items-center gap-1">
-              <AlertTriangle className="w-3 h-3" />
-              <span>Incomplete</span>
-            </span>
+            <>
+              <span aria-hidden="true" className="text-stone-600">·</span>
+              <span className="text-amber-300 flex items-center gap-1 font-medium">
+                <AlertTriangle className="w-3 h-3" />
+                <span>Incomplete</span>
+              </span>
+            </>
           )}
         </div>
-      </div>
+      </nav>
 
-      {/* Main Entry Container with Gothic or Codex theme */}
-      <div className={`relative rounded-2xl p-6 md:p-8 space-y-6 transition-colors ${
+      {/* Main Entry Folio Reading Sheet */}
+      <div className={`relative folio-sheet rounded-md overflow-hidden p-6 md:p-10 space-y-6 transition-colors ${
         isStrahd
-          ? 'bg-gradient-to-b from-stone-950 via-stone-900 to-rose-950/30 border border-rose-900/60 shadow-lg'
-          : 'bg-stone-900/90 border border-stone-800 shadow-lg'
+          ? 'border border-rose-950/90'
+          : 'border border-stone-800/85'
       }`}>
-        {/* Decorative corner brackets */}
-        <div className={`absolute top-2.5 left-2.5 text-xs font-serif select-none pointer-events-none ${isStrahd ? 'text-rose-800/40' : 'text-amber-800/30'}`}>╔</div>
-        <div className={`absolute top-2.5 right-2.5 text-xs font-serif select-none pointer-events-none ${isStrahd ? 'text-rose-800/40' : 'text-amber-800/30'}`}>╗</div>
-        <div className={`absolute bottom-2.5 left-2.5 text-xs font-serif select-none pointer-events-none ${isStrahd ? 'text-rose-800/40' : 'text-amber-800/30'}`}>╚</div>
-        <div className={`absolute bottom-2.5 right-2.5 text-xs font-serif select-none pointer-events-none ${isStrahd ? 'text-rose-800/40' : 'text-amber-800/30'}`}>╝</div>
+        {/* Campaign Realm Index Frontispiece Plate */}
+        {realmIndexPlate && (
+          <figure className="-mx-6 -mt-6 md:-mx-10 md:-mt-10 mb-6 relative h-52 sm:h-64 overflow-hidden bg-stone-950 border-b border-stone-800/80">
+            <img
+              src={realmIndexPlate.src}
+              alt={realmIndexPlate.alt}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-center opacity-90"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-[#12100e] via-[#12100e]/25 to-black/30"
+            />
+            <figcaption className="absolute bottom-3 right-5 font-serif italic text-xs text-stone-300/90">
+              {realmIndexPlate.caption}
+            </figcaption>
+          </figure>
+        )}
 
-        {/* Strahd Gothic Banner */}
+        {/* Strahd Gothic Epigraph Strip */}
         {isStrahd && (
-          <div className="p-4 rounded-xl border border-rose-900/70 bg-gradient-to-r from-rose-950/90 via-stone-950 to-rose-950/90 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+          <div className="px-4 py-3 rounded-sm border border-rose-950/90 bg-[#150e0f] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <RavenloftCrest className="w-8 h-8 text-rose-500 shrink-0 mt-0.5" />
+              <RavenloftCrest className="w-6 h-6 text-rose-400/85 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-fantasy font-bold text-xs uppercase tracking-widest text-rose-300">
-                    Domain of Dread • Barovia
+                <div className="flex flex-wrap items-center gap-x-2 text-xs">
+                  <span className="font-fantasy font-medium tracking-wide text-rose-200">
+                    Domain of Dread · Barovia
                   </span>
-                  <span className="text-[10px] font-serif text-rose-400 italic">Land of the Vampire Lord</span>
+                  <span className="font-serif text-rose-300/80 italic">Land of the Vampire Lord</span>
                 </div>
-                <p className="text-xs text-rose-200/90 font-serif italic leading-relaxed">
-                  "The mists hem in the valley. The dead walk unquiet, and Count Strahd watches from his perch upon the pillarstone of Ravenloft."
+                <p className="text-xs text-stone-300 font-serif italic leading-relaxed">
+                  &ldquo;The mists hem in the valley. The dead walk unquiet, and Count Strahd watches from his perch upon the pillarstone of Ravenloft.&rdquo;
                 </p>
               </div>
             </div>
 
             {!entry.id.endsWith('alterations-to-magic') && (
               <button
+                type="button"
                 onClick={() => onNavigate('campaigns/curse-of-strahd/rules/alterations-to-magic')}
-                className="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-800 text-xs font-sans uppercase tracking-wider text-rose-200 transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-sm bg-rose-950/70 hover:bg-rose-900/75 border border-rose-900/80 text-xs font-sans text-rose-200 transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <GothicBat className="w-3.5 h-3.5 text-rose-400" />
+                <GothicBat className="w-3.5 h-3.5 text-rose-300" />
                 <span>Alterations to Magic →</span>
               </button>
             )}
@@ -582,21 +640,21 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
         <div className={`border-b pb-5 ${isStrahd ? 'border-rose-900/60' : 'border-stone-800'}`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <span className={`text-xs font-sans uppercase tracking-wider block mb-1 font-bold ${
-                isStrahd ? 'text-rose-400' : isCompanion ? 'text-violet-400' : 'text-stone-400'
+              <span className={`text-xs font-sans tracking-[0.1em] block mb-1.5 capitalize ${
+                isStrahd ? 'text-rose-300/90' : isCompanion ? 'text-violet-300/90' : 'text-amber-300/80'
               }`}>
                 {isStrahd
-                  ? 'Curse of Strahd • Gothic Campaign Chronicle'
+                  ? 'Curse of Strahd · Gothic Campaign Chronicle'
                   : isCompanion
-                    ? `Familiars & Companions • ${entry.creature_role || 'Familiar'}`
+                    ? `Familiars & Companions · ${entry.creature_role || 'Familiar'}`
                     : isSubclass && entry.parentClass
                       ? `${entry.parentClass} · ${classTerm.singular}`
                       : isHome
-                        ? '5e D&D Reference Vault'
-                        : (entry.category.replace('-', ' ') + (entry.subcategory ? ` • ${entry.subcategory.replace('-', ' ')}` : ''))}
+                        ? 'Fifth Edition Reference'
+                        : (entry.category.replace('-', ' ') + (entry.subcategory ? ` · ${entry.subcategory.replace('-', ' ')}` : ''))}
               </span>
-              <h1 className={`font-fantasy text-3xl md:text-5xl font-bold tracking-tight ${
-                isStrahd ? 'text-rose-100' : 'text-amber-100'
+              <h1 className={`font-fantasy text-3xl md:text-[2.75rem] leading-[1.1] font-medium tracking-tight text-balance ${
+                isStrahd ? 'text-rose-100' : 'text-stone-100'
               }`}>
                 {entry.title}
               </h1>

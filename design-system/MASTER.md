@@ -26,10 +26,10 @@
 ---
 
 ## 2. Typography Hierarchy
-1. **Display & Section Headers (`font-fantasy`)**: Uses `"Cinzel"`, reserved for `h1`–`h3` page/section titles, card headings (`text-sm`+), and primary uppercase archival banners (`tracking-wider`).
-2. **Literary Book Serif (`font-serif`)**: Uses `"Crimson Pro"` for flavor quotes, read-aloud callouts, lore summaries, and `h3`/`h4` prose subheadings—giving narrative text authentic 5e sourcebook cadence without tiny engraved-cap clutter.
-3. **UI Copy & Controls (`font-sans`)**: Uses `Inter` (system fallback). All buttons, filter tabs, compact captions (`text-xs`, `text-[11px]`), and dense rule mechanics MUST remain `font-sans` for crisp legibility.
-4. **Numeric & Rule Values (`font-mono tabular-nums`)**: Apply `font-mono tabular-nums` to every level badge (`Lv 2`), count, hit die, AC/HP/DC/modifier, CR, and progression table value so columns and counts align cleanly.
+1. **Display & Section Headers (`font-fantasy`)**: Uses `"Cinzel"` (optical weights `400`–`600`), reserved for `h1`–`h3` page/section titles and monograph headings (`text-balance`). Avoid heavy bold uppercase shouting.
+2. **Literary Book Serif (`font-serif`)**: Uses `"Crimson Pro"` for flavor quotes, plate captions, epigraphs, lore summaries, and `h3`/`h4` prose subheadings—giving narrative text authentic sourcebook cadence.
+3. **UI Copy & Controls (`font-sans`)**: Uses `"Plus Jakarta Sans"` (wired via `@theme --font-sans`). All buttons, filter tabs, compact captions (`text-xs`, `text-[11px]`), and dense rule mechanics MUST remain `font-sans` for crisp legibility.
+4. **Numeric & Rule Values (`font-mono tabular-nums`)**: Uses `"JetBrains Mono"` (wired via `@theme --font-mono`). Apply `font-mono tabular-nums` to every level badge (`Lv 2`), count, hit die, AC/HP/DC/modifier, CR, and progression table value so columns and counts align cleanly.
 
 ---
 

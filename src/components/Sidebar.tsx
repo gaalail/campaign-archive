@@ -113,231 +113,278 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-40 w-72 bg-stone-950 border-r border-stone-800 flex flex-col transition-transform duration-300 ease-in-out md:translate-x-0 print:hidden ${
+        className={`fixed top-0 bottom-0 left-0 z-40 w-72 bg-[#0e0c0a] border-r border-stone-800/80 flex flex-col transition-transform duration-200 ease-out md:translate-x-0 print:hidden ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand Header */}
-        <div className="p-4 border-b border-stone-800 flex items-center justify-between bg-stone-950/80">
+        <div className="px-4 py-4 border-b border-stone-800/75 flex items-center justify-between">
           <button
+            type="button"
             onClick={() => {
               onNavigateToEntry('index');
               onClose();
             }}
-            className="flex items-center gap-2.5 text-left group"
+            className="flex items-center gap-3 text-left group cursor-pointer"
           >
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-600 via-amber-700 to-amber-900 border border-amber-500/40 flex items-center justify-center text-amber-200 font-bold shadow-md shadow-amber-950/80">
-              <CrossedSwords className="w-4 h-4 text-amber-200" />
+            <div className="w-7 h-7 rounded-sm border border-amber-500/40 bg-amber-500/8 flex items-center justify-center text-amber-300 shrink-0 group-hover:border-amber-400/70 transition-colors">
+              <CrossedSwords className="w-3.5 h-3.5" />
             </div>
-            <div>
-              <div className="font-fantasy font-bold text-amber-100 text-sm tracking-wide group-hover:text-amber-300 transition-colors">
+            <div className="leading-tight">
+              <div className="font-fantasy font-medium text-stone-100 text-[15px] tracking-wide group-hover:text-amber-200 transition-colors">
                 Campaign Archive
               </div>
-              <div className="text-[10px] text-amber-500/90 uppercase tracking-widest font-sans font-semibold">
-                5e Codex &amp; Grimoire
+              <div className="text-[11px] font-serif italic text-stone-400">
+                Fifth Edition Codex
               </div>
             </div>
           </button>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-stone-400 hover:text-white rounded-lg hover:bg-stone-800 md:hidden cursor-pointer"
+            aria-label="Close navigation"
+            className="p-1.5 text-stone-400 hover:text-stone-100 rounded-sm hover:bg-stone-800/80 md:hidden cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Primary Views Hub */}
-        <div className="p-3 border-b border-stone-800 space-y-1 font-sans">
-          {/* Quick Search Trigger */}
+        {/* Primary Views Rail */}
+        <nav aria-label="Primary sections" className="px-3 py-3 border-b border-stone-800/75 space-y-0.5 font-sans">
           {onOpenSearch && (
             <button
+              type="button"
               onClick={() => {
                 onOpenSearch();
                 onClose();
               }}
-              className="w-full flex items-center justify-between px-3 py-2 mb-1.5 rounded-xl text-xs font-medium bg-stone-900/90 border border-amber-900/50 hover:border-amber-500/70 text-stone-300 hover:text-amber-200 transition-all shadow-inner group cursor-pointer"
+              className="w-full flex items-center justify-between px-2.5 py-2 mb-2.5 rounded-sm text-xs bg-[#151210] border border-stone-800 hover:border-amber-500/50 text-stone-300 hover:text-stone-100 transition-colors group cursor-pointer"
             >
-              <div className="flex items-center gap-2">
-                <Search className="w-4 h-4 text-amber-400" />
-                <span>Search Codex...</span>
-              </div>
-              <kbd className="px-1.5 py-0.5 rounded bg-stone-950 border border-stone-700 text-[10px] font-mono text-stone-400 group-hover:text-amber-300">
+              <span className="flex items-center gap-2">
+                <Search className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-300 transition-colors" />
+                <span>Search codex…</span>
+              </span>
+              <kbd className="px-1.5 py-0.5 rounded-xs bg-stone-950 border border-stone-800 text-[10px] font-mono text-stone-400 group-hover:text-amber-300">
                 Ctrl+K
               </kbd>
             </button>
           )}
 
-          <button
-            onClick={() => {
-              onNavigateToEntry('index');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'reader' && (currentEntryId === 'index' || !currentEntryId)
-                ? 'bg-amber-600 text-stone-950 font-semibold shadow-md'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <Compass className={`w-4 h-4 ${currentView === 'reader' && (currentEntryId === 'index' || !currentEntryId) ? 'text-stone-950' : 'text-amber-400'}`} />
-            <span>Home Hub</span>
-          </button>
+          {(() => {
+            const isHomeActive = currentView === 'reader' && (currentEntryId === 'index' || !currentEntryId);
+            const isBuilderActive = currentView === 'builder';
+            const isGraphActive = currentView === 'graph';
+            const isSpellsActive = currentView === 'spells';
+            const isRulesActive = currentView === 'reader' && Boolean(currentEntryId?.startsWith('rules/'));
+            const isMonstersActive =
+              currentView === 'monsters' ||
+              (currentView === 'reader' && Boolean(currentEntryId?.startsWith('monsters/')) && !companionIds.has(currentEntryId || ''));
+            const isCompanionsActive =
+              currentView === 'companions' ||
+              (currentView === 'reader' && Boolean(currentEntryId && companionIds.has(currentEntryId)));
+            const isItemsActive = currentView === 'items';
+            const isCampaignsActive = currentView === 'campaigns';
+            const isPantheonsActive =
+              currentView === 'pantheons' ||
+              (currentView === 'reader' && Boolean(currentEntryId?.includes('/pantheon/')));
 
-          <button
-            onClick={() => {
-              onSetView('builder');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'builder'
-                ? 'bg-amber-600 text-stone-950 font-semibold shadow-md'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <CrossedSwords className={`w-4 h-4 ${currentView === 'builder' ? 'text-stone-950' : 'text-amber-400'}`} />
-            <span>Character Builder</span>
-          </button>
+            const itemClass = (active: boolean) =>
+              `w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-sm text-[12.5px] transition-colors cursor-pointer group ${
+                active
+                  ? 'bg-stone-900/95 text-amber-100 font-medium ring-1 ring-inset ring-amber-500/30'
+                  : 'text-stone-300 hover:bg-stone-900/60 hover:text-stone-100 font-normal'
+              }`;
 
-          <button
-            onClick={() => {
-              onSetView('graph');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'graph'
-                ? 'bg-amber-600 text-stone-950 font-semibold shadow-md'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <Network className={`w-4 h-4 ${currentView === 'graph' ? 'text-stone-950' : 'text-amber-300'}`} />
-            <span>Knowledge Graph</span>
-          </button>
+            const iconClass = (active: boolean) =>
+              `w-3.5 h-3.5 shrink-0 transition-colors ${
+                active ? 'text-amber-300' : 'text-stone-400 group-hover:text-amber-300/80'
+              }`;
 
-          <button
-            onClick={() => {
-              onSetView('spells');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'spells'
-                ? 'bg-amber-600 text-stone-950 font-semibold shadow-md'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <SpellTome className={`w-4 h-4 ${currentView === 'spells' ? 'text-stone-950' : 'text-violet-400'}`} />
-            <span>Grimoire (<span className="font-mono tabular-nums">{spells.length}</span>)</span>
-          </button>
+            return (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigateToEntry('index');
+                    onClose();
+                  }}
+                  className={itemClass(isHomeActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Compass className={iconClass(isHomeActive)} />
+                    <span className="truncate">Home</span>
+                  </span>
+                  {isHomeActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
+                </button>
 
-          <button
-            onClick={() => {
-              onNavigateToEntry('rules/index');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'reader' && currentEntryId?.startsWith('rules/')
-                ? 'bg-amber-600 text-stone-950 font-semibold shadow-md'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <QuillScroll className={`w-4 h-4 ${currentView === 'reader' && currentEntryId?.startsWith('rules/') ? 'text-stone-950' : 'text-teal-400'}`} />
-            <span>Rules Codex (<span className="font-mono tabular-nums">{rules.length}</span>)</span>
-          </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetView('builder');
+                    onClose();
+                  }}
+                  className={itemClass(isBuilderActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <CrossedSwords className={iconClass(isBuilderActive)} />
+                    <span className="truncate">Character Builder</span>
+                  </span>
+                  {isBuilderActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
+                </button>
 
-          <button
-            onClick={() => {
-              onNavigateToEntry('monsters/index');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'monsters' || (currentView === 'reader' && currentEntryId?.startsWith('monsters/') && !companionIds.has(currentEntryId))
-                ? 'bg-amber-600 text-stone-950 shadow-md font-semibold'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <GothicBat className={`w-4 h-4 ${currentView === 'monsters' ? 'text-stone-950' : 'text-rose-400'}`} />
-            <span>Bestiary (<span className="font-mono tabular-nums">{monsters.length}</span>)</span>
-          </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetView('campaigns');
+                    onClose();
+                  }}
+                  className={itemClass(isCampaignsActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <GothicRaven className={iconClass(isCampaignsActive)} />
+                    <span className="truncate">Campaigns</span>
+                  </span>
+                  {isCampaignsActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
+                </button>
 
-          {encounterSummary && (
-            <button
-              type="button"
-              onClick={() => {
-                onNavigateToEntry('monsters?workbench=1');
-                onClose();
-              }}
-              className="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg border border-stone-800 bg-stone-900/75 hover:border-amber-500/50 hover:bg-stone-900 text-[11px] font-sans text-stone-300 hover:text-amber-200 transition-colors cursor-pointer"
-              title="Jump directly to the staged Encounter Workbench"
-            >
-              <span className="flex items-center gap-1.5 truncate">
-                <CrossedSwords className="w-3 h-3 text-amber-400 shrink-0" />
-                <span className="truncate font-medium">Encounter Workbench</span>
-              </span>
-              <span className="font-mono tabular-nums text-[10px] text-amber-300 whitespace-nowrap shrink-0">
-                {encounterSummary.totalMonsters} staged · {encounterSummary.difficulty}
-              </span>
-            </button>
-          )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetView('spells');
+                    onClose();
+                  }}
+                  className={itemClass(isSpellsActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <SpellTome className={iconClass(isSpellsActive)} />
+                    <span className="truncate">Grimoire</span>
+                  </span>
+                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isSpellsActive ? 'text-amber-300' : 'text-stone-400'}`}>
+                    {spells.length}
+                  </span>
+                </button>
 
-          <button
-            onClick={() => {
-              onNavigateToEntry('companions');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'companions' || (currentView === 'reader' && currentEntryId && companionIds.has(currentEntryId))
-                ? 'bg-violet-600 text-white shadow-md font-semibold'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <LanternIcon className={`w-4 h-4 ${currentView === 'companions' ? 'text-white' : 'text-violet-400'}`} />
-            <span>Familiars &amp; Companions (<span className="font-mono tabular-nums">{companions.length}</span>)</span>
-          </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigateToEntry('monsters/index');
+                    onClose();
+                  }}
+                  className={itemClass(isMonstersActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <GothicBat className={iconClass(isMonstersActive)} />
+                    <span className="truncate">Bestiary</span>
+                  </span>
+                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isMonstersActive ? 'text-amber-300' : 'text-stone-400'}`}>
+                    {monsters.length}
+                  </span>
+                </button>
 
-          <button
-            onClick={() => {
-              onSetView('items');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'items'
-                ? 'bg-amber-600 text-stone-950 font-semibold shadow-md'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <DragonShield className={`w-4 h-4 ${currentView === 'items' ? 'text-stone-950' : 'text-amber-400'}`} />
-            <span>Armory &amp; Relics</span>
-          </button>
+                {encounterSummary && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigateToEntry('monsters?workbench=1');
+                      onClose();
+                    }}
+                    className="w-full flex items-center justify-between gap-2 pl-7 pr-2.5 py-1 rounded-sm border border-stone-800/80 bg-stone-900/50 hover:border-amber-500/45 text-[11px] font-sans text-stone-300 hover:text-amber-200 transition-colors cursor-pointer"
+                    title="Jump directly to the staged Encounter Workbench"
+                  >
+                    <span className="truncate">Encounter staged</span>
+                    <span className="font-mono tabular-nums text-[10px] text-amber-300 whitespace-nowrap shrink-0">
+                      {encounterSummary.totalMonsters} · {encounterSummary.difficulty}
+                    </span>
+                  </button>
+                )}
 
-          <button
-            onClick={() => {
-              onSetView('campaigns');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'campaigns'
-                ? 'bg-amber-600 text-stone-950 font-semibold shadow-md'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <GothicRaven className={`w-4 h-4 ${currentView === 'campaigns' ? 'text-stone-950' : 'text-rose-400'}`} />
-            <span>Campaign Chronicles</span>
-          </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigateToEntry('companions');
+                    onClose();
+                  }}
+                  className={itemClass(isCompanionsActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <LanternIcon className={iconClass(isCompanionsActive)} />
+                    <span className="truncate">Companions</span>
+                  </span>
+                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isCompanionsActive ? 'text-amber-300' : 'text-stone-400'}`}>
+                    {companions.length}
+                  </span>
+                </button>
 
-          <button
-            onClick={() => {
-              onSetView('pantheons');
-              onClose();
-            }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
-              currentView === 'pantheons' || (currentView === 'reader' && currentEntryId?.includes('/pantheon/'))
-                ? 'bg-amber-600 text-stone-950 font-semibold shadow-md'
-                : 'text-stone-300 hover:bg-stone-900 hover:text-white'
-            }`}
-          >
-            <PantheonCrest className={`w-4 h-4 ${currentView === 'pantheons' ? 'text-stone-950' : 'text-amber-300'}`} />
-            <span>Pantheons (<span className="font-mono tabular-nums">{deities.length}</span>)</span>
-          </button>
-        </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetView('items');
+                    onClose();
+                  }}
+                  className={itemClass(isItemsActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <DragonShield className={iconClass(isItemsActive)} />
+                    <span className="truncate">Armory &amp; Relics</span>
+                  </span>
+                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isItemsActive ? 'text-amber-300' : 'text-stone-400'}`}>
+                    {archiveDb.stats.items}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetView('pantheons');
+                    onClose();
+                  }}
+                  className={itemClass(isPantheonsActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <PantheonCrest className={iconClass(isPantheonsActive)} />
+                    <span className="truncate">Pantheons</span>
+                  </span>
+                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isPantheonsActive ? 'text-amber-300' : 'text-stone-400'}`}>
+                    {deities.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigateToEntry('rules/index');
+                    onClose();
+                  }}
+                  className={itemClass(isRulesActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <QuillScroll className={iconClass(isRulesActive)} />
+                    <span className="truncate">Rules Codex</span>
+                  </span>
+                  <span className={`font-mono tabular-nums text-[11px] shrink-0 ${isRulesActive ? 'text-amber-300' : 'text-stone-400'}`}>
+                    {rules.length}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetView('graph');
+                    onClose();
+                  }}
+                  className={itemClass(isGraphActive)}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <Network className={iconClass(isGraphActive)} />
+                    <span className="truncate">Knowledge Graph</span>
+                  </span>
+                  {isGraphActive && <span aria-hidden="true" className="text-[8px] text-amber-400">◆</span>}
+                </button>
+              </>
+            );
+          })()}
+        </nav>
 
         {/* Scrollable Tree Navigation */}
         <div className="flex-1 overflow-y-auto p-3 space-y-4 text-xs font-sans">
@@ -825,19 +872,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Sidebar Footer */}
-        <div className="p-3 border-t border-stone-800 bg-stone-950/90 text-[11px] text-stone-400 flex items-center justify-between font-sans">
+        <div className="px-4 py-3 border-t border-stone-800/75 bg-[#0e0c0a] text-[11px] text-stone-400 flex items-center justify-between font-sans">
           {onOpenChangelog ? (
             <button
+              type="button"
               onClick={onOpenChangelog}
-              className="flex items-center gap-1.5 text-amber-400 hover:text-amber-200 transition-colors font-semibold cursor-pointer"
+              className="flex items-center gap-1.5 text-stone-300 hover:text-amber-200 transition-colors font-medium cursor-pointer"
             >
-              <QuillScroll className="w-3.5 h-3.5 text-amber-400" />
-              <span>What's New</span>
+              <QuillScroll className="w-3.5 h-3.5 text-amber-400/80" />
+              <span>What&apos;s New</span>
             </button>
           ) : (
-            <span>5e Codex &amp; Grimoire</span>
+            <span>Fifth Edition Codex</span>
           )}
-          <span className="text-amber-400/90 font-mono tabular-nums text-[10px]">{archiveDb.stats.totalEntries} entries</span>
+          <span className="text-stone-400 font-mono tabular-nums text-[10px]">{archiveDb.stats.totalEntries.toLocaleString()} entries</span>
         </div>
       </aside>
     </>

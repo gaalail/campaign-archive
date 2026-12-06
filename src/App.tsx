@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect, useCallback } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { EntryDetail } from './components/EntryDetail';
+import { HomeHub } from './components/HomeHub';
 import { CharacterBuilder } from './components/CharacterBuilder';
 import { CampaignHub } from './components/CampaignHub';
 import { ItemCatalogue } from './components/ItemCatalogue';
@@ -204,9 +205,9 @@ export default function App() {
 
   return (
     <DiceProvider>
-      <div className="min-h-screen bg-stone-950 text-stone-100 print:bg-white print:text-black">
+      <div className="min-h-screen text-stone-100 print:bg-white print:text-black">
         {/* Docked Sticky Mobile Top Bar */}
-        <header className="sticky top-0 z-40 md:hidden print:hidden bg-stone-950/95 backdrop-blur-md border-b border-stone-800 px-3 py-2 flex items-center justify-between gap-2">
+        <header className="sticky top-0 z-40 md:hidden print:hidden bg-[#0e0c0a]/95 backdrop-blur-md border-b border-stone-800/85 px-3 py-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -260,8 +261,15 @@ export default function App() {
           onOpenSearch={() => setCommandPaletteOpen(true)}
         />
         
-        <main className="md:ml-72 min-h-screen p-4 md:p-8 print:ml-0 print:p-0 print:min-h-0">
-          {view === 'reader' && entry && (
+        <main className="md:ml-72 min-h-screen px-4 py-6 md:px-10 md:py-9 print:ml-0 print:p-0 print:min-h-0">
+          {view === 'reader' && entry && entry.id === 'index' && (
+            <HomeHub
+              entry={entry}
+              onNavigate={navigate}
+              onOpenSearch={() => setCommandPaletteOpen(true)}
+            />
+          )}
+          {view === 'reader' && entry && entry.id !== 'index' && (
             <EntryDetail
               key={entry.id}
               entry={entry}
@@ -270,7 +278,7 @@ export default function App() {
             />
           )}
           {view === 'reader' && !entry && (
-            <div className="p-8 text-center text-stone-400 bg-stone-900 border border-stone-800 rounded-2xl max-w-lg mx-auto space-y-3 font-sans">
+            <div className="folio-sheet p-8 text-center text-stone-400 border border-stone-800 rounded-md max-w-lg mx-auto space-y-3 font-sans folio-enter">
               <h2 className="font-fantasy text-xl font-bold text-amber-200">Chronicle Page Not Found</h2>
               <p className="text-xs text-stone-400">
                 The requested entry <code className="text-amber-400 font-mono">{entryId}</code> could not be found in the current codex.
