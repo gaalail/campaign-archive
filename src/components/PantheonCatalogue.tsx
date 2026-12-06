@@ -12,7 +12,6 @@ import {
 import { readViewState, writeViewState, scrollActiveListItemIntoView } from '../utils/viewStateUtils';
 import { ArchiveEntry } from '../types/archive';
 import { InlineContent } from './MarkdownView';
-import { ARCHIVAL_PLATES } from '../utils/archivalPlates';
 import {
   Search,
   BookOpen,
@@ -22,7 +21,6 @@ import {
   ChevronDown,
   ArrowUpDown,
   ArrowUpRight,
-  AlertTriangle,
   LayoutList,
   LayoutGrid,
   Table2,
@@ -36,6 +34,12 @@ import {
   TaperedRule
 } from './GothicIcons';
 import { DeitySymbolCrest } from './DeitySymbolCrest';
+import {
+  DeityBackdropLayer,
+  EngravedMotifSvg,
+  resolveDeityAtmosphere,
+  resolvePantheonFrontispiece
+} from './DeityBackdrop';
 import { PinToggleButton } from './PinToggleButton';
 
 interface PantheonCatalogueProps {
@@ -92,18 +96,6 @@ function formatAlignmentCode(alignment?: string | null): string {
     .slice(0, 3);
 }
 
-function getFrontispiecePlate(campaignId: string) {
-  switch (campaignId) {
-    case 'curse-of-strahd':
-      return { ...ARCHIVAL_PLATES.barovia, objectPos: 'object-[68%_42%]' };
-    case 'ra-golvek':
-      return { ...ARCHIVAL_PLATES.raGolvek, objectPos: 'object-[70%_38%]' };
-    case 'vyrun':
-      return { ...ARCHIVAL_PLATES.vyrun, objectPos: 'object-[68%_48%]' };
-    default:
-      return { ...ARCHIVAL_PLATES.pantheonSanctuary, objectPos: 'object-[78%_48%]' };
-  }
-}
 
 function getDeitySignatureText(deity: ArchiveEntry): string {
   if (deity.primary_title) return deity.primary_title;
@@ -467,10 +459,11 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
   }
 
   const inboundCount = deity.incomingLinks?.length || 0;
+  const atmosphere = useMemo(() => resolveDeityAtmosphere(deity), [deity]);
 
   return (
     <div
-      className={`p-6 sm:p-7 space-y-5 ${
+      className={`overflow-hidden ${
         isModal
           ? `folio-sheet rounded-md border shadow-2xl max-h-[86vh] overflow-y-auto ${
               deity.worship_forbidden ? 'border-rose-900/70' : 'border-stone-800/90'
@@ -478,119 +471,138 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
           : 'bg-[#13110e]'
       }`}
     >
-      {/* Running Specimen Header & Prev/Next Stepper */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="text-xs font-sans text-stone-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-relaxed">
-          <span
-            className={
-              deity.worship_forbidden
-                ? 'text-rose-300 font-medium'
-                : realmMeta?.accentText || 'text-amber-300/90'
-            }
-          >
-            {deity.pantheon || getCampaignDisplayName(deity.campaign_id)}
-          </span>
-          <span aria-hidden="true" className="text-stone-600">·</span>
-          <span className="text-stone-300">{deity.alignment || 'Unaligned'}</span>
-          {deity.worship_forbidden && (
-            <>
-              <span aria-hidden="true" className="text-stone-600">·</span>
-              <span className="text-rose-300 font-medium">Forbidden</span>
-            </>
-          )}
-          {deity.content_status === 'draft' && (
-            <>
-              <span aria-hidden="true" className="text-stone-600">·</span>
-              <span className="text-amber-300/90">Draft</span>
-            </>
-          )}
-        </div>
+      {/* Full-bleed Painted Atmospheric Sanctuary Stage (preserving centered medallion placement) */}
+      <div className="relative overflow-hidden px-6 sm:px-7 pt-6 pb-6">
+        <DeityBackdropLayer atmosphere={atmosphere} variant="inspector" />
 
-        <div className="flex items-center gap-1 shrink-0">
-          {(onPrev || onNext) && (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={onPrev}
-                disabled={!onPrev}
-                aria-label="Previous power"
-                title="Previous power (Up / Left Arrow)"
-                className="p-1.5 rounded-sm border border-stone-800 bg-[#0e0c0a] text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              {positionLabel && (
-                <span className="px-1.5 text-[11px] font-mono tabular-nums text-stone-400">
-                  {positionLabel}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={onNext}
-                disabled={!onNext}
-                aria-label="Next power"
-                title="Next power (Down / Right Arrow)"
-                className="p-1.5 rounded-sm border border-stone-800 bg-[#0e0c0a] text-stone-300 hover:text-amber-200 hover:border-stone-700 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close deity details"
-              className="ml-1 p-1.5 rounded-sm text-stone-400 hover:text-stone-100 hover:bg-stone-800/80 transition-colors shrink-0 cursor-pointer"
+        {/* Running Specimen Header & Prev/Next Stepper */}
+        <div className="relative z-10 flex items-start justify-between gap-3">
+          <div className="text-xs font-sans text-stone-300 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-relaxed drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+            <span
+              className={
+                deity.worship_forbidden
+                  ? 'text-rose-300 font-medium'
+                  : realmMeta?.accentText || 'text-amber-300/90'
+              }
             >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      </div>
+              {deity.pantheon || getCampaignDisplayName(deity.campaign_id)}
+            </span>
+            <span aria-hidden="true" className="text-stone-500">·</span>
+            <span className="text-stone-200">{deity.alignment || 'Unaligned'}</span>
+            {deity.worship_forbidden && (
+              <>
+                <span aria-hidden="true" className="text-stone-500">·</span>
+                <span className="text-rose-300 font-medium">Forbidden</span>
+              </>
+            )}
+            {deity.content_status === 'draft' && (
+              <>
+                <span aria-hidden="true" className="text-stone-500">·</span>
+                <span className="text-amber-300/90">Draft</span>
+              </>
+            )}
+          </div>
 
-      {/* Engraved Medallion Stage & Title */}
-      <div className="relative pt-4 pb-2 flex flex-col items-center text-center space-y-3.5">
-        {/* Delicate architectural crosshair behind sacred seal */}
-        <div
-          aria-hidden="true"
-          className="relative flex items-center justify-center w-full py-1"
-        >
-          <div className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-px bg-gradient-to-r from-transparent via-stone-700/70 to-transparent" />
-          <div className="relative z-10 p-1.5 rounded-full bg-[#13110e] ring-1 ring-stone-800/80">
-            <DeitySymbolCrest deity={deity} size="lg" decorative />
+          <div className="flex items-center gap-1 shrink-0">
+            {(onPrev || onNext) && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={onPrev}
+                  disabled={!onPrev}
+                  aria-label="Previous power"
+                  title="Previous power (Up / Left Arrow)"
+                  className="p-1.5 rounded-sm border border-stone-700/80 bg-[#0e0c0a]/80 backdrop-blur-xs text-stone-200 hover:text-amber-200 hover:border-stone-500 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                {positionLabel && (
+                  <span className="px-1.5 text-[11px] font-mono tabular-nums text-stone-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                    {positionLabel}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={onNext}
+                  disabled={!onNext}
+                  aria-label="Next power"
+                  title="Next power (Down / Right Arrow)"
+                  className="p-1.5 rounded-sm border border-stone-700/80 bg-[#0e0c0a]/80 backdrop-blur-xs text-stone-200 hover:text-amber-200 hover:border-stone-500 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close deity details"
+                className="ml-1 p-1.5 rounded-sm bg-[#0e0c0a]/75 backdrop-blur-xs text-stone-300 hover:text-stone-100 hover:bg-stone-800/90 transition-colors shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="space-y-1 max-w-md">
-          <h2 className={`font-fantasy text-2xl sm:text-[1.9rem] font-medium leading-[1.12] tracking-tight text-balance ${
-            deity.worship_forbidden ? 'text-rose-100' : 'text-stone-100'
-          }`}>
-            {deity.title}
-          </h2>
-          {deity.primary_title && (
-            <p className="font-serif italic text-base text-amber-200/85 leading-snug">
-              {deity.primary_title}
+        {/* Engraved Medallion Stage & Title */}
+        <div className="relative z-10 pt-6 pb-1 flex flex-col items-center text-center space-y-3.5">
+          {/* Delicate engraved heraldic geometry + tinted crosshair behind sacred seal */}
+          <div
+            aria-hidden="true"
+            className="relative flex items-center justify-center w-full py-3"
+          >
+            <div
+              className={`absolute inset-x-2 top-1/2 -translate-y-1/2 h-px bg-gradient-to-r from-transparent ${atmosphere.palette.crosshairClass} to-transparent`}
+            />
+            <EngravedMotifSvg
+              motif={atmosphere.motif}
+              accent={atmosphere.palette.accentHex}
+              secondary={atmosphere.palette.secondaryHex}
+              className="pointer-events-none absolute w-44 h-44 sm:w-48 sm:h-48 opacity-80"
+            />
+            <div
+              className={`relative z-10 p-1.5 rounded-full bg-[#0d0b09]/92 ring-1 ${atmosphere.palette.collarRingClass} shadow-[0_10px_30px_rgba(0,0,0,0.78)]`}
+            >
+              <DeitySymbolCrest deity={deity} size="lg" decorative />
+            </div>
+          </div>
+
+          <div className="space-y-1 max-w-md pt-1">
+            <h2
+              className={`font-fantasy text-2xl sm:text-[1.9rem] font-medium leading-[1.12] tracking-tight text-balance drop-shadow-[0_2px_10px_rgba(0,0,0,0.92)] ${
+                deity.worship_forbidden ? 'text-rose-100' : 'text-stone-50'
+              }`}
+            >
+              {deity.title}
+            </h2>
+            {deity.primary_title && (
+              <p className={`font-serif italic text-base leading-snug drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)] ${atmosphere.palette.labelClass}`}>
+                {deity.primary_title}
+              </p>
+            )}
+          </div>
+
+          {deity.summary && (
+            <p className="font-serif text-[0.95rem] text-stone-200/95 leading-relaxed max-w-lg drop-shadow-[0_1px_6px_rgba(0,0,0,0.95)]">
+              {deity.summary}
             </p>
           )}
         </div>
-
-        {deity.summary && (
-          <p className="font-serif text-[0.95rem] text-stone-300 leading-relaxed max-w-lg">
-            {deity.summary}
-          </p>
-        )}
       </div>
 
-      {/* Editorial Pull-Quote Epigraph (unboxed, hairline top/bottom) */}
-      {flavorQuote ? (
-        <blockquote className="border-y border-stone-800/80 py-3.5 px-3 text-center font-serif italic text-[0.98rem] text-stone-200/95 leading-relaxed">
-          &ldquo;{flavorQuote}&rdquo;
-        </blockquote>
-      ) : (
-        <TaperedRule variant={deity.worship_forbidden ? 'crimson' : 'amber'} />
-      )}
+      {/* Archival Reading Body */}
+      <div className="px-6 sm:px-7 pb-6 sm:pb-7 space-y-5">
+        {/* Editorial Pull-Quote Epigraph (unboxed, hairline top/bottom) */}
+        {flavorQuote ? (
+          <blockquote className="border-y border-stone-800/80 py-3.5 px-3 text-center font-serif italic text-[0.98rem] text-stone-200/95 leading-relaxed">
+            &ldquo;{flavorQuote}&rdquo;
+          </blockquote>
+        ) : (
+          <TaperedRule variant={deity.worship_forbidden ? 'crimson' : 'amber'} />
+        )}
 
       {/* Forbidden Notice */}
       {deity.worship_forbidden && (
@@ -763,6 +775,7 @@ const DeityInspector: React.FC<DeityInspectorProps> = ({
             <span>Adopt Patron</span>
           </button>
         )}
+      </div>
       </div>
     </div>
   );
@@ -1288,7 +1301,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
     return counts;
   }, [allDeities]);
 
-  const activePlate = getFrontispiecePlate(selectedCampaign);
+  const activePlate = resolvePantheonFrontispiece(selectedCampaign, selectedPantheon);
   const activeRealmMeta = CAMPAIGN_REALMS.find(r => r.id === selectedCampaign);
 
   return (
@@ -1787,6 +1800,7 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                         const signature = getDeitySignatureText(deity);
                         const attrLine = getDeityAttributeLine(deity);
                         const alignCode = formatAlignmentCode(deity.alignment);
+                        const rowAtmosphere = isSelected ? resolveDeityAtmosphere(deity) : null;
 
                         return (
                           <button
@@ -1795,8 +1809,8 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                             type="button"
                             onClick={() => handleSelectDeityRow(deity, false)}
                             className={`w-full px-4 py-2.5 text-left transition-colors cursor-pointer flex items-center gap-3 group ${
-                              isSelected
-                                ? 'bg-[#1c1814] ring-1 ring-inset ring-amber-500/25'
+                              isSelected && rowAtmosphere
+                                ? `${rowAtmosphere.palette.activeRowClass} ring-1 ring-inset`
                                 : 'hover:bg-[#161310]'
                             }`}
                           >
@@ -1900,45 +1914,55 @@ export const PantheonCatalogue: React.FC<PantheonCatalogueProps> = ({
                 {group.items.map(deity => {
                   const sig = getDeitySignatureText(deity);
                   const alignCode = formatAlignmentCode(deity.alignment);
+                  const cardAtmosphere = resolveDeityAtmosphere(deity);
                   return (
                     <button
                       key={deity.id}
                       type="button"
                       onClick={() => handleSelectDeityRow(deity, true)}
-                      className="group bg-[#12100e] hover:bg-[#191613] p-6 text-center flex flex-col items-center justify-between gap-4 transition-colors duration-150 cursor-pointer"
+                      className="group relative overflow-hidden bg-[#100e0c] p-6 text-center flex flex-col items-center justify-between gap-4 transition-colors duration-200 cursor-pointer min-h-[238px]"
                     >
-                      <div className="w-full flex items-center justify-between text-[10px] font-mono tabular-nums text-stone-400">
+                      <DeityBackdropLayer atmosphere={cardAtmosphere} variant="seal-card" />
+
+                      <div className="relative z-10 w-full flex items-center justify-between text-[10px] font-mono tabular-nums text-stone-300/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                         <span className="truncate max-w-[70%] text-left">
                           {deity.divine_rank || getDivineTierCategory(deity)}
                         </span>
-                        <span className={deity.worship_forbidden ? 'text-rose-400' : 'text-stone-400'}>
-                          {deity.worship_forbidden ? 'FORBIDDEN' : alignCode}
+                        <span className={deity.worship_forbidden ? 'text-rose-300 font-medium' : 'text-stone-300/90'}>
+                          {deity.worship_forbidden ? 'Forbidden' : alignCode}
                         </span>
                       </div>
 
-                      <div className="relative py-2 flex items-center justify-center w-full">
+                      <div className="relative z-10 py-2 flex items-center justify-center w-full">
                         <div
                           aria-hidden="true"
-                          className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-px bg-gradient-to-r from-transparent via-stone-800 to-transparent group-hover:via-amber-500/25 transition-colors"
+                          className={`absolute inset-x-3 top-1/2 -translate-y-1/2 h-px bg-gradient-to-r from-transparent via-stone-500/35 ${cardAtmosphere.palette.hoverRingClass} to-transparent transition-colors`}
                         />
-                        <DeitySymbolCrest
-                          deity={deity}
-                          size="lg"
-                          decorative
-                          className="relative z-10 transition-transform duration-300 ease-out group-hover:scale-[1.06]"
+                        <EngravedMotifSvg
+                          motif={cardAtmosphere.motif}
+                          accent={cardAtmosphere.palette.accentHex}
+                          secondary={cardAtmosphere.palette.secondaryHex}
+                          className="pointer-events-none absolute w-32 h-32 opacity-40 group-hover:opacity-75 transition-opacity duration-300"
                         />
+                        <div className={`relative z-10 p-1 rounded-full bg-[#0d0b09]/85 ring-1 ${cardAtmosphere.palette.collarRingClass} shadow-[0_8px_22px_rgba(0,0,0,0.75)] transition-transform duration-300 ease-out group-hover:scale-[1.06]`}>
+                          <DeitySymbolCrest
+                            deity={deity}
+                            size="lg"
+                            decorative
+                          />
+                        </div>
                       </div>
 
-                      <div className="space-y-1 w-full">
+                      <div className="relative z-10 space-y-1 w-full drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
                         <h3 className={`font-fantasy text-base font-medium truncate transition-colors ${
                           deity.worship_forbidden
-                            ? 'text-rose-200 group-hover:text-rose-100'
-                            : 'text-stone-100 group-hover:text-amber-200'
+                            ? 'text-rose-100 group-hover:text-white'
+                            : 'text-stone-100 group-hover:text-amber-100'
                         }`}>
                           {deity.title}
                         </h3>
                         {sig && (
-                          <p className="font-serif italic text-xs text-stone-400 line-clamp-1">
+                          <p className="font-serif italic text-xs text-stone-300/90 line-clamp-1">
                             {sig}
                           </p>
                         )}

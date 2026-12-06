@@ -27,6 +27,11 @@ import { SpellCatalogue } from './SpellCatalogue';
 import { MonsterStatblock } from './MonsterStatblock';
 import { BestiaryCatalogue } from './BestiaryCatalogue';
 import { PantheonCatalogue } from './PantheonCatalogue';
+import {
+  DeityBackdropLayer,
+  EngravedMotifSvg,
+  resolveDeityAtmosphere
+} from './DeityBackdrop';
 import { WarlockOverview } from './WarlockOverview';
 import { ClericOverview } from './ClericOverview';
 import { ClassOverview } from './ClassOverview';
@@ -1519,33 +1524,50 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
           if (entry.favored_weapon) infoCells.push({ label: 'Favored Weapon', value: entry.favored_weapon });
           if (entry.worshippers) infoCells.push({ label: 'Worshippers', value: entry.worshippers });
 
+          const deityAtmosphere = resolveDeityAtmosphere(entry);
+
           return (
             <div className={`rounded-md border overflow-hidden bg-[#0e0c0a] ${entry.worship_forbidden ? 'border-rose-900/70' : 'border-stone-800/90'}`}>
-              <div className="p-6 flex flex-col sm:flex-row sm:items-center gap-5">
-                <div className="relative flex items-center justify-center shrink-0">
-                  <DeitySymbolCrest deity={entry} size="lg" />
+              <div className="relative overflow-hidden p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center gap-6">
+                <DeityBackdropLayer atmosphere={deityAtmosphere} variant="profile" />
+
+                <div className="relative z-10 flex items-center justify-center shrink-0">
+                  <EngravedMotifSvg
+                    motif={deityAtmosphere.motif}
+                    accent={deityAtmosphere.palette.accentHex}
+                    secondary={deityAtmosphere.palette.secondaryHex}
+                    className="pointer-events-none absolute w-36 h-36 sm:w-40 sm:h-40 opacity-65"
+                  />
+                  <div className={`relative z-10 p-1.5 rounded-full bg-[#0d0b09]/92 ring-1 ${deityAtmosphere.palette.collarRingClass} shadow-[0_10px_28px_rgba(0,0,0,0.8)]`}>
+                    <DeitySymbolCrest deity={entry} size="lg" />
+                  </div>
                 </div>
-                <div className="min-w-0 space-y-1.5">
-                  <div className="font-fantasy text-lg sm:text-xl font-medium text-stone-100 tracking-wide truncate">
+
+                <div className="relative z-10 min-w-0 space-y-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.92)]">
+                  <div className="font-fantasy text-lg sm:text-xl font-medium text-stone-50 tracking-wide truncate">
                     {entry.pantheon || getCampaignDisplayName(entry.campaign_id)}
                   </div>
                   {entry.symbol && (
-                    <p className="text-sm font-serif italic text-stone-300 leading-snug max-w-2xl">
-                      <span className="not-italic font-sans text-xs text-stone-400 mr-1.5">
+                    <p className="text-sm font-serif italic text-stone-200 leading-snug max-w-2xl">
+                      <span className="not-italic font-sans text-xs text-stone-300/90 mr-1.5">
                         Holy Symbol:
                       </span>
                       {entry.symbol}
                     </p>
                   )}
-                  <div className="text-xs font-sans text-stone-400 flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
-                    <span className="text-stone-200">{entry.alignment || 'Unaligned'}</span>
+                  <div className="text-xs font-sans text-stone-300 flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+                    <span className="text-stone-100">{entry.alignment || 'Unaligned'}</span>
+                    <span aria-hidden="true" className="text-stone-500">·</span>
+                    <span className={`font-serif italic ${deityAtmosphere.palette.labelClass}`}>
+                      {deityAtmosphere.atmosphereLabel}
+                    </span>
                     {entry.campaign_id === 'ra-golvek' && (
                       <>
-                        <span aria-hidden="true" className="text-stone-600">·</span>
+                        <span aria-hidden="true" className="text-stone-500">·</span>
                         <button
                           type="button"
                           onClick={() => onNavigate('campaigns/ra-golvek/rules/Divine Portfolios and Mythic Rank')}
-                          className="text-cyan-300/90 hover:text-cyan-200 underline underline-offset-4 decoration-cyan-500/35 cursor-pointer whitespace-nowrap shrink-0"
+                          className="text-cyan-200 hover:text-cyan-100 underline underline-offset-4 decoration-cyan-400/45 cursor-pointer whitespace-nowrap shrink-0"
                         >
                           Portfolios &amp; mythic rules
                         </button>
@@ -1553,11 +1575,11 @@ export const EntryDetail: React.FC<EntryDetailProps> = ({ entry, onNavigate, onB
                     )}
                     {entry.campaign_id && (
                       <>
-                        <span aria-hidden="true" className="text-stone-600">·</span>
+                        <span aria-hidden="true" className="text-stone-500">·</span>
                         <button
                           type="button"
                           onClick={() => onNavigate(`campaigns/${entry.campaign_id}/pantheon/index`)}
-                          className="text-amber-300/90 hover:text-amber-200 underline underline-offset-4 decoration-amber-500/35 cursor-pointer whitespace-nowrap shrink-0"
+                          className="text-amber-200 hover:text-amber-100 underline underline-offset-4 decoration-amber-400/45 cursor-pointer whitespace-nowrap shrink-0"
                         >
                           All {getCampaignDisplayName(entry.campaign_id)} powers
                         </button>

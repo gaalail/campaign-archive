@@ -16,54 +16,168 @@ interface PaletteTokens {
   primary: string;
   secondary: string;
   glow: string;
+  enamelCenter: string;
+  enamelMid: string;
+  enamelRim: string;
   bgTint: string;
   borderTint: string;
 }
 
 const PALETTES: Record<FrameVariant, PaletteTokens> = {
   celestial: {
-    primary: '#e5c171',
-    secondary: '#a3c4d6',
-    glow: 'rgba(229, 193, 113, 0.17)',
-    bgTint: 'bg-[#110f0c]',
-    borderTint: 'border-amber-600/35'
+    primary: '#ebd088',
+    secondary: '#a8cbe0',
+    glow: 'rgba(235, 208, 136, 0.28)',
+    enamelCenter: '#2a2214',
+    enamelMid: '#18140d',
+    enamelRim: '#0c0a07',
+    bgTint: 'bg-[#120f0b]',
+    borderTint: 'border-amber-500/45'
   },
   infernal: {
-    primary: '#d47a84',
-    secondary: '#d49b57',
-    glow: 'rgba(190, 62, 78, 0.18)',
+    primary: '#dc828c',
+    secondary: '#dda05a',
+    glow: 'rgba(196, 68, 78, 0.28)',
+    enamelCenter: '#2c1316',
+    enamelMid: '#190d0f',
+    enamelRim: '#0c0708',
     bgTint: 'bg-[#120c0d]',
-    borderTint: 'border-rose-900/60'
-  },
-  cataclysm: {
-    primary: '#cf6472',
-    secondary: '#dfb1b6',
-    glow: 'rgba(175, 42, 62, 0.22)',
-    bgTint: 'bg-[#100a0b]',
     borderTint: 'border-rose-800/65'
   },
+  cataclysm: {
+    primary: '#dc6b7a',
+    secondary: '#e5b9be',
+    glow: 'rgba(192, 42, 64, 0.34)',
+    enamelCenter: '#2f1016',
+    enamelMid: '#18090c',
+    enamelRim: '#090506',
+    bgTint: 'bg-[#100a0b]',
+    borderTint: 'border-rose-700/70'
+  },
   sylvan: {
-    primary: '#8eb8a8',
-    secondary: '#d9bd78',
-    glow: 'rgba(110, 165, 145, 0.16)',
+    primary: '#97c7b4',
+    secondary: '#e0c37e',
+    glow: 'rgba(112, 178, 152, 0.26)',
+    enamelCenter: '#152720',
+    enamelMid: '#0f1814',
+    enamelRim: '#080c0a',
     bgTint: 'bg-[#0e110f]',
-    borderTint: 'border-emerald-900/60'
+    borderTint: 'border-emerald-800/65'
   },
   nocturne: {
-    primary: '#b9afd4',
-    secondary: '#cca7b0',
-    glow: 'rgba(139, 122, 184, 0.16)',
+    primary: '#c3b7e0',
+    secondary: '#d4adb8',
+    glow: 'rgba(148, 128, 198, 0.28)',
+    enamelCenter: '#1f182c',
+    enamelMid: '#13101a',
+    enamelRim: '#09080d',
     bgTint: 'bg-[#100e13]',
-    borderTint: 'border-violet-900/55'
+    borderTint: 'border-violet-800/60'
   },
   sacred: {
-    primary: '#dfb76b',
-    secondary: '#e2cfa9',
-    glow: 'rgba(212, 165, 84, 0.16)',
+    primary: '#e2bc72',
+    secondary: '#e5d2ad',
+    glow: 'rgba(218, 170, 88, 0.26)',
+    enamelCenter: '#261e13',
+    enamelMid: '#16120c',
+    enamelRim: '#0b0907',
     bgTint: 'bg-[#120f0c]',
-    borderTint: 'border-amber-800/45'
+    borderTint: 'border-amber-700/50'
   }
 };
+
+interface EnamelOverride {
+  center: string;
+  mid: string;
+  rim: string;
+  glow: string;
+  borderTint?: string;
+}
+
+function resolveDeityEnamel(
+  deity: Pick<ArchiveEntry, 'title' | 'domains' | 'pantheon' | 'worship_forbidden'>,
+  fallback: PaletteTokens
+): EnamelOverride {
+  if (deity.worship_forbidden) {
+    return {
+      center: fallback.enamelCenter,
+      mid: fallback.enamelMid,
+      rim: fallback.enamelRim,
+      glow: fallback.glow
+    };
+  }
+  const title = deity.title.toLowerCase();
+  const pantheon = (deity.pantheon || '').toLowerCase();
+  const domains = (deity.domains || []).map(d => String(d).toLowerCase());
+
+  if (
+    title === 'poseidon' ||
+    title === 'kanaloa' ||
+    title === 'kamohoaliʻi' ||
+    title === 'njord' ||
+    title.includes('und') ||
+    (pantheon.includes('kaheawahu') && !domains.includes('war') && !domains.includes('nature') && title !== 'pele' && title !== 'poliʻahu')
+  ) {
+    return {
+      center: '#122932',
+      mid: '#0d1a20',
+      rim: '#070d10',
+      glow: 'rgba(104, 186, 206, 0.28)',
+      borderTint: 'border-cyan-800/65'
+    };
+  }
+  if (title === 'skadi' || title === 'poliʻahu' || title === 'pythael') {
+    return {
+      center: '#182836',
+      mid: '#101922',
+      rim: '#080c11',
+      glow: 'rgba(154, 202, 232, 0.28)',
+      borderTint: 'border-sky-800/60'
+    };
+  }
+  if (title === 'pele' || title === 'surtr' || title === 'hephaestus' || title === 'ptah' || title.includes('gni') || domains.includes('forge')) {
+    return {
+      center: '#301a0e',
+      mid: '#1b110b',
+      rim: '#0c0806',
+      glow: 'rgba(222, 126, 68, 0.3)',
+      borderTint: 'border-orange-800/65'
+    };
+  }
+  if (domains.includes('tempest') && !domains.includes('light')) {
+    return {
+      center: '#16242b',
+      mid: '#10171c',
+      rim: '#080b0e',
+      glow: 'rgba(126, 174, 198, 0.26)',
+      borderTint: 'border-cyan-900/65'
+    };
+  }
+  if ((domains.includes('arcana') || domains.includes('knowledge')) && !domains.includes('light') && !domains.includes('war')) {
+    return {
+      center: '#181f33',
+      mid: '#101420',
+      rim: '#080a10',
+      glow: 'rgba(136, 162, 218, 0.25)',
+      borderTint: 'border-indigo-800/55'
+    };
+  }
+  if (pantheon.includes('shaivi') || pantheon.includes('daidōis')) {
+    return {
+      center: '#2b1814',
+      mid: '#18100d',
+      rim: '#0b0807',
+      glow: 'rgba(218, 134, 92, 0.26)',
+      borderTint: 'border-amber-700/55'
+    };
+  }
+  return {
+    center: fallback.enamelCenter,
+    mid: fallback.enamelMid,
+    rim: fallback.enamelRim,
+    glow: fallback.glow
+  };
+}
 
 export function resolveDeityFrame(
   deity: Pick<ArchiveEntry, 'worship_forbidden' | 'pantheon' | 'divine_rank' | 'domains' | 'campaign_id'>
@@ -435,10 +549,12 @@ export const DeitySymbolCrest: React.FC<DeitySymbolCrestProps> = ({
   const frame = resolveDeityFrame(deity);
   const glyph = resolveDeityGlyph(deity);
   const palette = PALETTES[frame];
+  const enamel = resolveDeityEnamel(deity, palette);
+  const borderClass = enamel.borderTint || palette.borderTint;
 
   return (
     <div
-      className={`relative shrink-0 rounded-full border ${palette.borderTint} ${palette.bgTint} shadow-[inset_0_1px_2px_rgba(255,244,214,0.09),inset_0_-3px_8px_rgba(0,0,0,0.72)] flex items-center justify-center overflow-hidden ${SIZE_CLASSES[size]} ${className}`}
+      className={`relative shrink-0 rounded-full border ${borderClass} ${palette.bgTint} shadow-[0_6px_22px_rgba(0,0,0,0.6),inset_0_1px_2px_rgba(255,244,214,0.14),inset_0_-4px_10px_rgba(0,0,0,0.82)] flex items-center justify-center overflow-hidden ${SIZE_CLASSES[size]} ${className}`}
       title={deity.symbol ? `Holy Symbol: ${deity.symbol}` : `${deity.title} Sacred Seal`}
     >
       <svg
@@ -455,12 +571,33 @@ export const DeitySymbolCrest: React.FC<DeitySymbolCrestProps> = ({
         }
       >
         <defs>
-          <radialGradient id={`crest-glow-${uid}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={palette.glow} />
+          <radialGradient id={`crest-enamel-${uid}`} cx="44%" cy="34%" r="68%">
+            <stop offset="0%" stopColor={enamel.center} />
+            <stop offset="56%" stopColor={enamel.mid} />
+            <stop offset="100%" stopColor={enamel.rim} />
+          </radialGradient>
+          <radialGradient id={`crest-glow-${uid}`} cx="50%" cy="46%" r="52%">
+            <stop offset="0%" stopColor={enamel.glow} />
             <stop offset="72%" stopColor="rgba(12, 10, 9, 0)" />
           </radialGradient>
+          <linearGradient id={`crest-sheen-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="rgba(255, 248, 228, 0.08)" />
+            <stop offset="45%" stopColor="rgba(255, 248, 228, 0)" />
+            <stop offset="100%" stopColor="rgba(0, 0, 0, 0.25)" />
+          </linearGradient>
         </defs>
+        <circle cx="60" cy="60" r="60" fill={`url(#crest-enamel-${uid})`} />
         <circle cx="60" cy="60" r="56" fill={`url(#crest-glow-${uid})`} />
+        <circle cx="60" cy="60" r="58" fill={`url(#crest-sheen-${uid})`} />
+        <circle
+          cx="60"
+          cy="60"
+          r="55.5"
+          fill="none"
+          stroke={palette.primary}
+          strokeWidth="0.6"
+          strokeOpacity="0.22"
+        />
         {renderMedallionFrame(frame, palette.primary, palette.secondary)}
         {renderDeityGlyphSvg(glyph, palette.primary, palette.secondary)}
       </svg>
